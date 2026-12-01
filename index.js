@@ -133,10 +133,44 @@ async function startBot() {
 
   sock.ev.on("creds.update", saveCreds);
 
-  sock.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
-    if (qr) {
-      console.log("SCANSIONA IL QR CON WHATSAPP:");
-      qrcode.generate(qr, { small: true });
+  
+sock.ev.on("connection.update", ({ connection, lastDisconnect, qr }) => {
+  if (qr) {
+    console.log("SCANSIONA IL QR CON WHATSAPP:");
+    qrcode.generate(qr, { small: true });
+  }
+
+  if (connection === "open") {
+    console.log("Fantacalcio Bot connesso!");
+  }
+
+  if (connection === "close") {
+    const error = lastDisconnect?.error;
+    const status = error?.output?.statusCode;
+
+    console.error("=== DETTAGLI DISCONNESSIONE ===");
+    console.error("Errore:", error?.message ?? error);
+    console.error("Stack:", error?.stack ?? "Non disponibile");
+    console.error("Codice stato:", status ?? "Non disponibile");
+    console.error("Output:", error?.output ?? "Non disponibile");
+    console.error("================================");
+
+    if (status === DisconnectReason.loggedOut) {
+      console.log("Sessione terminata. Serve un nuovo collegamento.");
+      return;
+    }
+
+    console.log("Nuovo tentativo tra 5 secondi.");
+
+    if (!stopping && !reconnectTimer) {
+      reconnectTimer = setTimeout(() => {
+        reconnectTimer = null;
+        startBot().catch(console.error);
+      }, 5000);
+    }
+  }
+});
+
     }
 
     if (connection === "open") {
