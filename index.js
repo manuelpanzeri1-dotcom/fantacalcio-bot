@@ -5,6 +5,7 @@ import makeWASocket, {
   BufferJSON,
   initAuthCreds,
   proto,
+  fetchLatestBaileysVersion
 } from "@whiskeysockets/baileys";
 
 import P from "pino";
