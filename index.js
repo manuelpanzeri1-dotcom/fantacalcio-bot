@@ -4,7 +4,7 @@ import makeWASocket, {
   DisconnectReason,
   BufferJSON,
   initAuthCreds,
-  proto
+  proto,
 } from "@whiskeysockets/baileys";
 
 import P from "pino";
@@ -123,7 +123,11 @@ async function startBot() {
 
   const { state, saveCreds } = await createAuthState();
 
-  const sock = makeWASocket({
+   const { version, isLatest } = await fetchLatestBaileysVersion();
+  console.log("Versione WhatsApp Web:", version.join("."));
+  console.log("Versione aggiornata:", isLatest);
+ const sock = makeWASocket({
+    version,
     auth: state,
     logger,
     printQRInTerminal: false,
