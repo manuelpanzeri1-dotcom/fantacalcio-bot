@@ -176,10 +176,12 @@ async function startBot() {
     }
   });
 
-  sock.ev.on("messages.upsert", async ({ messages, type }) => {
+sock.ev.on("messages.upsert", async ({ messages, type }) => {
+    console.log("MESSAGGI RICEVUTI:", type, messages.length);
     if (type !== "notify") return;
 
     for (const msg of messages) {
+      console.log("CHAT:", msg.key.remoteJid, "DA ME:", msg.key.fromMe);      
       if (!msg.message || msg.key.fromMe) continue;
 
       const chat = msg.key.remoteJid;
