@@ -176,41 +176,92 @@ async function startBot() {
     }
   });
 
-sock.ev.on("messages.upsert", async ({ messages, type }) => {
-    console.log("MESSAGGI RICEVUTI:", type, messages.length);
-    if (type !== "notify") return;
 
-    for (const msg of messages) {
-      console.log("CHAT:", msg.key.remoteJid, "DA ME:", msg.key.fromMe);      
-      if (!msg.message || msg.key.fromMe) continue;
+sock.ev.on("messages.upsert", async ({ messages, type }) => {
+  if (type !== "notify") return;
+
+  for (const msg of messages) {
+    try {
+      if (!msg.message) continue;
 
       const chat = msg.key.remoteJid;
+
       if (!chat?.endsWith("@g.us")) continue;
 
-      const testo =
-        msg.message.conversation ||
-        msg.message.extendedTextMessage?.text ||
-        "";
+      const contenuto =
+        msg.message.ephemeralMessage?.message ||
+        msg.message.viewOnceMessage?.message ||
+        msg.message;
 
-      const comando = testo.trim().toLowerCase();
+      const testo = (
+        contenuto.conversation ||
+        contenuto.extendedTextMessage?.text ||
+        contenuto.imageMessage?.caption ||
+        contenuto.videoMessage?.caption ||
+        contenuto.documentMessage?.caption ||
+        ""
+      ).trim();
+
+      console.log("MESSAGGIO:", JSON.stringify(testo));
+      console.log("MITTENTE:", msg.key.participant || msg.key.remoteJid);
+
+      const comando = testo.toLowerCase();
+
+      if (!comando.startsWith("!")) continue;
+
+      let risposta;
 
       if (comando === "!bot") {
-        await sock.sendMessage(chat, {
-          text: "Fantacalcio Bot online!"
-        });
+        risposta = "⚽ Fantafulcho è online e pronto!";
+      } else if (comando === "!help") {
+        risposta =
+          "⚽ FANTAFULCHO\n\n" +
+          "!bot - Controlla se sono online\n" +
+          "!help - Mostra i comandi\n" +
+          "!stato - Mostra lo stato della lega";
+      } else if (comando === "!stato") {
+        const risultato = await pool.query(`
+          SELECT
+            s.name AS stagione,
+            (SELECT COUNT(*) FROM participants) AS partecipanti,
+            (SELECT COUNT(*) FROM teams WHERE season_id = s.id) AS squadre,
+            (SELECT COUNT(*) FROM import_batches
+             WHERE status = 'pending') AS importazioni_in_attesa
+          FROM seasons s
+          WHERE s.is_active = TRUE
+          LIMIT 1
+        `);
+
+        if (risultato.rows.length === 0) {
+          risposta = "Non è ancora configurata una stagione attiva.";
+        } else {
+          const stato = risultato.rows[0];
+          risposta =
+            "📊 STATO DI FANTAFULCHO\n\n" +
+            `🏆 Stagione: ${stato.stagione}\n` +
+            `👥 Partecipanti: ${stato.partecipanti}\n` +
+            `⚽ Squadre: ${stato.squadre}\n` +
+            `📥 Importazioni in attesa: ${stato.importazioni_in_attesa}`;
+        }
+      } else {
+        risposta = "Comando non riconosciuto. Scrivi !help.";
       }
 
-      if (comando === "!help") {
-        await sock.sendMessage(chat, {
-          text:
-            "FANTACALCIO BOT\n\n" +
-            "!bot - Controlla se sono online\n" +
-            "!help - Mostra i comandi\n\n" +
-            "Nuove funzioni in arrivo!"
-        });
-      }
+      console.log("RISPOSTA PREPARATA:", risposta);
+
+      const invio = await sock.sendMessage(chat, {
+        text: risposta
+      });
+
+      console.log("MESSAGGIO INVIATO:", invio?.key?.id || "ID non disponibile");
+
+    } catch (error) {
+      console.error("ERRORE GESTIONE MESSAGGIO:", error);
     }
-  });
+  }
+});
+
+
 }
 
 const PORT = Number(process.env.PORT || 3000);
