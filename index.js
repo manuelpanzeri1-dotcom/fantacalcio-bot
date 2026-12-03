@@ -178,8 +178,8 @@ async function startBot() {
 
 
 sock.ev.on("messages.upsert", async ({ messages, type }) => {
+  console.log("EVENTO MESSAGGI:", type, "NUMERO:", messages.length);
   if (type !== "notify") return;
-
   for (const msg of messages) {
     try {
       if (!msg.message) continue;
