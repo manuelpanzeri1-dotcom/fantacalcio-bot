@@ -211,7 +211,11 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
       let risposta;
 
-      if (comando === "!bot") {
+      if (comando === "!mattia gay") {
+        risposta = "Mattia è gay 🌈";
+      } else if (comando === "!cambiaso out") {
+        risposta = "Cambiaso è il peggior calciatore della storia e non deve vedere il campo. 💀";
+      } else if (comando === "!bot") {
         risposta = "⚽ Fantafulcho è online e pronto!";
       } else if (comando === "!help") {
         risposta =
@@ -223,30 +227,98 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!rose - Riepilogo di tutte le rose\n" +
           "!calendario - Mostra le prossime partite\n" +
           "!risultati - Mostra gli ultimi risultati\n" +
+          "!ultimi - Mostra gli ultimi risultati\n" +
+          "!attacco - Classifica dei gol fatti\n" +
+          "!difesa - Classifica delle difese\n" +
+          "!forma - Forma recente delle squadre\n" +
+          "!confronto <squadra1> vs <squadra2> - Confronta due squadre\n" +
           "!giornata - Mostra la giornata corrente\n" +
-          "!stato - Mostra lo stato della lega";
+          "!stato - Mostra lo stato della lega\n" +
+          "!mattia gay - Easter egg segreto\n" +
+          "!cambiaso out - Easter egg segreto";
       } else if (comando === "!classifica") {
         const risultato = await pool.query(`
+          WITH partite_squadre AS (
+            SELECT
+              m.home_team_id AS team_id,
+              md.number AS giornata,
+              m.id AS partita_id,
+              m.home_score AS fatti,
+              m.away_score AS subiti
+            FROM matches m
+            JOIN matchdays md ON md.id = m.matchday_id
+            JOIN seasons s ON s.id = md.season_id
+            WHERE s.is_active = TRUE AND m.status = 'played'
+
+            UNION ALL
+
+            SELECT
+              m.away_team_id AS team_id,
+              md.number AS giornata,
+              m.id AS partita_id,
+              m.away_score AS fatti,
+              m.home_score AS subiti
+            FROM matches m
+            JOIN matchdays md ON md.id = m.matchday_id
+            JOIN seasons s ON s.id = md.season_id
+            WHERE s.is_active = TRUE AND m.status = 'played'
+          ),
+          statistiche AS (
+            SELECT
+              team_id,
+              COUNT(*)::int AS giocate,
+              COUNT(*) FILTER (WHERE fatti > subiti)::int AS vittorie,
+              COUNT(*) FILTER (WHERE fatti = subiti)::int AS pareggi,
+              COUNT(*) FILTER (WHERE fatti < subiti)::int AS sconfitte,
+              COALESCE(SUM(fatti), 0)::int AS gol_fatti,
+              COALESCE(SUM(subiti), 0)::int AS gol_subiti,
+              ROUND(AVG(fatti)::numeric, 2) AS media_gol
+            FROM partite_squadre
+            GROUP BY team_id
+          ),
+          ultime AS (
+            SELECT *, ROW_NUMBER() OVER (
+              PARTITION BY team_id ORDER BY giornata DESC, partita_id DESC
+            ) AS posizione
+            FROM partite_squadre
+          ),
+          forme AS (
+            SELECT team_id,
+              STRING_AGG(
+                CASE WHEN fatti > subiti THEN 'V'
+                     WHEN fatti = subiti THEN 'N'
+                     ELSE 'P' END,
+                '' ORDER BY posizione DESC
+              ) AS forma
+            FROM ultime
+            WHERE posizione <= 5
+            GROUP BY team_id
+          )
           SELECT
             s.name AS stagione,
             sr.position,
             t.name AS squadra,
             sr.points,
-            sr.goal_difference
+            sr.goal_difference,
+            COALESCE(st.giocate, 0) AS giocate,
+            COALESCE(st.vittorie, 0) AS vittorie,
+            COALESCE(st.pareggi, 0) AS pareggi,
+            COALESCE(st.sconfitte, 0) AS sconfitte,
+            COALESCE(st.gol_fatti, 0) AS gol_fatti,
+            COALESCE(st.gol_subiti, 0) AS gol_subiti,
+            COALESCE(st.media_gol, 0) AS media_gol,
+            COALESCE(f.forma, '-') AS forma
           FROM seasons s
-          JOIN standings_snapshots ss
-            ON ss.season_id = s.id
-          JOIN standings_rows sr
-            ON sr.snapshot_id = ss.id
-          JOIN teams t
-            ON t.id = sr.team_id
+          JOIN standings_snapshots ss ON ss.season_id = s.id
+          JOIN standings_rows sr ON sr.snapshot_id = ss.id
+          JOIN teams t ON t.id = sr.team_id AND t.is_active = TRUE
+          LEFT JOIN statistiche st ON st.team_id = t.id
+          LEFT JOIN forme f ON f.team_id = t.id
           WHERE s.is_active = TRUE
             AND ss.id = (
-              SELECT ss2.id
-              FROM standings_snapshots ss2
+              SELECT ss2.id FROM standings_snapshots ss2
               WHERE ss2.season_id = s.id
-              ORDER BY ss2.captured_at DESC, ss2.id DESC
-              LIMIT 1
+              ORDER BY ss2.captured_at DESC, ss2.id DESC LIMIT 1
             )
           ORDER BY sr.position ASC
         `);
@@ -256,20 +328,12 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         } else {
           const righe = risultato.rows.map((riga) => {
             const punti = Number(riga.points);
-            const puntiTesto = Number.isInteger(punti)
-              ? String(punti)
-              : punti.toFixed(1);
+            const puntiTesto = Number.isInteger(punti) ? String(punti) : punti.toFixed(1);
             const differenza = Number(riga.goal_difference);
-            const differenzaTesto = differenza > 0
-              ? `+${differenza}`
-              : String(differenza);
-
-            return `${riga.position}. ${riga.squadra} | ${puntiTesto} pt | DR ${differenzaTesto}`;
+            const differenzaTesto = differenza > 0 ? `+${differenza}` : String(differenza);
+            return `${riga.position}. ${riga.squadra} | ${puntiTesto} pt | ${riga.giocate} PG | ${riga.vittorie}V ${riga.pareggi}N ${riga.sconfitte}P | GF ${riga.gol_fatti} GS ${riga.gol_subiti} | DR ${differenzaTesto} | MG ${Number(riga.media_gol).toFixed(2)} | ${riga.forma}`;
           });
-
-          risposta =
-            `CLASSIFICA FANTAFULCHO\nStagione: ${risultato.rows[0].stagione}\n\n` +
-            righe.join("\n");
+          risposta = `CLASSIFICA FANTAFULCHO\nStagione: ${risultato.rows[0].stagione}\n\n` + righe.join("\n");
         }
       } else if (comando === "!rosa" || comando.startsWith("!rosa ")) {
         const nomeSquadra = testo.slice("!rosa".length).trim();
@@ -281,7 +345,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
             SELECT
               t.name AS squadra,
               p.name AS giocatore,
-              COALESCE(re.role_at_snapshot, p.role, '') AS ruolo
+              COALESCE(re.role_at_snapshot, p.role, '') AS ruolo,
+              re.purchase_price AS costo
             FROM seasons s
             JOIN teams t ON t.season_id = s.id
             JOIN LATERAL (
@@ -302,9 +367,13 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           if (risultato.rows.length === 0) {
             risposta = "Rosa non trovata o non disponibile. Controlla il nome della squadra.";
           } else {
-            const righe = risultato.rows.map((riga) =>
-              `• ${riga.giocatore}${riga.ruolo ? " (" + riga.ruolo + ")" : ""}`
-            );
+            const righe = risultato.rows.map((riga) => {
+              const ruolo = riga.ruolo ? ` (${riga.ruolo})` : "";
+              const costo = riga.costo !== null && riga.costo !== undefined
+                ? ` | ${Number(riga.costo)} crediti`
+                : "";
+              return `• ${riga.giocatore}${ruolo}${costo}`;
+            });
 
             risposta =
               `ROSA ${risultato.rows[0].squadra}\n` +
@@ -342,32 +411,68 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
           risposta = "ROSE FANTAFULCHO\n\n" + righe.join("\n");
         }
-      } else if (comando === "!calendario") {
+      } else if (comando === "!calendario" || comando === "!calendario completo") {
+        const completo = comando === "!calendario completo";
+
+        const limite = completo ? "" : "LIMIT 5";
+
         const risultato = await pool.query(`
+          WITH giornate_future AS (
+            SELECT
+              md.id,
+              md.number,
+              md.date_start
+            FROM matchdays md
+            JOIN seasons s ON s.id = md.season_id
+            WHERE s.is_active = TRUE
+              AND EXISTS (
+                SELECT 1
+                FROM matches m
+                WHERE m.matchday_id = md.id
+                  AND m.status = 'scheduled'
+              )
+            ORDER BY md.number ASC
+            ${limite}
+          )
           SELECT
-            md.number AS giornata,
-            TO_CHAR(md.date_start, 'DD/MM/YYYY') AS data,
+            gf.number AS giornata,
+            TO_CHAR(gf.date_start, 'DD/MM/YYYY') AS data,
             casa.name AS casa,
             trasferta.name AS trasferta
-          FROM matches m
-          JOIN matchdays md ON md.id = m.matchday_id
-          JOIN seasons s ON s.id = md.season_id
+          FROM giornate_future gf
+          JOIN matches m ON m.matchday_id = gf.id
           JOIN teams casa ON casa.id = m.home_team_id
           JOIN teams trasferta ON trasferta.id = m.away_team_id
-          WHERE s.is_active = TRUE
-            AND m.status = 'scheduled'
-          ORDER BY md.number ASC, md.date_start ASC NULLS LAST, m.id ASC
-          LIMIT 10
+          WHERE m.status = 'scheduled'
+          ORDER BY gf.number ASC, m.id ASC
         `);
 
         if (risultato.rows.length === 0) {
           risposta = "Non ci sono partite future programmate.";
         } else {
-          const righe = risultato.rows.map((riga) =>
-            `G${riga.giornata}${riga.data ? " | " + riga.data : ""}\n${riga.casa} - ${riga.trasferta}`
+          const gruppi = new Map();
+
+          for (const riga of risultato.rows) {
+            if (!gruppi.has(riga.giornata)) {
+              gruppi.set(riga.giornata, {
+                data: riga.data,
+                partite: []
+              });
+            }
+
+            gruppi.get(riga.giornata).partite.push(
+              `- ${riga.casa} - ${riga.trasferta}`
+            );
+          }
+
+          const righe = Array.from(gruppi.entries()).map(([giornata, dati]) =>
+            `GIORNATA ${giornata}${dati.data ? " | " + dati.data : ""}\n` +
+            dati.partite.join("\n")
           );
 
-          risposta = "CALENDARIO FANTAFULCHO\n\n" + righe.join("\n\n");
+          risposta =
+            (completo ? "CALENDARIO COMPLETO FANTAFULCHO\n\n" : "CALENDARIO FANTAFULCHO\n\n") +
+            righe.join("\n\n");
         }
       } else if (comando === "!risultati") {
         const risultato = await pool.query(`
@@ -402,13 +507,283 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         if (risultato.rows.length === 0) {
           risposta = "Non sono ancora disponibili risultati.";
         } else {
+          const formatScore = (valore) => {
+            const numero = Number(valore);
+            return Number.isFinite(numero) ? String(numero) : "-";
+          };
+
           const righe = risultato.rows.map((riga) =>
-            `• ${riga.casa} ${riga.home_score}-${riga.away_score} ${riga.trasferta}`
+            `- ${riga.casa} ${formatScore(riga.home_score)}-${formatScore(riga.away_score)} ${riga.trasferta}`
           );
 
           risposta =
             `RISULTATI GIORNATA ${risultato.rows[0].giornata}\n\n` +
             righe.join("\n");
+        }
+      } else if (comando === "!ultimi") {
+        const risultato = await pool.query(`
+          WITH ultime_giornate AS (
+            SELECT md.id, md.number
+            FROM matchdays md
+            JOIN seasons s ON s.id = md.season_id
+            WHERE s.is_active = TRUE
+              AND EXISTS (
+                SELECT 1 FROM matches m
+                WHERE m.matchday_id = md.id
+                  AND m.status = 'played'
+              )
+            ORDER BY md.number DESC
+            LIMIT 5
+          )
+          SELECT
+            ug.number AS giornata,
+            casa.name AS casa,
+            trasferta.name AS trasferta,
+            m.home_score,
+            m.away_score
+          FROM ultime_giornate ug
+          JOIN matches m ON m.matchday_id = ug.id
+          JOIN teams casa ON casa.id = m.home_team_id
+          JOIN teams trasferta ON trasferta.id = m.away_team_id
+          WHERE m.status = 'played'
+          ORDER BY ug.number DESC, m.id
+        `);
+
+        if (risultato.rows.length === 0) {
+          risposta = "Non ci sono ancora risultati disponibili.";
+        } else {
+          const formatScore = (valore) => {
+            const numero = Number(valore);
+            return Number.isFinite(numero) ? String(numero) : "-";
+          };
+
+          const gruppi = new Map();
+
+          for (const riga of risultato.rows) {
+            if (!gruppi.has(riga.giornata)) {
+              gruppi.set(riga.giornata, []);
+            }
+
+            gruppi.get(riga.giornata).push(
+              `- ${riga.casa} ${formatScore(riga.home_score)}-${formatScore(riga.away_score)} ${riga.trasferta}`
+            );
+          }
+
+          risposta = "ULTIME GIORNATE FANTAFULCHO\n\n" +
+            Array.from(gruppi.entries()).map(([giornata, partite]) =>
+              `GIORNATA ${giornata}\n${partite.join("\n")}`
+            ).join("\n\n");
+        }
+      } else if (comando === "!attacco" || comando === "!difesa") {
+        const risultato = await pool.query(`
+          WITH partite AS (
+            SELECT
+              m.home_team_id AS team_id,
+              m.home_score AS fatti,
+              m.away_score AS subiti
+            FROM matches m
+            JOIN matchdays md ON md.id = m.matchday_id
+            JOIN seasons s ON s.id = md.season_id
+            WHERE s.is_active = TRUE
+              AND m.status = 'played'
+
+            UNION ALL
+
+            SELECT
+              m.away_team_id AS team_id,
+              m.away_score AS fatti,
+              m.home_score AS subiti
+            FROM matches m
+            JOIN matchdays md ON md.id = m.matchday_id
+            JOIN seasons s ON s.id = md.season_id
+            WHERE s.is_active = TRUE
+              AND m.status = 'played'
+          )
+          SELECT
+            t.name AS squadra,
+            COUNT(p.team_id)::int AS giocate,
+            COALESCE(SUM(p.fatti), 0) AS fatti,
+            COALESCE(SUM(p.subiti), 0) AS subiti
+          FROM teams t
+          JOIN seasons s ON s.id = t.season_id
+          LEFT JOIN partite p ON p.team_id = t.id
+          WHERE s.is_active = TRUE
+            AND t.is_active = TRUE
+          GROUP BY t.id, t.name
+        `);
+
+        const squadre = risultato.rows;
+
+        if (squadre.length === 0) {
+          risposta = "Statistiche non disponibili.";
+        } else {
+          if (comando === "!attacco") {
+            squadre.sort((a, b) =>
+              Number(b.fatti) - Number(a.fatti) ||
+              Number(a.subiti) - Number(b.subiti)
+            );
+
+            risposta = "CLASSIFICA ATTACCHI\n\n" +
+              squadre.map((s, i) =>
+                `${i + 1}. ${s.squadra} - ${Number(s.fatti)} gol fatti (${s.giocate} partite)`
+              ).join("\n");
+          } else {
+            squadre.sort((a, b) =>
+              Number(a.subiti) - Number(b.subiti) ||
+              Number(b.fatti) - Number(a.fatti)
+            );
+
+            risposta = "CLASSIFICA DIFESE\n\n" +
+              squadre.map((s, i) =>
+                `${i + 1}. ${s.squadra} - ${Number(s.subiti)} gol subiti (${s.giocate} partite)`
+              ).join("\n");
+          }
+        }
+      } else if (comando === "!forma") {
+        const risultato = await pool.query(`
+          WITH partite_squadre AS (
+            SELECT
+              t.id AS team_id,
+              t.name AS squadra,
+              md.number AS giornata,
+              m.id AS partita_id,
+              m.home_score AS fatti,
+              m.away_score AS subiti
+            FROM matches m
+            JOIN matchdays md ON md.id = m.matchday_id
+            JOIN seasons s ON s.id = md.season_id
+            JOIN teams t ON t.id = m.home_team_id
+            WHERE s.is_active = TRUE
+              AND t.is_active = TRUE
+              AND m.status = 'played'
+
+            UNION ALL
+
+            SELECT
+              t.id AS team_id,
+              t.name AS squadra,
+              md.number AS giornata,
+              m.id AS partita_id,
+              m.away_score AS fatti,
+              m.home_score AS subiti
+            FROM matches m
+            JOIN matchdays md ON md.id = m.matchday_id
+            JOIN seasons s ON s.id = md.season_id
+            JOIN teams t ON t.id = m.away_team_id
+            WHERE s.is_active = TRUE
+              AND t.is_active = TRUE
+              AND m.status = 'played'
+          ),
+          ultime AS (
+            SELECT *,
+              ROW_NUMBER() OVER (
+                PARTITION BY team_id
+                ORDER BY giornata DESC, partita_id DESC
+              ) AS posizione
+            FROM partite_squadre
+          )
+          SELECT
+            squadra,
+            COUNT(*)::int AS giocate,
+            STRING_AGG(
+              CASE
+                WHEN fatti > subiti THEN 'V'
+                WHEN fatti = subiti THEN 'N'
+                ELSE 'P'
+              END,
+              ' ' ORDER BY posizione DESC
+            ) AS forma
+          FROM ultime
+          WHERE posizione <= 5
+          GROUP BY team_id, squadra
+          ORDER BY squadra
+        `);
+
+        if (risultato.rows.length === 0) {
+          risposta = "Non ci sono ancora dati sufficienti per la forma.";
+        } else {
+          risposta = "FORMA ULTIME 5 PARTITE\n\n" +
+            risultato.rows.map(s =>
+              `${s.squadra}: ${s.forma} (${s.giocate} partite)`
+            ).join("\n") +
+            "\n\nV = Vittoria | N = Pareggio | P = Sconfitta";
+        }
+      } else if (comando === "!confronto" || comando.startsWith("!confronto ")) {
+        const nomi = testo.slice("!confronto".length).trim().split(/\s+vs\s+/i);
+
+        if (nomi.length !== 2 || !nomi[0].trim() || !nomi[1].trim()) {
+          risposta = "Usa: !confronto Squadra 1 vs Squadra 2";
+        } else {
+          const risultato = await pool.query(`
+            WITH partite AS (
+              SELECT
+                m.home_team_id AS team_id,
+                m.home_score AS fatti,
+                m.away_score AS subiti
+              FROM matches m
+              JOIN matchdays md ON md.id = m.matchday_id
+              JOIN seasons s ON s.id = md.season_id
+              WHERE s.is_active = TRUE
+                AND m.status = 'played'
+
+              UNION ALL
+
+              SELECT
+                m.away_team_id AS team_id,
+                m.away_score AS fatti,
+                m.home_score AS subiti
+              FROM matches m
+              JOIN matchdays md ON md.id = m.matchday_id
+              JOIN seasons s ON s.id = md.season_id
+              WHERE s.is_active = TRUE
+                AND m.status = 'played'
+            ),
+            statistiche AS (
+              SELECT
+                team_id,
+                COUNT(*)::int AS giocate,
+                COALESCE(SUM(fatti), 0) AS fatti,
+                COALESCE(SUM(subiti), 0) AS subiti,
+                SUM(CASE
+                  WHEN fatti > subiti THEN 3
+                  WHEN fatti = subiti THEN 1
+                  ELSE 0
+                END) AS punti,
+                SUM(CASE WHEN fatti > subiti THEN 1 ELSE 0 END) AS vittorie,
+                SUM(CASE WHEN fatti = subiti THEN 1 ELSE 0 END) AS pareggi,
+                SUM(CASE WHEN fatti < subiti THEN 1 ELSE 0 END) AS sconfitte
+              FROM partite
+              GROUP BY team_id
+            )
+            SELECT
+              t.name AS squadra,
+              COALESCE(st.giocate, 0) AS giocate,
+              COALESCE(st.fatti, 0) AS fatti,
+              COALESCE(st.subiti, 0) AS subiti,
+              COALESCE(st.punti, 0) AS punti,
+              COALESCE(st.vittorie, 0) AS vittorie,
+              COALESCE(st.pareggi, 0) AS pareggi,
+              COALESCE(st.sconfitte, 0) AS sconfitte
+            FROM teams t
+            JOIN seasons s ON s.id = t.season_id
+            LEFT JOIN statistiche st ON st.team_id = t.id
+            WHERE s.is_active = TRUE
+              AND t.is_active = TRUE
+              AND LOWER(t.name) = ANY($1::text[])
+          `, [[nomi[0].trim().toLowerCase(), nomi[1].trim().toLowerCase()]]);
+
+          if (risultato.rows.length !== 2) {
+            risposta = "Non trovo entrambe le squadre. Controlla i nomi e riprova.";
+          } else {
+            risposta = "CONFRONTO FANTAFULCHO\n\n" +
+              risultato.rows.map(s =>
+                `${s.squadra}\n` +
+                `Partite: ${s.giocate}\n` +
+                `Vittorie/Pareggi/Sconfitte: ${s.vittorie}/${s.pareggi}/${s.sconfitte}\n` +
+                `Gol fatti/subiti: ${Number(s.fatti)}/${Number(s.subiti)}\n` +
+                `Punti: ${s.punti}`
+              ).join("\n\n");
+          }
         }
       } else if (comando === "!giornata") {
         const risultato = await pool.query(`
