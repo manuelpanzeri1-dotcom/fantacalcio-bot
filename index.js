@@ -218,7 +218,249 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "⚽ FANTAFULCHO\n\n" +
           "!bot - Controlla se sono online\n" +
           "!help - Mostra i comandi\n" +
+          "!classifica - Mostra la classifica della lega\n" +
+          "!rosa <squadra> - Mostra la rosa di una squadra\n" +
+          "!rose - Riepilogo di tutte le rose\n" +
+          "!calendario - Mostra le prossime partite\n" +
+          "!risultati - Mostra gli ultimi risultati\n" +
+          "!giornata - Mostra la giornata corrente\n" +
           "!stato - Mostra lo stato della lega";
+      } else if (comando === "!classifica") {
+        const risultato = await pool.query(`
+          SELECT
+            s.name AS stagione,
+            sr.position,
+            t.name AS squadra,
+            sr.points,
+            sr.goal_difference
+          FROM seasons s
+          JOIN standings_snapshots ss
+            ON ss.season_id = s.id
+          JOIN standings_rows sr
+            ON sr.snapshot_id = ss.id
+          JOIN teams t
+            ON t.id = sr.team_id
+          WHERE s.is_active = TRUE
+            AND ss.id = (
+              SELECT ss2.id
+              FROM standings_snapshots ss2
+              WHERE ss2.season_id = s.id
+              ORDER BY ss2.captured_at DESC, ss2.id DESC
+              LIMIT 1
+            )
+          ORDER BY sr.position ASC
+        `);
+
+        if (risultato.rows.length === 0) {
+          risposta = "Classifica non disponibile: importa prima i dati della lega.";
+        } else {
+          const righe = risultato.rows.map((riga) => {
+            const punti = Number(riga.points);
+            const puntiTesto = Number.isInteger(punti)
+              ? String(punti)
+              : punti.toFixed(1);
+            const differenza = Number(riga.goal_difference);
+            const differenzaTesto = differenza > 0
+              ? `+${differenza}`
+              : String(differenza);
+
+            return `${riga.position}. ${riga.squadra} | ${puntiTesto} pt | DR ${differenzaTesto}`;
+          });
+
+          risposta =
+            `CLASSIFICA FANTAFULCHO\nStagione: ${risultato.rows[0].stagione}\n\n` +
+            righe.join("\n");
+        }
+      } else if (comando === "!rosa" || comando.startsWith("!rosa ")) {
+        const nomeSquadra = testo.slice("!rosa".length).trim();
+
+        if (!nomeSquadra) {
+          risposta = "Scrivi !rosa seguito dal nome della squadra. Esempio: !rosa Super Barciolona";
+        } else {
+          const risultato = await pool.query(`
+            SELECT
+              t.name AS squadra,
+              p.name AS giocatore,
+              COALESCE(re.role_at_snapshot, p.role, '') AS ruolo
+            FROM seasons s
+            JOIN teams t ON t.season_id = s.id
+            JOIN LATERAL (
+              SELECT rs.id
+              FROM roster_snapshots rs
+              WHERE rs.team_id = t.id
+              ORDER BY rs.captured_at DESC, rs.id DESC
+              LIMIT 1
+            ) rs ON TRUE
+            JOIN roster_entries re ON re.snapshot_id = rs.id
+            JOIN players p ON p.id = re.player_id
+            WHERE s.is_active = TRUE
+              AND t.is_active = TRUE
+              AND t.name ILIKE $1
+            ORDER BY ruolo, p.name
+          `, [nomeSquadra]);
+
+          if (risultato.rows.length === 0) {
+            risposta = "Rosa non trovata o non disponibile. Controlla il nome della squadra.";
+          } else {
+            const righe = risultato.rows.map((riga) =>
+              `• ${riga.giocatore}${riga.ruolo ? " (" + riga.ruolo + ")" : ""}`
+            );
+
+            risposta =
+              `ROSA ${risultato.rows[0].squadra}\n` +
+              `Giocatori: ${righe.length}\n\n` +
+              righe.join("\n");
+          }
+        }
+      } else if (comando === "!rose") {
+        const risultato = await pool.query(`
+          SELECT
+            t.name AS squadra,
+            COUNT(re.player_id)::int AS giocatori
+          FROM seasons s
+          JOIN teams t ON t.season_id = s.id
+          LEFT JOIN LATERAL (
+            SELECT rs.id
+            FROM roster_snapshots rs
+            WHERE rs.team_id = t.id
+            ORDER BY rs.captured_at DESC, rs.id DESC
+            LIMIT 1
+          ) rs ON TRUE
+          LEFT JOIN roster_entries re ON re.snapshot_id = rs.id
+          WHERE s.is_active = TRUE
+            AND t.is_active = TRUE
+          GROUP BY t.id, t.name
+          ORDER BY t.name
+        `);
+
+        if (risultato.rows.length === 0) {
+          risposta = "Nessuna rosa disponibile.";
+        } else {
+          const righe = risultato.rows.map((riga) =>
+            `• ${riga.squadra}: ${riga.giocatori} giocatori`
+          );
+
+          risposta = "ROSE FANTAFULCHO\n\n" + righe.join("\n");
+        }
+      } else if (comando === "!calendario") {
+        const risultato = await pool.query(`
+          SELECT
+            md.number AS giornata,
+            TO_CHAR(md.date_start, 'DD/MM/YYYY') AS data,
+            casa.name AS casa,
+            trasferta.name AS trasferta
+          FROM matches m
+          JOIN matchdays md ON md.id = m.matchday_id
+          JOIN seasons s ON s.id = md.season_id
+          JOIN teams casa ON casa.id = m.home_team_id
+          JOIN teams trasferta ON trasferta.id = m.away_team_id
+          WHERE s.is_active = TRUE
+            AND m.status = 'scheduled'
+          ORDER BY md.number ASC, md.date_start ASC NULLS LAST, m.id ASC
+          LIMIT 10
+        `);
+
+        if (risultato.rows.length === 0) {
+          risposta = "Non ci sono partite future programmate.";
+        } else {
+          const righe = risultato.rows.map((riga) =>
+            `G${riga.giornata}${riga.data ? " | " + riga.data : ""}\n${riga.casa} - ${riga.trasferta}`
+          );
+
+          risposta = "CALENDARIO FANTAFULCHO\n\n" + righe.join("\n\n");
+        }
+      } else if (comando === "!risultati") {
+        const risultato = await pool.query(`
+          WITH ultima_giornata AS (
+            SELECT md.id, md.number
+            FROM matchdays md
+            JOIN seasons s ON s.id = md.season_id
+            WHERE s.is_active = TRUE
+              AND EXISTS (
+                SELECT 1
+                FROM matches m
+                WHERE m.matchday_id = md.id
+                  AND m.status = 'played'
+              )
+            ORDER BY md.number DESC
+            LIMIT 1
+          )
+          SELECT
+            ug.number AS giornata,
+            casa.name AS casa,
+            trasferta.name AS trasferta,
+            m.home_score,
+            m.away_score
+          FROM ultima_giornata ug
+          JOIN matches m ON m.matchday_id = ug.id
+          JOIN teams casa ON casa.id = m.home_team_id
+          JOIN teams trasferta ON trasferta.id = m.away_team_id
+          WHERE m.status = 'played'
+          ORDER BY m.id
+        `);
+
+        if (risultato.rows.length === 0) {
+          risposta = "Non sono ancora disponibili risultati.";
+        } else {
+          const righe = risultato.rows.map((riga) =>
+            `• ${riga.casa} ${riga.home_score}-${riga.away_score} ${riga.trasferta}`
+          );
+
+          risposta =
+            `RISULTATI GIORNATA ${risultato.rows[0].giornata}\n\n` +
+            righe.join("\n");
+        }
+      } else if (comando === "!giornata") {
+        const risultato = await pool.query(`
+          WITH giornata_corrente AS (
+            SELECT md.id, md.number
+            FROM matchdays md
+            JOIN seasons s ON s.id = md.season_id
+            WHERE s.is_active = TRUE
+            ORDER BY
+              CASE WHEN EXISTS (
+                SELECT 1 FROM matches m
+                WHERE m.matchday_id = md.id AND m.status = 'scheduled'
+              ) THEN 0 ELSE 1 END,
+              CASE WHEN EXISTS (
+                SELECT 1 FROM matches m
+                WHERE m.matchday_id = md.id AND m.status = 'scheduled'
+              ) THEN md.number END ASC,
+              CASE WHEN NOT EXISTS (
+                SELECT 1 FROM matches m
+                WHERE m.matchday_id = md.id AND m.status = 'scheduled'
+              ) THEN md.number END DESC
+            LIMIT 1
+          )
+          SELECT
+            gc.number AS giornata,
+            casa.name AS casa,
+            trasferta.name AS trasferta,
+            m.home_score,
+            m.away_score,
+            m.status
+          FROM giornata_corrente gc
+          JOIN matches m ON m.matchday_id = gc.id
+          JOIN teams casa ON casa.id = m.home_team_id
+          JOIN teams trasferta ON trasferta.id = m.away_team_id
+          ORDER BY m.id
+        `);
+
+        if (risultato.rows.length === 0) {
+          risposta = "Giornata non disponibile.";
+        } else {
+          const righe = risultato.rows.map((riga) => {
+            if (riga.status === "played") {
+              return `• ${riga.casa} ${riga.home_score}-${riga.away_score} ${riga.trasferta}`;
+            }
+
+            return `• ${riga.casa} - ${riga.trasferta} (da giocare)`;
+          });
+
+          risposta =
+            `GIORNATA ${risultato.rows[0].giornata}\n\n` +
+            righe.join("\n");
+        }
       } else if (comando === "!stato") {
         const risultato = await pool.query(`
           SELECT
