@@ -121,8 +121,9 @@ let stopping = false;
 
 // Limite comandi: 5 per persona in una finestra mobile di 5 minuti.
 const comandiPerUtente = new Map();
-const LIMITE_COMANDI = 5;
+const LIMITE_COMANDI = 10;
 const FINESTRA_COMANDI_MS = 5 * 60 * 1000;
+const OWNER_JID = (process.env.OWNER_JID || "").trim();
 
 function comandoRiconosciuto(comando) {
   const esatti = new Set([
@@ -723,6 +724,9 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       }
 
       const mittente = msg.key.participant || msg.key.remoteJid;
+if (OWNER_JID && mittente === OWNER_JID) {
+  // Proprietario esente dal limite.
+} else {
       const adesso = Date.now();
       const utilizziRecenti = (comandiPerUtente.get(mittente) || [])
         .filter(timestamp => adesso - timestamp < FINESTRA_COMANDI_MS);
@@ -738,13 +742,13 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
         comandiPerUtente.set(mittente, utilizziRecenti);
         await sock.sendMessage(chat, {
-          text: `⏳ Hai già utilizzato i 5 comandi disponibili. Riprova tra ${attesaTesto}.`
+          text: `⏳ Hai già utilizzato i 10 comandi disponibili. Riprova tra ${attesaTesto}.`
         });
         continue;
       }
 
       utilizziRecenti.push(adesso);
-      comandiPerUtente.set(mittente, utilizziRecenti);
+      comandiPerUtente.set(mittente, utilizziRecenti);}
 
       let risposta;
 
