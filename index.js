@@ -141,17 +141,469 @@ function comandoRiconosciuto(comando) {
     "!difesa",
     "!forma",
     "!giornata",
-    "!stato"
+    "!stato",
+    "!legends",
+    "!profilo",
+    "!livello",
+    "!missioni",
+    "!trofei",
+    "!halloffame",
+    "!classificalegends",
+    "!classificatrofei",
+    "!eventi",
+    "!promemoria"
   ]);
 
   return esatti.has(comando) ||
     /^!rosa(?:\s|$)/.test(comando) ||
-    /^!confronto(?:\s|$)/.test(comando);
+    /^!confronto(?:\s|$)/.test(comando) ||
+    /^!collega\s+.+/.test(comando) ||
+    /^!conferma\s+\d+$/.test(comando) ||
+    /^!rifiuta\s+\d+$/.test(comando) ||
+    /^!soprannome\s+.+/.test(comando) ||
+    /^!legends\s+(?:attiva|disattiva|aggiorna)$/.test(comando) ||
+    /^!promemoria\s+(?:attiva|disattiva)$/.test(comando);
 }
+
+
+// ---------------- FANTAFULCHO LEGENDS ----------------
+async function ensureLegendsSchema() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS legends_profiles (
+      whatsapp_jid TEXT PRIMARY KEY,
+      team_id BIGINT NOT NULL REFERENCES teams(id),
+      group_jid TEXT,
+      nickname TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    ALTER TABLE legends_profiles ADD COLUMN IF NOT EXISTS group_jid TEXT;
+    CREATE TABLE IF NOT EXISTS legends_link_requests (
+      id BIGSERIAL PRIMARY KEY,
+      requester_jid TEXT NOT NULL,
+      team_id BIGINT NOT NULL REFERENCES teams(id),
+      group_jid TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      reviewed_by TEXT,
+      reviewed_at TIMESTAMPTZ
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS legends_one_pending_link_per_user
+      ON legends_link_requests(requester_jid) WHERE status = 'pending';
+    CREATE TABLE IF NOT EXISTS legends_xp_events (
+      id BIGSERIAL PRIMARY KEY,
+      whatsapp_jid TEXT NOT NULL REFERENCES legends_profiles(whatsapp_jid),
+      season_id BIGINT NOT NULL REFERENCES seasons(id),
+      matchday_id BIGINT REFERENCES matchdays(id),
+      event_key TEXT NOT NULL,
+      event_type TEXT NOT NULL,
+      xp INTEGER NOT NULL CHECK (xp > 0),
+      description TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (whatsapp_jid, event_key)
+    );
+    CREATE TABLE IF NOT EXISTS legends_mission_catalog (
+      code TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      description TEXT NOT NULL,
+      xp_reward INTEGER NOT NULL CHECK (xp_reward > 0),
+      is_active BOOLEAN NOT NULL DEFAULT TRUE
+    );
+    CREATE TABLE IF NOT EXISTS legends_mission_completions (
+      id BIGSERIAL PRIMARY KEY,
+      whatsapp_jid TEXT NOT NULL REFERENCES legends_profiles(whatsapp_jid),
+      mission_code TEXT NOT NULL REFERENCES legends_mission_catalog(code),
+      mission_key TEXT NOT NULL,
+      season_id BIGINT NOT NULL REFERENCES seasons(id),
+      matchday_id BIGINT REFERENCES matchdays(id),
+      xp_awarded INTEGER NOT NULL,
+      completed_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (whatsapp_jid, mission_code, mission_key)
+    );
+    CREATE TABLE IF NOT EXISTS legends_trophies (
+      id BIGSERIAL PRIMARY KEY,
+      whatsapp_jid TEXT NOT NULL REFERENCES legends_profiles(whatsapp_jid),
+      trophy_code TEXT NOT NULL,
+      season_id BIGINT NOT NULL REFERENCES seasons(id),
+      matchday_id BIGINT REFERENCES matchdays(id),
+      details JSONB NOT NULL DEFAULT '{}'::jsonb,
+      awarded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (whatsapp_jid, trophy_code, season_id, matchday_id)
+    );
+    CREATE TABLE IF NOT EXISTS legends_events (
+      id BIGSERIAL PRIMARY KEY,
+      whatsapp_jid TEXT NOT NULL REFERENCES legends_profiles(whatsapp_jid),
+      group_jid TEXT,
+      event_type TEXT NOT NULL,
+      message TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS legends_group_settings (
+      group_jid TEXT PRIMARY KEY,
+      weekly_summary BOOLEAN NOT NULL DEFAULT TRUE,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS legends_weekly_summaries (
+      group_jid TEXT NOT NULL,
+      week_key TEXT NOT NULL,
+      sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (group_jid, week_key)
+    );
+    CREATE TABLE IF NOT EXISTS serie_a_reminder_settings (
+      group_jid TEXT PRIMARY KEY,
+      enabled BOOLEAN NOT NULL DEFAULT TRUE,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS serie_a_reminders_sent (
+      group_jid TEXT NOT NULL,
+      season_code TEXT NOT NULL,
+      gameweek INTEGER NOT NULL,
+      kickoff_at TIMESTAMPTZ NOT NULL,
+      first_match TEXT NOT NULL,
+      sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (group_jid, season_code, gameweek)
+    );
+    INSERT INTO legends_mission_catalog(code,title,description,xp_reward) VALUES
+      ('first_win','Prima vittoria','Vinci la tua prima partita Fantafulcho',40),
+      ('three_goals','Tris offensivo','Segna almeno 3 gol in una partita',25),
+      ('win_streak_3','Tre di fila','Ottieni 3 vittorie consecutive',60)
+    ON CONFLICT (code) DO NOTHING;
+  `);
+}
+
+function legendsLevel(xp) {
+  return Math.floor(Math.sqrt(Math.max(0, Number(xp) || 0) / 100)) + 1;
+}
+
+function legendsLevelFloor(level) {
+  return Math.pow(Math.max(0, level - 1), 2) * 100;
+}
+
+async function legendsIsGroupAdmin(sock, chat, sender) {
+  try {
+    const metadata = await sock.groupMetadata(chat);
+    const admin = metadata.participants.find(p => p.id === sender);
+    return !!admin && (admin.admin === 'admin' || admin.admin === 'superadmin');
+  } catch (error) {
+    console.error('Verifica amministratore Legends non riuscita:', error?.message || error);
+    return false;
+  }
+}
+
+async function legendsAwardXp(jid, seasonId, matchdayId, eventKey, eventType, xp, description, groupJid = null, sock = null) {
+  if (!xp || xp < 1) return false;
+  const before = await pool.query(`SELECT COALESCE(SUM(xp),0)::int AS xp,
+      COALESCE($2, p.group_jid) AS group_jid
+    FROM legends_profiles p LEFT JOIN legends_xp_events x ON x.whatsapp_jid=p.whatsapp_jid
+    WHERE p.whatsapp_jid=$1 GROUP BY p.group_jid`, [jid, groupJid]);
+  const oldXp = Number(before.rows[0]?.xp || 0);
+  const notifyGroup = groupJid || before.rows[0]?.group_jid || null;
+  const result = await pool.query(`
+    INSERT INTO legends_xp_events
+      (whatsapp_jid, season_id, matchday_id, event_key, event_type, xp, description)
+    VALUES ($1,$2,$3,$4,$5,$6,$7)
+    ON CONFLICT (whatsapp_jid, event_key) DO NOTHING
+    RETURNING id
+  `, [jid, seasonId, matchdayId, eventKey, eventType, xp, description]);
+  if (!result.rowCount) return false;
+  await pool.query(`
+    INSERT INTO legends_events(whatsapp_jid,group_jid,event_type,message)
+    VALUES ($1,$2,$3,$4)
+  `, [jid, notifyGroup, eventType, `+${xp} XP: ${description}`]);
+  const newXp = oldXp + Number(xp);
+  if (legendsLevel(newXp) > legendsLevel(oldXp)) {
+    const message = `🎉 LEVEL UP! ${description}\nNuovo livello: ${legendsLevel(newXp)} (${newXp} XP)`;
+    await pool.query(`INSERT INTO legends_events(whatsapp_jid,group_jid,event_type,message)
+      VALUES ($1,$2,'level_up',$3)`, [jid, notifyGroup, message]);
+    if (sock && notifyGroup) await sock.sendMessage(notifyGroup, { text: message });
+  }
+  return true;
+}
+
+async function legendsCompleteMission(jid, seasonId, matchdayId, code, missionKey, groupJid = null, sock = null) {
+  const mission = await pool.query(
+    'SELECT title, xp_reward FROM legends_mission_catalog WHERE code=$1 AND is_active=TRUE', [code]
+  );
+  if (!mission.rowCount) return false;
+  const m = mission.rows[0];
+  const done = await pool.query(`
+    INSERT INTO legends_mission_completions
+      (whatsapp_jid,mission_code,mission_key,season_id,matchday_id,xp_awarded)
+    VALUES ($1,$2,$3,$4,$5,$6)
+    ON CONFLICT (whatsapp_jid,mission_code,mission_key) DO NOTHING
+    RETURNING id
+  `, [jid, code, missionKey, seasonId, matchdayId, m.xp_reward]);
+  if (!done.rowCount) return false;
+  await legendsAwardXp(jid, seasonId, matchdayId,
+    `mission:${code}:${missionKey}`, 'mission', Number(m.xp_reward), `Missione completata: ${m.title}`, groupJid, sock);
+  const profile = await pool.query('SELECT group_jid FROM legends_profiles WHERE whatsapp_jid=$1', [jid]);
+  const notifyGroup = groupJid || profile.rows[0]?.group_jid;
+  if (sock && notifyGroup) await sock.sendMessage(notifyGroup, { text: `🎯 Missione completata: ${m.title} (+${m.xp_reward} XP)` });
+  return true;
+}
+
+async function processLegendsFinalizedMatchdays(groupJid = null, sock = null) {
+  const active = await pool.query('SELECT id FROM seasons WHERE is_active=TRUE LIMIT 1');
+  if (!active.rowCount) return { processed: 0, awarded: 0 };
+  const seasonId = active.rows[0].id;
+  const rounds = await pool.query(`
+    SELECT md.id, md.number
+    FROM matchdays md
+    WHERE md.season_id=$1
+      AND (SELECT COUNT(*) FROM matches m WHERE m.matchday_id=md.id) =
+          (SELECT CEIL(COUNT(*)::numeric / 2) FROM teams t WHERE t.season_id=md.season_id AND t.is_active=TRUE)
+      AND NOT EXISTS (SELECT 1 FROM matches m WHERE m.matchday_id=md.id
+        AND (m.status IS DISTINCT FROM 'played' OR m.home_score IS NULL OR m.away_score IS NULL))
+    ORDER BY md.number
+  `, [seasonId]);
+  let awarded = 0;
+  for (const round of rounds.rows) {
+    const matches = await pool.query(`
+      SELECT m.id, m.home_team_id, m.away_team_id,
+             m.home_score, m.away_score,
+             th.name AS home_name, ta.name AS away_name
+      FROM matches m
+      JOIN teams th ON th.id=m.home_team_id
+      JOIN teams ta ON ta.id=m.away_team_id
+      WHERE m.matchday_id=$1 AND m.status='played'
+      ORDER BY m.id
+    `, [round.id]);
+    if (!matches.rowCount) continue;
+    for (const match of matches.rows) {
+      for (const side of [
+        {teamId: match.home_team_id, goals: Number(match.home_score), against: Number(match.away_score), name: match.home_name},
+        {teamId: match.away_team_id, goals: Number(match.away_score), against: Number(match.home_score), name: match.away_name}
+      ]) {
+        const profiles = await pool.query('SELECT whatsapp_jid FROM legends_profiles WHERE team_id=$1', [side.teamId]);
+        const resultXp = side.goals > side.against ? 20 : side.goals === side.against ? 10 : 5;
+        const goalXp = Math.min(Math.max(0, side.goals), 5) * 2;
+        for (const profile of profiles.rows) {
+          const jid = profile.whatsapp_jid;
+          if (await legendsAwardXp(jid, seasonId, round.id, `match:${match.id}:result`, 'match_result', resultXp,
+            side.goals > side.against ? 'Vittoria in campionato' : side.goals === side.against ? 'Pareggio in campionato' : 'Partita disputata', groupJid, sock)) awarded++;
+          if (goalXp && await legendsAwardXp(jid, seasonId, round.id, `match:${match.id}:goals`, 'goals', goalXp,
+            `${side.goals} gol segnati da ${side.name}`, groupJid, sock)) awarded++;
+          if (side.goals > side.against) {
+            await legendsCompleteMission(jid, seasonId, round.id, 'first_win', 'career:first_win', groupJid, sock);
+          }
+          if (side.goals >= 3) {
+            await legendsCompleteMission(jid, seasonId, round.id, 'three_goals', `round:${round.id}`, groupJid, sock);
+          }
+        }
+      }
+    }
+
+    // Trofeo giornaliero al miglior punteggio realizzato, condiviso in caso di pari merito.
+    const best = await pool.query(`
+      SELECT team_id, MAX(goals) AS goals FROM (
+        SELECT home_team_id AS team_id, home_score AS goals FROM matches WHERE matchday_id=$1 AND status='played'
+        UNION ALL
+        SELECT away_team_id AS team_id, away_score AS goals FROM matches WHERE matchday_id=$1 AND status='played'
+      ) x GROUP BY team_id
+      HAVING MAX(goals) = (SELECT MAX(g) FROM (
+        SELECT home_score AS g FROM matches WHERE matchday_id=$1 AND status='played'
+        UNION ALL SELECT away_score AS g FROM matches WHERE matchday_id=$1 AND status='played'
+      ) y)
+    `, [round.id]);
+    for (const winner of best.rows) {
+      const profiles = await pool.query('SELECT whatsapp_jid FROM legends_profiles WHERE team_id=$1', [winner.team_id]);
+      for (const profile of profiles.rows) {
+        const trophy = await pool.query(`
+          INSERT INTO legends_trophies(whatsapp_jid,trophy_code,season_id,matchday_id,details)
+          VALUES ($1,'top_score_round',$2,$3,$4::jsonb)
+          ON CONFLICT DO NOTHING RETURNING id
+        `, [profile.whatsapp_jid, seasonId, round.id, JSON.stringify({giornata: round.number, gol: Number(winner.goals)})]);
+        if (trophy.rowCount) {
+          const trophyMessage = `🏆 Trofeo miglior punteggio della giornata ${round.number}`;
+          const profileGroup = await pool.query('SELECT group_jid FROM legends_profiles WHERE whatsapp_jid=$1', [profile.whatsapp_jid]);
+          const notifyGroup = groupJid || profileGroup.rows[0]?.group_jid || null;
+          await pool.query(`INSERT INTO legends_events(whatsapp_jid,group_jid,event_type,message)
+            VALUES ($1,$2,'trophy',$3)`, [profile.whatsapp_jid, notifyGroup, trophyMessage]);
+          if (sock && notifyGroup) await sock.sendMessage(notifyGroup, { text: trophyMessage });
+        }
+      }
+    }
+
+    // Missione serie di tre vittorie, calcolata sui risultati definitivi della squadra.
+    const streaks = await pool.query(`
+      SELECT team_id
+      FROM (
+        SELECT m.home_team_id AS team_id, md.number, (m.home_score > m.away_score) AS won
+        FROM matches m JOIN matchdays md ON md.id=m.matchday_id
+        WHERE md.season_id=$1 AND m.status='played'
+        UNION ALL
+        SELECT m.away_team_id AS team_id, md.number, (m.away_score > m.home_score) AS won
+        FROM matches m JOIN matchdays md ON md.id=m.matchday_id
+        WHERE md.season_id=$1 AND m.status='played'
+      ) r
+      WHERE number BETWEEN $2-2 AND $2
+      GROUP BY team_id
+      HAVING COUNT(*)=3 AND BOOL_AND(won)
+    `, [seasonId, round.number]);
+    for (const streak of streaks.rows) {
+      const profiles = await pool.query('SELECT whatsapp_jid FROM legends_profiles WHERE team_id=$1', [streak.team_id]);
+      for (const profile of profiles.rows) {
+        await legendsCompleteMission(profile.whatsapp_jid, seasonId, round.id, 'win_streak_3', `through:${round.number}`, groupJid, sock);
+      }
+    }
+  }
+  return { processed: rounds.rowCount, awarded };
+}
+
+async function legendsGetProfile(jid) {
+  const r = await pool.query(`
+    SELECT p.whatsapp_jid, p.nickname, t.name AS team_name,
+           COALESCE(SUM(x.xp),0)::int AS xp
+    FROM legends_profiles p JOIN teams t ON t.id=p.team_id
+    LEFT JOIN legends_xp_events x ON x.whatsapp_jid=p.whatsapp_jid
+    WHERE p.whatsapp_jid=$1
+    GROUP BY p.whatsapp_jid,p.nickname,t.name
+  `, [jid]);
+  return r.rows[0] || null;
+}
+
+async function legendsWeeklySummary(sock) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Europe/Rome', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
+    }).formatToParts(new Date());
+    const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+    if (p.weekday !== 'Sun' || Number(p.hour) < 20) return;
+    const now = new Date();
+    const weekKey = `${p.year}-${p.month}-${p.day}`;
+    const groups = await pool.query('SELECT group_jid FROM legends_group_settings WHERE weekly_summary=TRUE');
+    for (const g of groups.rows) {
+      const inserted = await pool.query(`INSERT INTO legends_weekly_summaries(group_jid,week_key)
+        VALUES ($1,$2) ON CONFLICT DO NOTHING RETURNING group_jid`, [g.group_jid, weekKey]);
+      if (!inserted.rowCount) continue;
+      const top = await pool.query(`
+        SELECT COALESCE(p.nickname,t.name) AS name, t.name AS team, SUM(x.xp)::int AS xp
+        FROM legends_profiles p JOIN teams t ON t.id=p.team_id
+        JOIN legends_xp_events x ON x.whatsapp_jid=p.whatsapp_jid
+        WHERE x.created_at >= NOW()-INTERVAL '7 days'
+        GROUP BY p.whatsapp_jid,p.nickname,t.name ORDER BY xp DESC LIMIT 5
+      `);
+      const body = top.rowCount
+        ? top.rows.map((r,i)=>`${i+1}. ${r.name} (${r.team}) +${r.xp} XP`).join('\n')
+        : 'Nessun XP assegnato questa settimana.';
+      await sock.sendMessage(g.group_jid, { text: `🏆 FANTAFULCHO LEGENDS | RIEPILOGO SETTIMANALE\n\n${body}` });
+    }
+  } catch (error) {
+    console.error('Riepilogo settimanale Legends:', error?.message || error);
+  }
+}
+// ---------------------------------------------------
+
+// ---------------- PROMEMORIA FORMAZIONE SERIE A ----------------
+const SERIE_A_FIXTURES_BASE = "https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data/ITA_1_serie-a";
+const PROMEMORIA_PRIMA_PARTITA_MS = 2 * 60 * 60 * 1000;
+
+function serieASeasonCode(now = new Date()) {
+  const startYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
+  return `${String(startYear).slice(-2)}${String(startYear + 1).slice(-2)}`;
+}
+
+function parseCsvRows(csv) {
+  const rows = [];
+  let row = [], field = "", quoted = false;
+  for (let i = 0; i < csv.length; i++) {
+    const ch = csv[i];
+    if (quoted) {
+      if (ch === '"' && csv[i + 1] === '"') { field += '"'; i++; }
+      else if (ch === '"') quoted = false;
+      else field += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { row.push(field); field = ""; }
+    else if (ch === '\n') { row.push(field.replace(/\r$/, "")); rows.push(row); row = []; field = ""; }
+    else field += ch;
+  }
+  if (field.length || row.length) { row.push(field.replace(/\r$/, "")); rows.push(row); }
+  if (!rows.length) return [];
+  const headers = rows.shift().map(h => h.trim());
+  return rows.filter(r => r.some(v => v !== "")).map(r => Object.fromEntries(headers.map((h, i) => [h, r[i] ?? ""])));
+}
+
+function serieAKickoffDate(dateText, timeText) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText || "") || !/^\d{2}:\d{2}$/.test(timeText || "")) return null;
+  const [year, month, day] = dateText.split("-").map(Number);
+  const [hour, minute] = timeText.split(":").map(Number);
+  if (hour > 23 || minute > 59) return null;
+  // Il dataset esprime l'orario con offset fisso CET (UTC+1).
+  // La visualizzazione in Europe/Rome applicherà automaticamente l'ora legale.
+  return new Date(Date.UTC(year, month - 1, day, hour - 1, minute));
+}
+
+async function checkSerieAReminders(sock) {
+  try {
+    const now = new Date();
+    const seasonCode = serieASeasonCode(now);
+    const url = `${SERIE_A_FIXTURES_BASE}/fixtures_${seasonCode}.csv`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { "User-Agent": "FantafulchoBot/1.0" } });
+    if (!response.ok) throw new Error(`Calendario Serie A non disponibile: HTTP ${response.status}`);
+    const fixtures = parseCsvRows(await response.text());
+    if (!fixtures.length || !("gw" in fixtures[0])) throw new Error("Formato calendario Serie A non riconosciuto");
+
+    // Una giornata già iniziata non riceve un promemoria tardivo prima di una partita successiva.
+    const resultsUrl = `${SERIE_A_FIXTURES_BASE}/results_${seasonCode}.csv`;
+    const resultsResponse = await fetch(resultsUrl, { signal: AbortSignal.timeout(15000), headers: { "User-Agent": "FantafulchoBot/1.0" } });
+    if (!resultsResponse.ok) throw new Error(`Risultati Serie A non disponibili: HTTP ${resultsResponse.status}`);
+    const completedRounds = new Set();
+    for (const match of parseCsvRows(await resultsResponse.text())) {
+      const gw = Number(match.gw);
+      if (Number.isInteger(gw) && gw > 0) completedRounds.add(gw);
+    }
+
+    const firstByRound = new Map();
+    for (const match of fixtures) {
+      const gw = Number(match.gw);
+      const kickoff = serieAKickoffDate(match.date, match.time);
+      if (!Number.isInteger(gw) || gw < 1 || !kickoff || kickoff <= now || completedRounds.has(gw)) continue;
+      const current = firstByRound.get(gw);
+      if (!current || kickoff < current.kickoff) {
+        firstByRound.set(gw, {
+          gw, kickoff,
+          home: String(match.home || "Squadra casa").trim(),
+          away: String(match.away || "Squadra ospite").trim()
+        });
+      }
+    }
+
+    const groups = await pool.query(`SELECT group_jid FROM serie_a_reminder_settings WHERE enabled=TRUE`);
+    if (!groups.rowCount) return;
+    const graceMs = 20 * 60 * 1000;
+    for (const match of firstByRound.values()) {
+      const reminderAt = new Date(match.kickoff.getTime() - PROMEMORIA_PRIMA_PARTITA_MS);
+      if (now < reminderAt || now >= new Date(reminderAt.getTime() + graceMs)) continue;
+      const kickoffLabel = new Intl.DateTimeFormat("it-IT", {
+        timeZone: "Europe/Rome", weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit"
+      }).format(match.kickoff);
+      const message = `⏰ PROMEMORIA FORMAZIONE\n\nTra circa 2 ore inizia la ${match.gw}ª giornata di Serie A!\nPrima partita: ${match.home} - ${match.away}\nCalcio d'inizio: ${kickoffLabel}\n\n⚽ Ricordati di schierare la formazione del Fantafulcho!`;
+      for (const group of groups.rows) {
+        const inserted = await pool.query(`
+          INSERT INTO serie_a_reminders_sent(group_jid,season_code,gameweek,kickoff_at,first_match)
+          VALUES ($1,$2,$3,$4,$5)
+          ON CONFLICT (group_jid,season_code,gameweek) DO NOTHING
+          RETURNING group_jid
+        `, [group.group_jid, seasonCode, match.gw, match.kickoff.toISOString(), `${match.home} - ${match.away}`]);
+        if (!inserted.rowCount) continue;
+        try {
+          await sock.sendMessage(group.group_jid, { text: message });
+        } catch (sendError) {
+          await pool.query(`DELETE FROM serie_a_reminders_sent WHERE group_jid=$1 AND season_code=$2 AND gameweek=$3`, [group.group_jid, seasonCode, match.gw]);
+          throw sendError;
+        }
+      }
+    }
+  } catch (error) {
+    console.error("Promemoria formazione Serie A:", error?.message || error);
+  }
+}
+// -------------------------------------------------------------
 
 async function startBot() {
   if (stopping) return;
 
+  await ensureLegendsSchema();
   const { state, saveCreds } = await createAuthState();
 
    const { version, isLatest } = await fetchLatestBaileysVersion();
@@ -177,9 +629,30 @@ async function startBot() {
 
     if (connection === "open") {
       console.log("Fantacalcio Bot connesso!");
+      processLegendsFinalizedMatchdays(null, sock).catch(error => console.error('Legends sync:', error));
+      checkSerieAReminders(sock).catch(error => console.error("Promemoria Serie A:", error?.message || error));
+      if (!globalThis.__serieAReminderTimer) {
+        globalThis.__serieAReminderTimer = setInterval(() => {
+          checkSerieAReminders(sock).catch(error => console.error("Promemoria Serie A:", error?.message || error));
+        }, 5 * 60 * 1000);
+      }
+      if (!globalThis.__legendsTimer) {
+        globalThis.__legendsTimer = setInterval(async () => {
+          try { await processLegendsFinalizedMatchdays(null, sock); await legendsWeeklySummary(sock); }
+          catch (error) { console.error('Timer Legends:', error?.message || error); }
+        }, 60 * 60 * 1000);
+      }
     }
 
     if (connection === "close") {
+      if (globalThis.__legendsTimer) {
+        clearInterval(globalThis.__legendsTimer);
+        globalThis.__legendsTimer = null;
+      }
+      if (globalThis.__serieAReminderTimer) {
+        clearInterval(globalThis.__serieAReminderTimer);
+        globalThis.__serieAReminderTimer = null;
+      }
       const error = lastDisconnect?.error;
       const status = error?.output?.statusCode;
 
@@ -217,6 +690,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       const chat = msg.key.remoteJid;
 
       if (!chat?.endsWith("@g.us")) continue;
+      await pool.query(`INSERT INTO serie_a_reminder_settings(group_jid,enabled)
+        VALUES ($1,TRUE) ON CONFLICT (group_jid) DO NOTHING`, [chat]);
 
       const contenuto =
         msg.message.ephemeralMessage?.message ||
@@ -298,9 +773,170 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!confronto <squadra1> vs <squadra2> - Confronta due squadre\n" +
           "!giornata - Mostra la giornata corrente\n" +
           "!stato - Mostra lo stato della lega\n" +
+          "!promemoria - Stato promemoria formazione Serie A\n" +
+          "!promemoria attiva/disattiva - Gestione admin\n" +
           "!mattia gay - Easter egg\n" +
           "!cambiaso out - Easter egg\n" +
-          "!67 - Easter egg";
+          "!67 - Easter egg\n\n" +
+          "🏆 FANTAFULCHO LEGENDS\n" +
+          "!legends - Guida Legends\n" +
+          "!collega <squadra> - Richiedi il collegamento\n" +
+          "!profilo / !livello - Il tuo profilo e livello\n" +
+          "!missioni - Missioni disponibili\n" +
+          "!trofei - I tuoi trofei\n" +
+          "!halloffame - Hall of Fame storica\n" +
+          "!classificalegends - Classifica XP stagionale\n" +
+          "!classificatrofei - Classifica trofei\n" +
+          "!eventi - I tuoi ultimi eventi\n" +
+          "!soprannome <nome> - Imposta il soprannome\n" +
+          "Admin: !conferma <id>, !rifiuta <id>, !legends attiva/disattiva/aggiorna";
+      } else if (comando === "!promemoria") {
+        const settings = await pool.query('SELECT enabled FROM serie_a_reminder_settings WHERE group_jid=$1', [chat]);
+        risposta = settings.rows[0]?.enabled
+          ? "⏰ Promemoria formazione Serie A attivo. Riceverai un messaggio circa 2 ore prima della prima partita di ogni giornata."
+          : "⏰ Promemoria formazione Serie A disattivato. Un amministratore può riattivarlo con !promemoria attiva.";
+      } else if (comando === "!promemoria attiva" || comando === "!promemoria disattiva") {
+        const isAdmin = await legendsIsGroupAdmin(sock, chat, mittente);
+        if (!isAdmin) risposta = "Solo un amministratore del gruppo può modificare i promemoria.";
+        else {
+          const enabled = comando.endsWith("attiva");
+          await pool.query(`INSERT INTO serie_a_reminder_settings(group_jid,enabled,updated_at)
+            VALUES ($1,$2,NOW()) ON CONFLICT (group_jid)
+            DO UPDATE SET enabled=EXCLUDED.enabled,updated_at=NOW()`, [chat, enabled]);
+          risposta = enabled
+            ? "⏰ Promemoria formazione Serie A attivato! Ti ricorderò di schierare la formazione circa 2 ore prima della prima partita di ogni giornata."
+            : "Promemoria formazione Serie A disattivato in questo gruppo.";
+        }
+      } else if (comando === "!legends") {
+        risposta = "🏆 FANTAFULCHO LEGENDS\n\n" +
+          "Collega la tua squadra con !collega Nome Squadra. Un admin del gruppo dovrà approvare.\n" +
+          "XP: risultati definitivi, gol, missioni e trofei. I punti vengono assegnati una sola volta.\n" +
+          "Livelli, missioni, trofei e Hall of Fame sono permanenti.\n\n" +
+          "Comandi: !profilo, !livello, !missioni, !trofei, !halloffame, !classificalegends, !eventi.\n" +
+          "Gli admin: !legends attiva, !legends disattiva, !legends aggiorna.";
+      } else if (comando.startsWith("!collega ")) {
+        const teamName = testo.slice("!collega".length).trim();
+        const team = await pool.query(`SELECT t.id,t.name FROM teams t JOIN seasons s ON s.id=t.season_id
+          WHERE s.is_active=TRUE AND t.is_active=TRUE AND LOWER(t.name)=LOWER($1)`, [teamName]);
+        if (!team.rowCount) {
+          risposta = "Non trovo questa squadra tra quelle attive. Controlla il nome e riprova.";
+        } else {
+          const existing = await pool.query('SELECT team_id FROM legends_profiles WHERE whatsapp_jid=$1', [mittente]);
+          if (existing.rowCount) {
+            risposta = "Hai già un profilo Legends collegato. Per modificarlo, chiedi a un amministratore.";
+          } else {
+            const pending = await pool.query(`INSERT INTO legends_link_requests(requester_jid,team_id,group_jid)
+              VALUES ($1,$2,$3) ON CONFLICT DO NOTHING RETURNING id`, [mittente, team.rows[0].id, chat]);
+            if (!pending.rowCount) {
+              risposta = "Hai già una richiesta di collegamento in attesa di approvazione.";
+            } else {
+              risposta = `Richiesta inviata per ${team.rows[0].name}. Un amministratore del gruppo può approvarla con !conferma ${pending.rows[0].id}.`;
+            }
+          }
+        }
+      } else if (comando.startsWith("!conferma ") || comando.startsWith("!rifiuta ")) {
+        const isAdmin = await legendsIsGroupAdmin(sock, chat, mittente);
+        if (!isAdmin) {
+          risposta = "Solo un amministratore del gruppo può approvare o rifiutare i collegamenti Legends.";
+        } else {
+          const id = Number(comando.split(/\s+/)[1]);
+          const request = await pool.query(`SELECT r.*,t.name AS team_name FROM legends_link_requests r
+            JOIN teams t ON t.id=r.team_id WHERE r.id=$1 AND r.group_jid=$2 AND r.status='pending'`, [id, chat]);
+          if (!request.rowCount) {
+            risposta = "Richiesta non trovata, già gestita o appartenente a un altro gruppo.";
+          } else if (comando.startsWith("!conferma ")) {
+            const q = request.rows[0];
+            const client = await pool.connect();
+            try {
+              await client.query('BEGIN');
+              await client.query(`INSERT INTO legends_profiles(whatsapp_jid,team_id,group_jid)
+                VALUES ($1,$2,$3) ON CONFLICT (whatsapp_jid) DO UPDATE SET team_id=EXCLUDED.team_id,group_jid=EXCLUDED.group_jid,updated_at=NOW()`, [q.requester_jid,q.team_id,chat]);
+              await client.query(`UPDATE legends_link_requests SET status='approved',reviewed_by=$2,reviewed_at=NOW() WHERE id=$1`, [id,mittente]);
+              await client.query('COMMIT');
+              risposta = `Collegamento approvato! ${q.team_name} è ora associata al profilo Legends.\nGli XP verranno calcolati anche sulle giornate definitive già presenti.`;
+              await processLegendsFinalizedMatchdays(chat, sock);
+            } catch (e) {
+              await client.query('ROLLBACK');
+              throw e;
+            } finally {
+              client.release();
+            }
+          } else {
+            await pool.query(`UPDATE legends_link_requests SET status='rejected',reviewed_by=$2,reviewed_at=NOW() WHERE id=$1`, [id,mittente]);
+            risposta = "Richiesta di collegamento rifiutata.";
+          }
+        }
+      } else if (comando === "!profilo" || comando === "!livello") {
+        const profile = await legendsGetProfile(mittente);
+        if (!profile) risposta = "Non hai ancora un profilo Legends. Scrivi !collega Nome Squadra.";
+        else {
+          const level = legendsLevel(profile.xp);
+          const floor = legendsLevelFloor(level);
+          const next = legendsLevelFloor(level+1);
+          risposta = `🏆 PROFILO LEGENDS\n${profile.nickname || profile.team_name}\nSquadra: ${profile.team_name}\nLivello ${level}\nXP: ${profile.xp}\nProssimo livello: ${Math.max(0,next-profile.xp)} XP`;
+        }
+      } else if (comando === "!soprannome" || comando.startsWith("!soprannome ")) {
+        const nickname = testo.slice("!soprannome".length).trim().slice(0,32);
+        if (!nickname) risposta = "Usa: !soprannome IlTuoNome";
+        else {
+          const updated = await pool.query('UPDATE legends_profiles SET nickname=$2,updated_at=NOW() WHERE whatsapp_jid=$1 RETURNING nickname', [mittente,nickname]);
+          risposta = updated.rowCount ? `Soprannome Legends aggiornato: ${nickname}` : "Prima collega la tua squadra con !collega Nome Squadra.";
+        }
+      } else if (comando === "!missioni") {
+        const profile = await legendsGetProfile(mittente);
+        if (!profile) risposta = "Collega prima la tua squadra con !collega Nome Squadra.";
+        else {
+          const missions = await pool.query(`SELECT m.title,m.description,m.xp_reward,COUNT(c.id)::int AS completate
+            FROM legends_mission_catalog m LEFT JOIN legends_mission_completions c
+              ON c.mission_code=m.code AND c.whatsapp_jid=$1
+            WHERE m.is_active=TRUE GROUP BY m.code ORDER BY m.code`, [mittente]);
+          risposta = "🎯 MISSIONI LEGENDS\n\n" + missions.rows.map(m =>
+            `${m.completate ? '✅' : '▫️'} ${m.title} (+${m.xp_reward} XP)\n${m.description}${m.completate ? ` | Completata ${m.completate} volta/e` : ''}`
+          ).join("\n\n");
+        }
+      } else if (comando === "!trofei") {
+        const trophies = await pool.query(`SELECT trophy_code,season_id,matchday_id,details,awarded_at
+          FROM legends_trophies WHERE whatsapp_jid=$1 ORDER BY awarded_at DESC LIMIT 20`, [mittente]);
+        risposta = trophies.rowCount ? "🏆 I TUOI TROFEI\n\n" + trophies.rows.map(t =>
+          `• ${t.trophy_code === 'top_score_round' ? 'Miglior punteggio giornata' : t.trophy_code} | Giornata ${t.details?.giornata ?? '?'} | ${t.details?.gol ?? '?'} gol`
+        ).join("\n") : "Non hai ancora conquistato trofei. La prossima giornata è tutta da giocare!";
+      } else if (comando === "!halloffame" || comando === "!classificalegends") {
+        const currentSeason = await pool.query('SELECT id FROM seasons WHERE is_active=TRUE LIMIT 1');
+        const board = await pool.query(`SELECT COALESCE(p.nickname,t.name) AS display_name,t.name AS team,
+          SUM(x.xp)::int AS xp FROM legends_profiles p JOIN teams t ON t.id=p.team_id
+          JOIN legends_xp_events x ON x.whatsapp_jid=p.whatsapp_jid
+          WHERE ($1::text='all' OR x.season_id=$2)
+          GROUP BY p.whatsapp_jid,p.nickname,t.name ORDER BY xp DESC,display_name LIMIT 10`,
+          [comando === '!halloffame' ? 'all' : 'season', currentSeason.rows[0]?.id || 0]);
+        risposta = board.rowCount ? `${comando === '!halloffame' ? '🏛️ HALL OF FAME STORICA' : '🏆 CLASSIFICA LEGENDS STAGIONALE'}\n\n` +
+          board.rows.map((r,i)=>`${i+1}. ${r.display_name} (${r.team}) | ${r.xp} XP | Lv. ${legendsLevel(r.xp)}`).join("\n") : "La classifica Legends è ancora vuota. Collega una squadra e inizia la scalata!";
+      } else if (comando === "!classificatrofei") {
+        const board = await pool.query(`SELECT COALESCE(p.nickname,t.name) AS display_name,t.name AS team,
+          COUNT(tr.id)::int AS trofei FROM legends_profiles p JOIN teams t ON t.id=p.team_id
+          LEFT JOIN legends_trophies tr ON tr.whatsapp_jid=p.whatsapp_jid
+          GROUP BY p.whatsapp_jid,p.nickname,t.name ORDER BY trofei DESC,display_name LIMIT 10`);
+        risposta = "🏆 CLASSIFICA TROFEI\n\n" + board.rows.map((r,i)=>`${i+1}. ${r.display_name} (${r.team}) | ${r.trofei} trofei`).join("\n");
+      } else if (comando === "!eventi") {
+        const events = await pool.query(`SELECT message,created_at FROM legends_events
+          WHERE whatsapp_jid=$1 ORDER BY created_at DESC LIMIT 10`, [mittente]);
+        risposta = events.rowCount ? "📜 I TUOI ULTIMI EVENTI LEGENDS\n\n" + events.rows.map(e =>
+          `• ${e.message} (${new Date(e.created_at).toLocaleDateString('it-IT')})`
+        ).join("\n") : "Non hai ancora eventi Legends.";
+      } else if (comando === "!legends attiva" || comando === "!legends disattiva" || comando === "!legends aggiorna") {
+        const isAdmin = await legendsIsGroupAdmin(sock, chat, mittente);
+        if (!isAdmin) risposta = "Solo gli amministratori del gruppo possono gestire Legends.";
+        else if (comando === "!legends attiva") {
+          await pool.query(`INSERT INTO legends_group_settings(group_jid,weekly_summary) VALUES ($1,TRUE)
+            ON CONFLICT(group_jid) DO UPDATE SET weekly_summary=TRUE,updated_at=NOW()`, [chat]);
+          risposta = "Legends attivato in questo gruppo. Il riepilogo settimanale verrà inviato la domenica sera.";
+        } else if (comando === "!legends disattiva") {
+          await pool.query(`INSERT INTO legends_group_settings(group_jid,weekly_summary) VALUES ($1,FALSE)
+            ON CONFLICT(group_jid) DO UPDATE SET weekly_summary=FALSE,updated_at=NOW()`, [chat]);
+          risposta = "Riepilogo settimanale Legends disattivato in questo gruppo.";
+        } else {
+          const stats = await processLegendsFinalizedMatchdays(chat, sock);
+          risposta = `Controllo completato: ${stats.processed} giornate definitive esaminate, ${stats.awarded} assegnazioni XP nuove. Nessun premio duplicato.`;
+        }
       } else if (comando === "!classifica") {
         const risultato = await pool.query(`
           WITH partite_squadre AS (
@@ -1005,6 +1641,8 @@ startBot().catch(console.error);
 process.on("SIGTERM", async () => {
   stopping = true;
   if (reconnectTimer) clearTimeout(reconnectTimer);
+  if (globalThis.__legendsTimer) clearInterval(globalThis.__legendsTimer);
+  if (globalThis.__serieAReminderTimer) clearInterval(globalThis.__serieAReminderTimer);
   await pool.end();
   process.exit(0);
 });
