@@ -128,6 +128,7 @@ function comandoRiconosciuto(comando) {
   const esatti = new Set([
     "!mattia gay",
     "!cambiaso out",
+    "!67",
     "!bot",
     "!help",
     "!classifica",
@@ -276,6 +277,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         risposta = "Mattia è gay 🌈";
       } else if (comando === "!cambiaso out") {
         risposta = "Cambiaso è il peggior calciatore della storia e non deve vedere il campo. 💀";
+      } else if (comando === "!67") {
+        risposta = "67676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767";
       } else if (comando === "!bot") {
         risposta = "⚽ Fantafulcho è online e pronto!";
       } else if (comando === "!help") {
@@ -296,7 +299,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!giornata - Mostra la giornata corrente\n" +
           "!stato - Mostra lo stato della lega\n" +
           "!mattia gay - Easter egg\n" +
-          "!cambiaso out - Easter egg";
+          "!cambiaso out - Easter egg\n" +
+          "!67 - Easter egg";
       } else if (comando === "!classifica") {
         const risultato = await pool.query(`
           WITH partite_squadre AS (
