@@ -119,6 +119,35 @@ async function createAuthState() {
 let reconnectTimer;
 let stopping = false;
 
+// Limite comandi: 5 per persona in una finestra mobile di 5 minuti.
+const comandiPerUtente = new Map();
+const LIMITE_COMANDI = 5;
+const FINESTRA_COMANDI_MS = 5 * 60 * 1000;
+
+function comandoRiconosciuto(comando) {
+  const esatti = new Set([
+    "!mattia gay",
+    "!cambiaso out",
+    "!bot",
+    "!help",
+    "!classifica",
+    "!rose",
+    "!calendario",
+    "!calendario completo",
+    "!risultati",
+    "!ultimi",
+    "!attacco",
+    "!difesa",
+    "!forma",
+    "!giornata",
+    "!stato"
+  ]);
+
+  return esatti.has(comando) ||
+    /^!rosa(?:\s|$)/.test(comando) ||
+    /^!confronto(?:\s|$)/.test(comando);
+}
+
 async function startBot() {
   if (stopping) return;
 
@@ -209,6 +238,38 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
       if (!comando.startsWith("!")) continue;
 
+      // I messaggi che iniziano con ! ma non corrispondono a un comando noto non consumano quota.
+      if (!comandoRiconosciuto(comando)) {
+        await sock.sendMessage(chat, {
+          text: "Comando non riconosciuto. Scrivi !help."
+        });
+        continue;
+      }
+
+      const mittente = msg.key.participant || msg.key.remoteJid;
+      const adesso = Date.now();
+      const utilizziRecenti = (comandiPerUtente.get(mittente) || [])
+        .filter(timestamp => adesso - timestamp < FINESTRA_COMANDI_MS);
+
+      if (utilizziRecenti.length >= LIMITE_COMANDI) {
+        const attesaMs = FINESTRA_COMANDI_MS - (adesso - utilizziRecenti[0]);
+        const secondi = Math.ceil(attesaMs / 1000);
+        const minuti = Math.floor(secondi / 60);
+        const secondiResidui = secondi % 60;
+        const attesaTesto = minuti > 0
+          ? `${minuti} min e ${secondiResidui} sec`
+          : `${secondi} sec`;
+
+        comandiPerUtente.set(mittente, utilizziRecenti);
+        await sock.sendMessage(chat, {
+          text: `⏳ Hai già utilizzato i 5 comandi disponibili. Riprova tra ${attesaTesto}.`
+        });
+        continue;
+      }
+
+      utilizziRecenti.push(adesso);
+      comandiPerUtente.set(mittente, utilizziRecenti);
+
       let risposta;
 
       if (comando === "!mattia gay") {
@@ -234,8 +295,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!confronto <squadra1> vs <squadra2> - Confronta due squadre\n" +
           "!giornata - Mostra la giornata corrente\n" +
           "!stato - Mostra lo stato della lega\n" +
-          "!mattia gay - Easter egg segreto\n" +
-          "!cambiaso out - Easter egg segreto";
+          "!mattia gay - Easter egg\n" +
+          "!cambiaso out - Easter egg";
       } else if (comando === "!classifica") {
         const risultato = await pool.query(`
           WITH partite_squadre AS (
@@ -277,13 +338,22 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
             GROUP BY team_id
           ),
           ultime AS (
-            SELECT *, ROW_NUMBER() OVER (
-              PARTITION BY team_id ORDER BY giornata DESC, partita_id DESC
-            ) AS posizione
+            SELECT *,
+              ROW_NUMBER() OVER (
+                PARTITION BY team_id
+                ORDER BY giornata DESC, partita_id DESC
+              ) AS posizione
             FROM partite_squadre
           ),
-          forme AS (
-            SELECT team_id,
+          ultime5 AS (
+            SELECT
+              team_id,
+              COUNT(*)::int AS partite_ultime5,
+              SUM(CASE
+                WHEN fatti > subiti THEN 3
+                WHEN fatti = subiti THEN 1
+                ELSE 0
+              END)::int AS punti_ultime5,
               STRING_AGG(
                 CASE WHEN fatti > subiti THEN 'V'
                      WHEN fatti = subiti THEN 'N'
@@ -297,6 +367,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           SELECT
             s.name AS stagione,
             sr.position,
+            t.id AS team_id,
             t.name AS squadra,
             sr.points,
             sr.goal_difference,
@@ -307,13 +378,15 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
             COALESCE(st.gol_fatti, 0) AS gol_fatti,
             COALESCE(st.gol_subiti, 0) AS gol_subiti,
             COALESCE(st.media_gol, 0) AS media_gol,
-            COALESCE(f.forma, '-') AS forma
+            COALESCE(u5.punti_ultime5, 0) AS punti_ultime5,
+            COALESCE(u5.partite_ultime5, 0) AS partite_ultime5,
+            COALESCE(u5.forma, '-') AS forma
           FROM seasons s
           JOIN standings_snapshots ss ON ss.season_id = s.id
           JOIN standings_rows sr ON sr.snapshot_id = ss.id
           JOIN teams t ON t.id = sr.team_id AND t.is_active = TRUE
           LEFT JOIN statistiche st ON st.team_id = t.id
-          LEFT JOIN forme f ON f.team_id = t.id
+          LEFT JOIN ultime5 u5 ON u5.team_id = t.id
           WHERE s.is_active = TRUE
             AND ss.id = (
               SELECT ss2.id FROM standings_snapshots ss2
@@ -326,14 +399,47 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         if (risultato.rows.length === 0) {
           risposta = "Classifica non disponibile: importa prima i dati della lega.";
         } else {
-          const righe = risultato.rows.map((riga) => {
+          const squadre = risultato.rows;
+          const righe = squadre.map((riga) => {
             const punti = Number(riga.points);
             const puntiTesto = Number.isInteger(punti) ? String(punti) : punti.toFixed(1);
             const differenza = Number(riga.goal_difference);
             const differenzaTesto = differenza > 0 ? `+${differenza}` : String(differenza);
-            return `${riga.position}. ${riga.squadra} | ${puntiTesto} pt | ${riga.giocate} PG | ${riga.vittorie}V ${riga.pareggi}N ${riga.sconfitte}P | GF ${riga.gol_fatti} GS ${riga.gol_subiti} | DR ${differenzaTesto} | MG ${Number(riga.media_gol).toFixed(2)} | ${riga.forma}`;
+            return `${riga.position}. ${riga.squadra} | ${puntiTesto} pt | ${riga.giocate} PG | ` +
+              `${riga.vittorie}V ${riga.pareggi}N ${riga.sconfitte}P | ` +
+              `GF ${riga.gol_fatti} GS ${riga.gol_subiti} DR ${differenzaTesto} | ` +
+              `MG ${Number(riga.media_gol).toFixed(2)} | U5 ${riga.punti_ultime5} pt (${riga.forma})`;
           });
-          risposta = `CLASSIFICA FANTAFULCHO\nStagione: ${risultato.rows[0].stagione}\n\n` + righe.join("\n");
+
+          const conPartite = squadre.filter(s => Number(s.giocate) > 0);
+          const primato = (elenco, campo, massimo) => {
+            if (elenco.length === 0) return "N/D";
+            const valori = elenco.map(s => Number(s[campo]));
+            const migliore = massimo ? Math.max(...valori) : Math.min(...valori);
+            return elenco
+              .filter(s => Number(s[campo]) === migliore)
+              .map(s => s.squadra)
+              .join(", ");
+          };
+
+          const miglioreForma = conPartite.length
+            ? Math.max(...conPartite.map(s => Number(s.punti_ultime5)))
+            : null;
+          const squadreInForma = miglioreForma === null
+            ? "N/D"
+            : conPartite
+                .filter(s => Number(s.partite_ultime5) > 0 && Number(s.punti_ultime5) === miglioreForma)
+                .map(s => s.squadra)
+                .join(", ");
+
+          risposta =
+            `CLASSIFICA FANTAFULCHO\nStagione: ${squadre[0].stagione}\n` +
+            `(U5 = punti nelle ultime 5 partite; V = vittoria, N = pareggio, P = sconfitta)\n\n` +
+            righe.join("\n") +
+            `\n\n🏅 PRIMATI\n` +
+            `⚽ Miglior attacco: ${primato(conPartite, "gol_fatti", true)}\n` +
+            `🧤 Miglior difesa: ${primato(conPartite, "gol_subiti", false)}\n` +
+            `🔥 Più in forma: ${squadreInForma}`;
         }
       } else if (comando === "!rosa" || comando.startsWith("!rosa ")) {
         const nomeSquadra = testo.slice("!rosa".length).trim();
