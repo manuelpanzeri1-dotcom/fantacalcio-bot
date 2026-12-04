@@ -1,0 +1,27 @@
+
+name: Fantafulcho scheduled deploy
+
+on:
+  schedule:
+    - cron: "0 9 5 12 *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feature/fantafulcho-v1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Deploy to ReverHost
+        env:
+          EZHST_TOKEN: ${{ secrets.EZHST_TOKEN }}
+        run: npx --yes ezhst@1.3.5 deploy --project project-632c7f5b55 --app fantafulcho-bot-4fd89b49 --json
