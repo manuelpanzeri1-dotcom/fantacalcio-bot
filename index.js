@@ -12,7 +12,6 @@ import P from "pino";
 import qrcode from "qrcode-terminal";
 import pg from "pg";
 import http from "node:http";
-import { createSerieAFootballService } from "./fantafulcho-seriea-sync.js";
 
 const { Pool } = pg;
 
@@ -22,7 +21,6 @@ const pool = new Pool({
 });
 
 const logger = P({ level: "silent" });
-const serieAFootball = createSerieAFootballService(pool);
 
 function encode(value) {
   return JSON.parse(JSON.stringify(value, BufferJSON.replacer));
@@ -127,6 +125,22 @@ const LIMITE_COMANDI = 10;
 const FINESTRA_COMANDI_MS = 5 * 60 * 1000;
 const OWNER_JID = (process.env.OWNER_JID || "").trim();
 
+async function isAuthorizedBotGroup(chat) {
+  if (!chat || !chat.endsWith("@g.us")) return false;
+  const result = await pool.query("SELECT group_jid FROM bot_authorized_group WHERE id=1");
+  return result.rows[0]?.group_jid === chat;
+}
+
+async function sendMessageSafe(sock, chat, payload, options) {
+  if (chat?.endsWith("@g.us") && !(await isAuthorizedBotGroup(chat))) {
+    console.warn("[INVIO BLOCCATO] Gruppo non autorizzato:", chat);
+    return null;
+  }
+  return options === undefined
+    ? sock.sendMessage(chat, payload)
+    : sock.sendMessage(chat, payload, options);
+}
+
 function comandoRiconosciuto(comando) {
   const esatti = new Set([
     "!mattia gay",
@@ -154,25 +168,28 @@ function comandoRiconosciuto(comando) {
     "!classificalegends",
     "!classificatrofei",
     "!eventi",
-    "!promemoria"
+    "!attiva-gruppo"
   ]);
 
   return esatti.has(comando) ||
-    /^!seriea(?:\s|$)/.test(comando) ||
     /^!rosa(?:\s|$)/.test(comando) ||
     /^!confronto(?:\s|$)/.test(comando) ||
     /^!collega\s+.+/.test(comando) ||
     /^!conferma\s+\d+$/.test(comando) ||
     /^!rifiuta\s+\d+$/.test(comando) ||
     /^!soprannome\s+.+/.test(comando) ||
-    /^!legends\s+(?:attiva|disattiva|aggiorna)$/.test(comando) ||
-    /^!promemoria\s+(?:attiva|disattiva)$/.test(comando);
+    /^!legends\s+(?:attiva|disattiva|aggiorna)$/.test(comando);
 }
 
 
 // ---------------- FANTAFULCHO LEGENDS ----------------
 async function ensureLegendsSchema() {
   await pool.query(`
+    CREATE TABLE IF NOT EXISTS bot_authorized_group (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      group_jid TEXT NOT NULL,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
     CREATE TABLE IF NOT EXISTS legends_profiles (
       whatsapp_jid TEXT PRIMARY KEY,
       team_id BIGINT NOT NULL REFERENCES teams(id),
@@ -266,20 +283,6 @@ async function ensureLegendsSchema() {
       sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY (group_jid, matchday_id)
     );
-    CREATE TABLE IF NOT EXISTS serie_a_reminder_settings (
-      group_jid TEXT PRIMARY KEY,
-      enabled BOOLEAN NOT NULL DEFAULT TRUE,
-      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
-    CREATE TABLE IF NOT EXISTS serie_a_reminders_sent (
-      group_jid TEXT NOT NULL,
-      season_code TEXT NOT NULL,
-      gameweek INTEGER NOT NULL,
-      kickoff_at TIMESTAMPTZ NOT NULL,
-      first_match TEXT NOT NULL,
-      sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-      PRIMARY KEY (group_jid, season_code, gameweek)
-    );
     INSERT INTO legends_mission_catalog(code,title,description,xp_reward,is_active) VALUES
       ('first_win','Prima vittoria','Vinci la tua prima partita Fantafulcho',40,TRUE),
       ('three_goals','Tris offensivo','Segna almeno 3 gol in una partita',25,TRUE),
@@ -341,7 +344,7 @@ async function legendsAwardXp(jid, seasonId, matchdayId, eventKey, eventType, xp
     const message = `🎉 LEVEL UP! ${description}\nNuovo livello: ${legendsLevel(newXp)} (${newXp} XP)`;
     await pool.query(`INSERT INTO legends_events(whatsapp_jid,group_jid,event_type,message)
       VALUES ($1,$2,'level_up',$3)`, [jid, notifyGroup, message]);
-    if (sock && notifyGroup) await sock.sendMessage(notifyGroup, { text: message });
+    if (sock && notifyGroup) await sendMessageSafe(sock, notifyGroup, { text: message });
   }
   return true;
 }
@@ -364,7 +367,7 @@ async function legendsCompleteMission(jid, seasonId, matchdayId, code, missionKe
     `mission:${code}:${missionKey}`, 'mission', Number(m.xp_reward), `Missione completata: ${m.title}`, groupJid, sock);
   const profile = await pool.query('SELECT group_jid FROM legends_profiles WHERE whatsapp_jid=$1', [jid]);
   const notifyGroup = groupJid || profile.rows[0]?.group_jid;
-  if (sock && notifyGroup) await sock.sendMessage(notifyGroup, { text: `🎯 Missione completata: ${m.title} (+${m.xp_reward} XP)` });
+  if (sock && notifyGroup) await sendMessageSafe(sock, notifyGroup, { text: `🎯 Missione completata: ${m.title} (+${m.xp_reward} XP)` });
   return true;
 }
 
@@ -473,7 +476,7 @@ async function processLegendsFinalizedMatchdays(groupJid = null, sock = null) {
           const notifyGroup = groupJid || profileGroup.rows[0]?.group_jid || null;
           await pool.query(`INSERT INTO legends_events(whatsapp_jid,group_jid,event_type,message)
             VALUES ($1,$2,'trophy',$3)`, [profile.whatsapp_jid, notifyGroup, trophyMessage]);
-          if (sock && notifyGroup) await sock.sendMessage(notifyGroup, { text: trophyMessage });
+          if (sock && notifyGroup) await sendMessageSafe(sock, notifyGroup, { text: trophyMessage });
         }
       }
     }
@@ -668,7 +671,7 @@ async function legendsSendMatchdayReports(sock, seasonId, round, groupFilter = n
           `🎯 OBIETTIVI\n${missionText}\n\n` +
           `🏆 TROFEI\n${trophyText}`;
 
-        await sock.sendMessage(profile.whatsapp_jid, { text: message });
+        await sendMessageSafe(sock, profile.whatsapp_jid, { text: message });
       } catch (error) {
         await pool.query(`
           DELETE FROM legends_matchday_report_sends
@@ -730,7 +733,7 @@ async function legendsSendMatchdayReports(sock, seasonId, round, groupFilter = n
         `🏅 Più punti in classifica: ${bestTeams.join(", ")} (${maxPoints} pt)\n` +
         `⚔️ Partita più combattuta: ${closest.home_name} ${closest.home_score}-${closest.away_score} ${closest.away_name}\n\n` +
         `🏆 PODIO LEGENDS\n${podium}`;
-      await sock.sendMessage(groupJid, { text: message });
+      await sendMessageSafe(sock, groupJid, { text: message });
     } catch (error) {
       await pool.query(`
         DELETE FROM legends_matchday_summary_sends
@@ -765,119 +768,13 @@ async function legendsWeeklySummary(sock) {
       const body = top.rowCount
         ? top.rows.map((r,i)=>`${i+1}. ${r.name} (${r.team}) +${r.xp} XP`).join('\n')
         : 'Nessun XP assegnato questa settimana.';
-      await sock.sendMessage(g.group_jid, { text: `🏆 FANTAFULCHO LEGENDS | RIEPILOGO SETTIMANALE\n\n${body}` });
+      await sendMessageSafe(sock, g.group_jid, { text: `🏆 FANTAFULCHO LEGENDS | RIEPILOGO SETTIMANALE\n\n${body}` });
     }
   } catch (error) {
     console.error('Riepilogo settimanale Legends:', error?.message || error);
   }
 }
 // ---------------------------------------------------
-
-// ---------------- PROMEMORIA FORMAZIONE SERIE A ----------------
-const SERIE_A_FIXTURES_BASE = "https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data/ITA_1_serie-a";
-const PROMEMORIA_PRIMA_PARTITA_MS = 2 * 60 * 60 * 1000;
-
-function serieASeasonCode(now = new Date()) {
-  const startYear = now.getMonth() >= 6 ? now.getFullYear() : now.getFullYear() - 1;
-  return `${String(startYear).slice(-2)}${String(startYear + 1).slice(-2)}`;
-}
-
-function parseCsvRows(csv) {
-  const rows = [];
-  let row = [], field = "", quoted = false;
-  for (let i = 0; i < csv.length; i++) {
-    const ch = csv[i];
-    if (quoted) {
-      if (ch === '"' && csv[i + 1] === '"') { field += '"'; i++; }
-      else if (ch === '"') quoted = false;
-      else field += ch;
-    } else if (ch === '"') quoted = true;
-    else if (ch === ',') { row.push(field); field = ""; }
-    else if (ch === '\n') { row.push(field.replace(/\r$/, "")); rows.push(row); row = []; field = ""; }
-    else field += ch;
-  }
-  if (field.length || row.length) { row.push(field.replace(/\r$/, "")); rows.push(row); }
-  if (!rows.length) return [];
-  const headers = rows.shift().map(h => h.trim());
-  return rows.filter(r => r.some(v => v !== "")).map(r => Object.fromEntries(headers.map((h, i) => [h, r[i] ?? ""])));
-}
-
-function serieAKickoffDate(dateText, timeText) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText || "") || !/^\d{2}:\d{2}$/.test(timeText || "")) return null;
-  const [year, month, day] = dateText.split("-").map(Number);
-  const [hour, minute] = timeText.split(":").map(Number);
-  if (hour > 23 || minute > 59) return null;
-  // Il dataset esprime l'orario con offset fisso CET (UTC+1).
-  // La visualizzazione in Europe/Rome applicherà automaticamente l'ora legale.
-  return new Date(Date.UTC(year, month - 1, day, hour - 1, minute));
-}
-
-async function checkSerieAReminders(sock) {
-  try {
-    const now = new Date();
-    const seasonCode = serieASeasonCode(now);
-    const url = `${SERIE_A_FIXTURES_BASE}/fixtures_${seasonCode}.csv`;
-    const response = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { "User-Agent": "FantafulchoBot/1.0" } });
-    if (!response.ok) throw new Error(`Calendario Serie A non disponibile: HTTP ${response.status}`);
-    const fixtures = parseCsvRows(await response.text());
-    if (!fixtures.length || !("gw" in fixtures[0])) throw new Error("Formato calendario Serie A non riconosciuto");
-
-    // Una giornata già iniziata non riceve un promemoria tardivo prima di una partita successiva.
-    const resultsUrl = `${SERIE_A_FIXTURES_BASE}/results_${seasonCode}.csv`;
-    const resultsResponse = await fetch(resultsUrl, { signal: AbortSignal.timeout(15000), headers: { "User-Agent": "FantafulchoBot/1.0" } });
-    if (!resultsResponse.ok) throw new Error(`Risultati Serie A non disponibili: HTTP ${resultsResponse.status}`);
-    const completedRounds = new Set();
-    for (const match of parseCsvRows(await resultsResponse.text())) {
-      const gw = Number(match.gw);
-      if (Number.isInteger(gw) && gw > 0) completedRounds.add(gw);
-    }
-
-    const firstByRound = new Map();
-    for (const match of fixtures) {
-      const gw = Number(match.gw);
-      const kickoff = serieAKickoffDate(match.date, match.time);
-      if (!Number.isInteger(gw) || gw < 1 || !kickoff || kickoff <= now || completedRounds.has(gw)) continue;
-      const current = firstByRound.get(gw);
-      if (!current || kickoff < current.kickoff) {
-        firstByRound.set(gw, {
-          gw, kickoff,
-          home: String(match.home || "Squadra casa").trim(),
-          away: String(match.away || "Squadra ospite").trim()
-        });
-      }
-    }
-
-    const groups = await pool.query(`SELECT group_jid FROM serie_a_reminder_settings WHERE enabled=TRUE`);
-    if (!groups.rowCount) return;
-    const graceMs = 20 * 60 * 1000;
-    for (const match of firstByRound.values()) {
-      const reminderAt = new Date(match.kickoff.getTime() - PROMEMORIA_PRIMA_PARTITA_MS);
-      if (now < reminderAt || now >= new Date(reminderAt.getTime() + graceMs)) continue;
-      const kickoffLabel = new Intl.DateTimeFormat("it-IT", {
-        timeZone: "Europe/Rome", weekday: "long", day: "2-digit", month: "long", hour: "2-digit", minute: "2-digit"
-      }).format(match.kickoff);
-      const message = `⏰ PROMEMORIA FORMAZIONE\n\nTra circa 2 ore inizia la ${match.gw}ª giornata di Serie A!\nPrima partita: ${match.home} - ${match.away}\nCalcio d'inizio: ${kickoffLabel}\n\n⚽ Ricordati di schierare la formazione del Fantafulcho!`;
-      for (const group of groups.rows) {
-        const inserted = await pool.query(`
-          INSERT INTO serie_a_reminders_sent(group_jid,season_code,gameweek,kickoff_at,first_match)
-          VALUES ($1,$2,$3,$4,$5)
-          ON CONFLICT (group_jid,season_code,gameweek) DO NOTHING
-          RETURNING group_jid
-        `, [group.group_jid, seasonCode, match.gw, match.kickoff.toISOString(), `${match.home} - ${match.away}`]);
-        if (!inserted.rowCount) continue;
-        try {
-          await sock.sendMessage(group.group_jid, { text: message });
-        } catch (sendError) {
-          await pool.query(`DELETE FROM serie_a_reminders_sent WHERE group_jid=$1 AND season_code=$2 AND gameweek=$3`, [group.group_jid, seasonCode, match.gw]);
-          throw sendError;
-        }
-      }
-    }
-  } catch (error) {
-    console.error("Promemoria formazione Serie A:", error?.message || error);
-  }
-}
-// -------------------------------------------------------------
 
 async function startBot() {
   if (stopping) return;
@@ -908,14 +805,7 @@ async function startBot() {
 
     if (connection === "open") {
       console.log("Fantacalcio Bot connesso!");
-      serieAFootball.start().catch(error => console.error("[SERIE A API] Avvio:", error?.message || error));
       processLegendsFinalizedMatchdays(null, sock).catch(error => console.error('Legends sync:', error));
-      checkSerieAReminders(sock).catch(error => console.error("Promemoria Serie A:", error?.message || error));
-      if (!globalThis.__serieAReminderTimer) {
-        globalThis.__serieAReminderTimer = setInterval(() => {
-          checkSerieAReminders(sock).catch(error => console.error("Promemoria Serie A:", error?.message || error));
-        }, 5 * 60 * 1000);
-      }
       if (!globalThis.__legendsTimer) {
         globalThis.__legendsTimer = setInterval(async () => {
           try { await processLegendsFinalizedMatchdays(null, sock); await legendsWeeklySummary(sock); }
@@ -925,14 +815,9 @@ async function startBot() {
     }
 
     if (connection === "close") {
-      serieAFootball.stop();
       if (globalThis.__legendsTimer) {
         clearInterval(globalThis.__legendsTimer);
         globalThis.__legendsTimer = null;
-      }
-      if (globalThis.__serieAReminderTimer) {
-        clearInterval(globalThis.__serieAReminderTimer);
-        globalThis.__serieAReminderTimer = null;
       }
       const error = lastDisconnect?.error;
       const status = error?.output?.statusCode;
@@ -971,8 +856,6 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       const chat = msg.key.remoteJid;
 
       if (!chat?.endsWith("@g.us")) continue;
-      await pool.query(`INSERT INTO serie_a_reminder_settings(group_jid,enabled)
-        VALUES ($1,TRUE) ON CONFLICT (group_jid) DO NOTHING`, [chat]);
 
       const contenuto =
         msg.message.ephemeralMessage?.message ||
@@ -995,20 +878,29 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
       if (!comando.startsWith("!")) continue;
 
+      const mittente = msg.key.participant || msg.key.remoteJid;
+      const mittentiPossibili = [...new Set([msg.key.participant, msg.key.participantAlt].filter(Boolean))];
+      const ownerMatch = Boolean(OWNER_JID && mittentiPossibili.includes(OWNER_JID));
+
+      if (comando === "!attiva-gruppo") {
+        if (!ownerMatch) continue;
+        await pool.query(`INSERT INTO bot_authorized_group(id,group_jid,updated_at)
+          VALUES (1,$1,NOW()) ON CONFLICT (id)
+          DO UPDATE SET group_jid=EXCLUDED.group_jid,updated_at=NOW()`, [chat]);
+        await sendMessageSafe(sock, chat, { text: "✅ Gruppo Fantafulcho autorizzato. Da ora i comandi e gli invii automatici funzionano solo qui." });
+        continue;
+      }
+
+      if (!(await isAuthorizedBotGroup(chat))) continue;
+
       // I messaggi che iniziano con ! ma non corrispondono a un comando noto non consumano quota.
       if (!comandoRiconosciuto(comando)) {
-        await sock.sendMessage(chat, {
+        await sendMessageSafe(sock, chat, {
           text: "Comando non riconosciuto. Scrivi !help."
         });
         continue;
       }
 
-      const mittente = msg.key.participant || msg.key.remoteJid;
-      const mittentiPossibili = [...new Set([
-        msg.key.participant,
-        msg.key.participantAlt
-      ].filter(Boolean))];
-      const ownerMatch = Boolean(OWNER_JID && mittentiPossibili.includes(OWNER_JID));
       console.log("[OWNER CHECK]", {
         ownerConfigured: Boolean(OWNER_JID),
         ownerMatch,
@@ -1031,7 +923,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           : `${secondi} sec`;
 
         comandiPerUtente.set(mittente, utilizziRecenti);
-        await sock.sendMessage(chat, {
+        await sendMessageSafe(sock, chat, {
           text: `⏳ Hai già utilizzato i 10 comandi disponibili. Riprova tra ${attesaTesto}.`
         });
         continue;
@@ -1068,10 +960,6 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!confronto <squadra1> vs <squadra2> - Confronta due squadre\n" +
           "!giornata - Mostra la giornata corrente\n" +
           "!stato - Mostra lo stato della lega\n" +
-          "!promemoria - Stato promemoria formazione Serie A\n" +
-          "!promemoria attiva/disattiva - Gestione admin\n" +
-          "!seriea - Dati della Serie A reale\n" +
-          "!seriea classifica/prossime/risultati/live/marcatori/infortuni/stato\n" +
           "!mattia gay - Easter egg\n" +
           "!cambiaso out - Easter egg\n" +
           "!67 - Easter egg\n\n" +
@@ -1088,25 +976,6 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!eventi - I tuoi ultimi eventi\n" +
           "!soprannome <nome> - Imposta il soprannome\n" +
           "Admin: !conferma <id>, !rifiuta <id>, !legends attiva/disattiva/aggiorna";
-      } else if (comando.startsWith("!seriea")) {
-        risposta = await serieAFootball.handleCommand(testo);
-      } else if (comando === "!promemoria") {
-        const settings = await pool.query('SELECT enabled FROM serie_a_reminder_settings WHERE group_jid=$1', [chat]);
-        risposta = settings.rows[0]?.enabled
-          ? "⏰ Promemoria formazione Serie A attivo. Riceverai un messaggio circa 2 ore prima della prima partita di ogni giornata."
-          : "⏰ Promemoria formazione Serie A disattivato. Un amministratore può riattivarlo con !promemoria attiva.";
-      } else if (comando === "!promemoria attiva" || comando === "!promemoria disattiva") {
-        const isAdmin = await legendsIsGroupAdmin(sock, chat, mittente);
-        if (!isAdmin) risposta = "Solo un amministratore del gruppo può modificare i promemoria.";
-        else {
-          const enabled = comando.endsWith("attiva");
-          await pool.query(`INSERT INTO serie_a_reminder_settings(group_jid,enabled,updated_at)
-            VALUES ($1,$2,NOW()) ON CONFLICT (group_jid)
-            DO UPDATE SET enabled=EXCLUDED.enabled,updated_at=NOW()`, [chat, enabled]);
-          risposta = enabled
-            ? "⏰ Promemoria formazione Serie A attivato! Ti ricorderò di schierare la formazione circa 2 ore prima della prima partita di ogni giornata."
-            : "Promemoria formazione Serie A disattivato in questo gruppo.";
-        }
       } else if (comando === "!legends") {
         risposta = "🏆 FANTAFULCHO LEGENDS\n\n" +
           "Collega la tua squadra con !collega Nome Squadra. Un admin del gruppo dovrà approvare.\n" +
@@ -1956,7 +1825,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
       console.log("RISPOSTA PREPARATA:", risposta);
 
-      const invio = await sock.sendMessage(chat, {
+      const invio = await sendMessageSafe(sock, chat, {
         text: risposta
       });
 
@@ -1986,8 +1855,6 @@ process.on("SIGTERM", async () => {
   stopping = true;
   if (reconnectTimer) clearTimeout(reconnectTimer);
   if (globalThis.__legendsTimer) clearInterval(globalThis.__legendsTimer);
-  if (globalThis.__serieAReminderTimer) clearInterval(globalThis.__serieAReminderTimer);
-  serieAFootball.stop();
   await pool.end();
   process.exit(0);
 });
