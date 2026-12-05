@@ -22,7 +22,7 @@ Il progetto conserva Baileys, PostgreSQL, sessione WhatsApp persistente, allowli
 - `!mvp` e `!flop`: migliore e peggiore prestazione secondo criteri deterministici basati sul risultato.
 - Invio automatico nel solo gruppo autorizzato dopo l'elaborazione di una giornata definitiva.
 - Invii automatici registrati in `gazzetta_matchday_sends` per evitare duplicati dopo riavvii.
-- Il job automatico invia soltanto l'ultima giornata completamente conclusa, evitando di pubblicare in blocco tutte le vecchie edizioni al primo avvio.
+- Al primo avvio viene registrato uno storico di base delle giornate già concluse, evitando di pubblicare vecchie edizioni. Da quel momento ogni nuova giornata definitiva viene inviata una sola volta, anche se più giornate si concludono tra due controlli.
 
 ### Statistiche aggiuntive
 - `!record`: record di gol segnati/subiti in una partita e statistiche complessive.
