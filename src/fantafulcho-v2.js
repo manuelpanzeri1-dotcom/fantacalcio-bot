@@ -21,6 +21,43 @@ export async function ensureV2Schema(pool) {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
   `);
+  await pool.query(`
+    ALTER TABLE matches
+      ADD COLUMN IF NOT EXISTS home_fantapoints NUMERIC(6,1),
+      ADD COLUMN IF NOT EXISTS away_fantapoints NUMERIC(6,1);
+
+    WITH source_matches AS (
+      SELECT dv.season_id, item.value
+      FROM dataset_versions dv
+      CROSS JOIN LATERAL jsonb_array_elements(
+        COALESCE(dv.data->'matches', '[]'::jsonb)
+      ) AS item(value)
+      WHERE dv.is_active = TRUE
+    ),
+    mapped AS (
+      SELECT m.id,
+             NULLIF(sm.value->>'fantapoints_a', '')::numeric AS home_fp,
+             NULLIF(sm.value->>'fantapoints_b', '')::numeric AS away_fp
+      FROM matches m
+      JOIN matchdays md ON md.id = m.matchday_id
+      JOIN teams th ON th.id = m.home_team_id
+      JOIN teams ta ON ta.id = m.away_team_id
+      JOIN source_matches sm
+        ON sm.season_id = md.season_id
+       AND (sm.value->>'league_matchday')::integer = md.number
+       AND sm.value->>'team_a' = th.name
+       AND sm.value->>'team_b' = ta.name
+    )
+    UPDATE matches m
+       SET home_fantapoints = mapped.home_fp,
+           away_fantapoints = mapped.away_fp
+      FROM mapped
+     WHERE m.id = mapped.id
+       AND (
+         m.home_fantapoints IS DISTINCT FROM mapped.home_fp
+         OR m.away_fantapoints IS DISTINCT FROM mapped.away_fp
+       );
+  `);
 }
 
 async function latestFinalizedMatchday(pool, seasonId) {
@@ -40,16 +77,18 @@ async function latestFinalizedMatchday(pool, seasonId) {
 }
 
 async function buildGazzetta(pool, seasonId, round, mode="full") {
-  const q=await pool.query("SELECT m.home_score,m.away_score,th.name AS home_name,ta.name AS away_name FROM matches m JOIN teams th ON th.id=m.home_team_id JOIN teams ta ON ta.id=m.away_team_id WHERE m.matchday_id=$1 AND m.status='played' ORDER BY m.id",[round.id]);
+  const q=await pool.query("SELECT m.home_score,m.away_score,m.home_fantapoints,m.away_fantapoints,th.name AS home_name,ta.name AS away_name FROM matches m JOIN teams th ON th.id=m.home_team_id JOIN teams ta ON ta.id=m.away_team_id WHERE m.matchday_id=$1 AND m.status='played' ORDER BY m.id",[round.id]);
   if(!q.rowCount) return null;
-  const matches=q.rows.map(m=>({home:m.home_name,away:m.away_name,h:Number(m.home_score),a:Number(m.away_score)}));
+  const matches=q.rows.map(m=>({home:m.home_name,away:m.away_name,h:Number(m.home_score),a:Number(m.away_score),homeFp:m.home_fantapoints===null?null:Number(m.home_fantapoints),awayFp:m.away_fantapoints===null?null:Number(m.away_fantapoints)}));
   const performances=matches.flatMap(m=>[
     {team:m.home,gf:m.h,ga:m.a,pts:m.h>m.a?3:m.h===m.a?1:0},
     {team:m.away,gf:m.a,ga:m.h,pts:m.a>m.h?3:m.a===m.h?1:0}
   ]);
   const best=[...performances].sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf)[0];
   const worst=[...performances].sort((a,b)=>a.pts-b.pts||(a.gf-a.ga)-(b.gf-b.ga)||a.gf-b.gf)[0];
-  const resultLines=matches.map(m=>"• "+m.home+" "+m.h+"-"+m.a+" "+m.away).join("\n");
+  const fmt=(value)=>value===null||value===undefined?"-":Number.isInteger(value)?String(value):String(Number(Number(value).toFixed(1)));
+  const resultLines=matches.map(m=>"• "+m.home+" "+fmt(m.h)+"-"+fmt(m.a)+
+    (m.homeFp!==null&&m.awayFp!==null?" | FP "+fmt(m.homeFp)+"-"+fmt(m.awayFp):"")+" "+m.away).join("\n");
   if(mode==="mvp") return "⭐ MIGLIORE GIORNATA "+round.number+"\n"+best.team+": "+best.gf+"-"+best.ga+", "+best.pts+" punti in classifica.";
   if(mode==="flop") return "🧱 PEGGIORE GIORNATA "+round.number+"\n"+worst.team+": "+worst.gf+"-"+worst.ga+", "+worst.pts+" punti in classifica.";
   if(mode==="pagelle") return "📝 PAGELLE | GIORNATA "+round.number+"\n\n"+
