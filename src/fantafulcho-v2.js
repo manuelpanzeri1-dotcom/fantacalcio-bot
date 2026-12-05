@@ -40,25 +40,21 @@ async function latestFinalizedMatchday(pool, seasonId) {
 }
 
 async function buildGazzetta(pool, seasonId, round, mode="full") {
-  const q = await pool.query(`
-    SELECT m.home_score,m.away_score,th.name AS home_name,ta.name AS away_name
-    FROM matches m JOIN teams th ON th.id=m.home_team_id JOIN teams ta ON ta.id=m.away_team_id
-    WHERE m.matchday_id=$1 AND m.status='played' ORDER BY m.id
-  `, [round.id]);
-  if (!q.rowCount) return null;
+  const q=await pool.query("SELECT m.home_score,m.away_score,th.name AS home_name,ta.name AS away_name FROM matches m JOIN teams th ON th.id=m.home_team_id JOIN teams ta ON ta.id=m.away_team_id WHERE m.matchday_id=$1 AND m.status='played' ORDER BY m.id",[round.id]);
+  if(!q.rowCount) return null;
   const matches=q.rows.map(m=>({home:m.home_name,away:m.away_name,h:Number(m.home_score),a:Number(m.away_score)}));
   const performances=matches.flatMap(m=>[
     {team:m.home,gf:m.h,ga:m.a,pts:m.h>m.a?3:m.h===m.a?1:0},
     {team:m.away,gf:m.a,ga:m.h,pts:m.a>m.h?3:m.a===m.h?1:0}
-  ]).map(p=>({...p,rating:p.pts===3?7+Math.min(1.5,Math.max(0,p.gf-p.ga)*0.25):p.pts===1?6+Math.min(0.5,p.gf*0.1):5+Math.min(0.5,p.gf*0.1)}));
-  const best=[...performances].sort((a,b)=>b.rating-a.rating||b.gf-a.gf)[0];
-  const worst=[...performances].sort((a,b)=>a.rating-b.rating||a.gf-b.gf)[0];
-  const resultLines=matches.map(m=>`• ${m.home} ${m.h}-${m.a} ${m.away}`).join("\n");
-  if(mode==="mvp") return `⭐ MVP GIORNATA ${round.number}\n${best.team} (${best.rating.toFixed(1)}/10), risultato ${best.gf}-${best.ga}.`;
-  if(mode==="flop") return `🧱 FLOP GIORNATA ${round.number}\n${worst.team} (${worst.rating.toFixed(1)}/10), risultato ${worst.gf}-${worst.ga}.`;
-  if(mode==="pagelle") return `📝 PAGELLE | GIORNATA ${round.number}\n\n`+
-    [...performances].sort((a,b)=>b.rating-a.rating).map(p=>`• ${p.team}: ${p.rating.toFixed(1)}/10 (${p.gf}-${p.ga})`).join("\n")+
-    `\n\nMVP: ${best.team}\nFlop: ${worst.team}\nVoti editoriali automatici basati sui risultati, non voti ufficiali.`;
+  ]);
+  const best=[...performances].sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf)[0];
+  const worst=[...performances].sort((a,b)=>a.pts-b.pts||(a.gf-a.ga)-(b.gf-b.ga)||a.gf-b.gf)[0];
+  const resultLines=matches.map(m=>"• "+m.home+" "+m.h+"-"+m.a+" "+m.away).join("\n");
+  if(mode==="mvp") return "⭐ MIGLIORE GIORNATA "+round.number+"\n"+best.team+": "+best.gf+"-"+best.ga+", "+best.pts+" punti in classifica.";
+  if(mode==="flop") return "🧱 PEGGIORE GIORNATA "+round.number+"\n"+worst.team+": "+worst.gf+"-"+worst.ga+", "+worst.pts+" punti in classifica.";
+  if(mode==="pagelle") return "📝 PAGELLE | GIORNATA "+round.number+"\n\n"+
+    [...performances].sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)).map(p=>"• "+p.team+": "+p.gf+"-"+p.ga+" | "+p.pts+" pt").join("\n")+
+    "\n\nMigliore: "+best.team+"\nPeggiore: "+worst.team+"\nValutazione basata sui risultati della lega, non sui voti dei singoli calciatori.";
   const standings=await pool.query(`
     WITH p AS (
       SELECT m.home_team_id AS team_id,m.home_score AS gf,m.away_score AS ga FROM matches m JOIN matchdays md ON md.id=m.matchday_id WHERE md.season_id=$1 AND m.status='played'
@@ -72,12 +68,19 @@ async function buildGazzetta(pool, seasonId, round, mode="full") {
     WHERE t.season_id=$1 AND t.is_active=TRUE GROUP BY t.id,t.name
   `,[seasonId]);
   const rows=standings.rows.sort((a,b)=>Number(b.pts)-Number(a.pts)||(Number(b.gf)-Number(b.ga))-(Number(a.gf)-Number(a.ga))||Number(b.gf)-Number(a.gf)||a.name.localeCompare(b.name));
-  const table=rows.map((t,i)=>`${i+1}. ${t.name} | ${t.pts} pt | GF ${t.gf} GS ${t.ga}`).join("\n");
+  const table=rows.map((t,i)=>(i+1)+". "+t.name+" | "+t.pts+" pt | GF "+t.gf+" GS "+t.ga).join("\n");
   const goals=matches.reduce((n,m)=>n+m.h+m.a,0);
-  const headline=goals>=15?"PIOGGIA DI GOL: giornata senza freni!":goals<=5?"POCHI GOL, TANTE TENSIONI: giornata bloccata.":`IL CAMPIONATO NON FA SCONTI: ${goals} gol complessivi.`;
-  return `📰 GAZZETTA DEL FULCHO\nEDIZIONE ${round.number}\n\n🗞️ ${headline}\n\n⚽ RISULTATI\n${resultLines}\n\n⭐ MVP: ${best.team} (${best.rating.toFixed(1)}/10)\n🧱 DELUSIONE: ${worst.team} (${worst.rating.toFixed(1)}/10)\n\n📊 CLASSIFICA\n${table}\n\n📈 ${goals} gol in ${matches.length} partite.\nLe pagelle sono valutazioni editoriali automatiche basate sui risultati disponibili.`;
+  const headline=goals>=15?"GIORNATA DA GOL: "+goals+" reti complessive.":goals<=5?"GOL CON IL CONTAGOCCE: appena "+goals+" reti.":"Giornata da "+goals+" gol: risultati e classifica parlano da soli.";
+  const comments=performances.map(p=>p.pts===3
+    ?"• "+p.team+": vittoria "+p.gf+"-"+p.ga+", tre punti conquistati."
+    :p.pts===1
+      ?"• "+p.team+": pareggio "+p.gf+"-"+p.ga+", un punto a testa."
+      :"• "+p.team+": sconfitta "+p.gf+"-"+p.ga+", zero punti.").join("\n");
+  return "📰 GAZZETTA DEL FULCHO\nEDIZIONE "+round.number+"\n\n🗞️ "+headline+"\n\n⚽ RISULTATI\n"+resultLines+
+    "\n\n🎙️ COMMENTO AI FATTI\n"+comments+"\n\n⭐ MIGLIORE: "+best.team+" ("+best.gf+"-"+best.ga+")"+
+    "\n🧱 PEGGIORE: "+worst.team+" ("+worst.gf+"-"+worst.ga+")\n\n📊 CLASSIFICA\n"+table+
+    "\n\n📈 "+goals+" gol in "+matches.length+" partite. Commenti basati esclusivamente sui risultati importati.";
 }
-
 export async function sendAutomaticGazzetta(pool,sock,sendSafe,isAuthorized,seasonId,round,groupJid=null) {
   const target=groupJid || (await pool.query("SELECT group_jid FROM bot_authorized_group WHERE id=1")).rows[0]?.group_jid;
   if(!target || !sock || !(await isAuthorized(target))) return false;
