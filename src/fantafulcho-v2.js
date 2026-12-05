@@ -113,7 +113,7 @@ async function askAI(pool,userJid,question,context="") {
     return `⏳ Hai raggiunto il limite di ${AI_DAILY_LIMIT} richieste AI per oggi (${count.rows[0]?.request_count||AI_DAILY_LIMIT}/${AI_DAILY_LIMIT}). Si azzera a mezzanotte italiana.`;
   }
   const endpoint=process.env.AI_API_URL||"https://api.groq.com/openai/v1/chat/completions";
-  const model=process.env.AI_MODEL||"llama-3.3-70b-versatile";
+  const model=process.env.AI_MODEL||"openai/gpt-oss-120b";
   try {
     const response=await fetch(endpoint,{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},
       body:JSON.stringify({model,temperature:0.4,max_tokens:700,messages:[
