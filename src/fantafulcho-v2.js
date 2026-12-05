@@ -16,6 +16,10 @@ export async function ensureV2Schema(pool) {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY (user_jid, usage_date)
     );
+    CREATE TABLE IF NOT EXISTS v2_feature_flags (
+      flag TEXT PRIMARY KEY,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
   `);
 }
 
@@ -77,8 +81,21 @@ async function buildGazzetta(pool, seasonId, round, mode="full") {
 export async function sendAutomaticGazzetta(pool,sock,sendSafe,isAuthorized,seasonId,round,groupJid=null) {
   const target=groupJid || (await pool.query("SELECT group_jid FROM bot_authorized_group WHERE id=1")).rows[0]?.group_jid;
   if(!target || !sock || !(await isAuthorized(target))) return false;
-  const latest=await latestFinalizedMatchday(pool,seasonId);
-  if(!latest || String(latest.id)!==String(round.id)) return false;
+  const baselineFlag="gazzetta_baseline:"+target;
+  const baseline=await pool.query("INSERT INTO v2_feature_flags(flag) VALUES($1) ON CONFLICT DO NOTHING RETURNING flag",[baselineFlag]);
+  if(baseline.rowCount) {
+    await pool.query(`
+      INSERT INTO gazzetta_matchday_sends(group_jid,matchday_id,edition_type)
+      SELECT $1,md.id,'automatic'
+      FROM matchdays md
+      WHERE md.season_id=$2
+        AND EXISTS(SELECT 1 FROM matches m WHERE m.matchday_id=md.id)
+        AND NOT EXISTS(SELECT 1 FROM matches m WHERE m.matchday_id=md.id
+          AND (m.status IS DISTINCT FROM 'played' OR m.home_score IS NULL OR m.away_score IS NULL))
+      ON CONFLICT DO NOTHING
+    `,[target,seasonId]);
+    return false;
+  }
   const reservation=await pool.query(`
     INSERT INTO gazzetta_matchday_sends(group_jid,matchday_id,edition_type)
     VALUES($1,$2,'automatic') ON CONFLICT DO NOTHING RETURNING matchday_id
