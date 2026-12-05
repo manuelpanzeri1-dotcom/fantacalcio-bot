@@ -1,0 +1,235 @@
+const AI_DAILY_LIMIT = 20;
+
+export async function ensureV2Schema(pool) {
+  await pool.query(\`
+    CREATE TABLE IF NOT EXISTS gazzetta_matchday_sends (
+      group_jid TEXT NOT NULL,
+      matchday_id BIGINT NOT NULL REFERENCES matchdays(id),
+      edition_type TEXT NOT NULL DEFAULT 'automatic',
+      sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (group_jid, matchday_id, edition_type)
+    );
+    CREATE TABLE IF NOT EXISTS ai_usage_daily (
+      user_jid TEXT NOT NULL,
+      usage_date DATE NOT NULL,
+      request_count INTEGER NOT NULL DEFAULT 0 CHECK (request_count >= 0),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (user_jid, usage_date)
+    );
+  \`);
+}
+
+async function latestFinalizedMatchday(pool, seasonId) {
+  const q = await pool.query(\`
+    SELECT md.id,md.number
+    FROM matchdays md
+    WHERE md.season_id=$1
+      AND EXISTS (SELECT 1 FROM matches m WHERE m.matchday_id=md.id)
+      AND NOT EXISTS (
+        SELECT 1 FROM matches m
+        WHERE m.matchday_id=md.id
+          AND (m.status IS DISTINCT FROM 'played' OR m.home_score IS NULL OR m.away_score IS NULL)
+      )
+    ORDER BY md.number DESC LIMIT 1
+  \`, [seasonId]);
+  return q.rows[0] || null;
+}
+
+async function buildGazzetta(pool, seasonId, round, mode="full") {
+  const q = await pool.query(\`
+    SELECT m.home_score,m.away_score,th.name AS home_name,ta.name AS away_name
+    FROM matches m JOIN teams th ON th.id=m.home_team_id JOIN teams ta ON ta.id=m.away_team_id
+    WHERE m.matchday_id=$1 AND m.status='played' ORDER BY m.id
+  \`, [round.id]);
+  if (!q.rowCount) return null;
+  const matches=q.rows.map(m=>({home:m.home_name,away:m.away_name,h:Number(m.home_score),a:Number(m.away_score)}));
+  const performances=matches.flatMap(m=>[
+    {team:m.home,gf:m.h,ga:m.a,pts:m.h>m.a?3:m.h===m.a?1:0},
+    {team:m.away,gf:m.a,ga:m.h,pts:m.a>m.h?3:m.a===m.h?1:0}
+  ]).map(p=>({...p,rating:p.pts===3?7+Math.min(1.5,Math.max(0,p.gf-p.ga)*0.25):p.pts===1?6+Math.min(0.5,p.gf*0.1):5+Math.min(0.5,p.gf*0.1)}));
+  const best=[...performances].sort((a,b)=>b.rating-a.rating||b.gf-a.gf)[0];
+  const worst=[...performances].sort((a,b)=>a.rating-b.rating||a.gf-b.gf)[0];
+  const resultLines=matches.map(m=>\`• \${m.home} \${m.h}-\${m.a} \${m.away}\`).join("\n");
+  if(mode==="mvp") return \`⭐ MVP GIORNATA \${round.number}\n\${best.team} (\${best.rating.toFixed(1)}/10), risultato \${best.gf}-\${best.ga}.\`;
+  if(mode==="flop") return \`🧱 FLOP GIORNATA \${round.number}\n\${worst.team} (\${worst.rating.toFixed(1)}/10), risultato \${worst.gf}-\${worst.ga}.\`;
+  if(mode==="pagelle") return \`📝 PAGELLE | GIORNATA \${round.number}\n\n\`+
+    [...performances].sort((a,b)=>b.rating-a.rating).map(p=>\`• \${p.team}: \${p.rating.toFixed(1)}/10 (\${p.gf}-\${p.ga})\`).join("\n")+
+    \`\n\nMVP: \${best.team}\nFlop: \${worst.team}\nVoti editoriali automatici basati sui risultati, non voti ufficiali.\`;
+  const standings=await pool.query(\`
+    WITH p AS (
+      SELECT m.home_team_id AS team_id,m.home_score AS gf,m.away_score AS ga FROM matches m JOIN matchdays md ON md.id=m.matchday_id WHERE md.season_id=$1 AND m.status='played'
+      UNION ALL
+      SELECT m.away_team_id,m.away_score,m.home_score FROM matches m JOIN matchdays md ON md.id=m.matchday_id WHERE md.season_id=$1 AND m.status='played'
+    )
+    SELECT t.name,COUNT(p.team_id)::int AS played,
+      COALESCE(SUM(CASE WHEN p.gf>p.ga THEN 3 WHEN p.gf=p.ga THEN 1 ELSE 0 END),0)::int AS pts,
+      COALESCE(SUM(p.gf),0)::int AS gf,COALESCE(SUM(p.ga),0)::int AS ga
+    FROM teams t LEFT JOIN p ON p.team_id=t.id
+    WHERE t.season_id=$1 AND t.is_active=TRUE GROUP BY t.id,t.name
+  \`,[seasonId]);
+  const rows=standings.rows.sort((a,b)=>Number(b.pts)-Number(a.pts)||(Number(b.gf)-Number(b.ga))-(Number(a.gf)-Number(a.ga))||Number(b.gf)-Number(a.gf)||a.name.localeCompare(b.name));
+  const table=rows.map((t,i)=>\`\${i+1}. \${t.name} | \${t.pts} pt | GF \${t.gf} GS \${t.ga}\`).join("\n");
+  const goals=matches.reduce((n,m)=>n+m.h+m.a,0);
+  const headline=goals>=15?"PIOGGIA DI GOL: giornata senza freni!":goals<=5?"POCHI GOL, TANTE TENSIONI: giornata bloccata.":\`IL CAMPIONATO NON FA SCONTI: \${goals} gol complessivi.\`;
+  return \`📰 GAZZETTA DEL FULCHO\nEDIZIONE \${round.number}\n\n🗞️ \${headline}\n\n⚽ RISULTATI\n\${resultLines}\n\n⭐ MVP: \${best.team} (\${best.rating.toFixed(1)}/10)\n🧱 DELUSIONE: \${worst.team} (\${worst.rating.toFixed(1)}/10)\n\n📊 CLASSIFICA\n\${table}\n\n📈 \${goals} gol in \${matches.length} partite.\nLe pagelle sono valutazioni editoriali automatiche basate sui risultati disponibili.\`;
+}
+
+export async function sendAutomaticGazzetta(pool,sock,sendSafe,isAuthorized,seasonId,round,groupJid=null) {
+  const target=groupJid || (await pool.query("SELECT group_jid FROM bot_authorized_group WHERE id=1")).rows[0]?.group_jid;
+  if(!target || !sock || !(await isAuthorized(target))) return false;
+  const reservation=await pool.query(\`
+    INSERT INTO gazzetta_matchday_sends(group_jid,matchday_id,edition_type)
+    VALUES($1,$2,'automatic') ON CONFLICT DO NOTHING RETURNING matchday_id
+  \`,[target,round.id]);
+  if(!reservation.rowCount) return false;
+  try {
+    const message=await buildGazzetta(pool,seasonId,round);
+    if(!message) throw new Error("Nessun risultato per la giornata");
+    const sent=await sendSafe(sock,target,{text:message});
+    if(!sent) throw new Error("Invio non riuscito o bloccato");
+    return true;
+  } catch(error) {
+    await pool.query("DELETE FROM gazzetta_matchday_sends WHERE group_jid=$1 AND matchday_id=$2 AND edition_type='automatic'",[target,round.id]);
+    console.error("Invio Gazzetta automatica:",error?.message||error);
+    return false;
+  }
+}
+
+async function askAI(pool,userJid,question,context="") {
+  const key=(process.env.AI_API_KEY||process.env.GROQ_API_KEY||"").trim();
+  if(!key) return "🤖 AI non ancora attiva: manca AI_API_KEY (oppure GROQ_API_KEY) nelle variabili del servizio. Tutte le altre funzioni restano disponibili.";
+  const usage=await pool.query(\`
+    INSERT INTO ai_usage_daily(user_jid,usage_date,request_count)
+    VALUES($1,(NOW() AT TIME ZONE 'Europe/Rome')::date,1)
+    ON CONFLICT(user_jid,usage_date)
+    DO UPDATE SET request_count=ai_usage_daily.request_count+1,updated_at=NOW()
+    WHERE ai_usage_daily.request_count < $2
+    RETURNING request_count
+  \`,[userJid,AI_DAILY_LIMIT]);
+  if(!usage.rowCount) {
+    const count=await pool.query("SELECT request_count FROM ai_usage_daily WHERE user_jid=$1 AND usage_date=(NOW() AT TIME ZONE 'Europe/Rome')::date",[userJid]);
+    return \`⏳ Hai raggiunto il limite di \${AI_DAILY_LIMIT} richieste AI per oggi (\${count.rows[0]?.request_count||AI_DAILY_LIMIT}/\${AI_DAILY_LIMIT}). Si azzera a mezzanotte italiana.\`;
+  }
+  const endpoint=process.env.AI_API_URL||"https://api.groq.com/openai/v1/chat/completions";
+  const model=process.env.AI_MODEL||"llama-3.3-70b-versatile";
+  try {
+    const response=await fetch(endpoint,{method:"POST",headers:{"Authorization":\`Bearer \${key}\`,"Content-Type":"application/json"},
+      body:JSON.stringify({model,temperature:0.4,max_tokens:700,messages:[
+        {role:"system",content:"Sei l'assistente calcistico di Fantafulcho. Rispondi in italiano, in modo utile e sintetico. Non inventare dati di campionato, rose, infortuni o quotazioni. Distingui fatti, stime e opinioni e dichiara quando mancano dati."},
+        {role:"user",content:\`Contesto verificato della lega:\n\${context||"Non disponibile"}\n\nRichiesta:\n\${question}\`}
+      ]}),signal:AbortSignal.timeout(25000)});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok) {
+      console.error("Errore provider AI:",response.status,data?.error?.message||"");
+      return "⚠️ Il servizio AI non è disponibile in questo momento. Riprova più tardi.";
+    }
+    const answer=data?.choices?.[0]?.message?.content?.trim();
+    return answer?\`🤖 FANTAFULCHO AI\n\n\${answer}\`:"L'AI non ha restituito una risposta utilizzabile.";
+  } catch(error) {
+    console.error("Richiesta AI:",error?.message||error);
+    return "⚠️ Non riesco a raggiungere il servizio AI in questo momento.";
+  }
+}
+
+export async function handleV2Command({pool,mittente,testo,comando}) {
+  if(comando==="!giornale"||comando==="!pagelle"||comando==="!mvp"||comando==="!flop") {
+    const active=await pool.query("SELECT id FROM seasons WHERE is_active=TRUE LIMIT 1");
+    if(!active.rowCount) return "Non è configurata una stagione attiva.";
+    const round=await latestFinalizedMatchday(pool,active.rows[0].id);
+    if(!round) return "Non c'è ancora una giornata completamente conclusa e disponibile.";
+    return await buildGazzetta(pool,active.rows[0].id,round,comando==="!pagelle"?"pagelle":comando==="!mvp"?"mvp":comando==="!flop"?"flop":"full")||"Gazzetta non disponibile.";
+  }
+  if(comando==="!record") {
+    const q=await pool.query(\`
+      WITH p AS (
+        SELECT m.home_team_id AS team_id,m.home_score AS gf,m.away_score AS ga FROM matches m JOIN matchdays md ON md.id=m.matchday_id JOIN seasons s ON s.id=md.season_id WHERE s.is_active=TRUE AND m.status='played'
+        UNION ALL SELECT m.away_team_id,m.away_score,m.home_score FROM matches m JOIN matchdays md ON md.id=m.matchday_id JOIN seasons s ON s.id=md.season_id WHERE s.is_active=TRUE AND m.status='played'
+      )
+      SELECT t.name,COALESCE(MAX(p.gf),0)::int AS best_for,COALESCE(MAX(p.ga),0)::int AS worst_against,COALESCE(SUM(p.gf),0)::int AS goals_for,COALESCE(SUM(p.ga),0)::int AS goals_against
+      FROM teams t JOIN seasons s ON s.id=t.season_id LEFT JOIN p ON p.team_id=t.id
+      WHERE s.is_active=TRUE AND t.is_active=TRUE GROUP BY t.id,t.name
+    \`);
+    if(!q.rowCount) return "Record non disponibili.";
+    const best=Math.max(...q.rows.map(x=>Number(x.best_for))),worst=Math.max(...q.rows.map(x=>Number(x.worst_against)));
+    const attack=[...q.rows].sort((a,b)=>Number(b.goals_for)-Number(a.goals_for))[0];
+    const defence=[...q.rows].sort((a,b)=>Number(b.goals_against)-Number(a.goals_against))[0];
+    return "🏅 RECORD FANTAFULCHO\n\n"+
+      "⚽ Più gol segnati in una partita: "+q.rows.filter(x=>Number(x.best_for)===best).map(x=>x.name).join(", ")+\` (\${best})\n\`+
+      "🧱 Più gol subiti in una partita: "+q.rows.filter(x=>Number(x.worst_against)===worst).map(x=>x.name).join(", ")+\` (\${worst})\n\`+
+      \`🔥 Miglior attacco complessivo: \${attack.name} (\${attack.goals_for})\n🥅 Peggior difesa complessiva: \${defence.name} (\${defence.goals_against})\`;
+  }
+  if(comando==="!casa"||comando==="!trasferta") {
+    const home=comando==="!casa";
+    const teamCol=home?"home_team_id":"away_team_id",gf=home?"home_score":"away_score",ga=home?"away_score":"home_score";
+    const q=await pool.query(\`
+      SELECT t.name,COUNT(*)::int AS played,
+        COUNT(*) FILTER(WHERE m.\${gf}>m.\${ga})::int AS wins,
+        COUNT(*) FILTER(WHERE m.\${gf}=m.\${ga})::int AS draws,
+        COUNT(*) FILTER(WHERE m.\${gf}<m.\${ga})::int AS losses,
+        COALESCE(SUM(m.\${gf}),0)::int AS gf,COALESCE(SUM(m.\${ga}),0)::int AS ga
+      FROM matches m JOIN matchdays md ON md.id=m.matchday_id JOIN seasons s ON s.id=md.season_id
+      JOIN teams t ON t.id=m.\${teamCol}
+      WHERE s.is_active=TRUE AND m.status='played' GROUP BY t.id,t.name
+      ORDER BY (COUNT(*) FILTER(WHERE m.\${gf}>m.\${ga})*3+COUNT(*) FILTER(WHERE m.\${gf}=m.\${ga})) DESC,
+        (SUM(m.\${gf})-SUM(m.\${ga})) DESC
+    \`);
+    return (home?"🏠 CLASSIFICA IN CASA":"🚌 CLASSIFICA IN TRASFERTA")+"\n\n"+
+      (q.rowCount?q.rows.map((x,i)=>\`\${i+1}. \${x.name} | \${x.wins*3+x.draws} pt | \${x.wins}V \${x.draws}N \${x.losses}P | \${x.gf}-\${x.ga}\`).join("\n"):"Dati non disponibili.");
+  }
+  if(comando.startsWith("!andamento ")) {
+    const name=testo.slice("!andamento".length).trim();
+    const q=await pool.query(\`
+      SELECT md.number,m.home_score,m.away_score,
+        CASE WHEN m.home_team_id=t.id THEN 'home' ELSE 'away' END AS side,
+        th.name AS home_name,ta.name AS away_name
+      FROM teams t JOIN seasons s ON s.id=t.season_id
+      JOIN matches m ON (m.home_team_id=t.id OR m.away_team_id=t.id) JOIN matchdays md ON md.id=m.matchday_id
+      JOIN teams th ON th.id=m.home_team_id JOIN teams ta ON ta.id=m.away_team_id
+      WHERE s.is_active=TRUE AND t.is_active=TRUE AND LOWER(t.name)=LOWER($1) AND m.status='played'
+      ORDER BY md.number DESC LIMIT 10
+    \`,[name]);
+    if(!q.rowCount) return "Squadra non trovata oppure nessun risultato disponibile.";
+    const team=q.rows[0].side==="home"?q.rows[0].home_name:q.rows[0].away_name;
+    const lines=q.rows.reverse().map(x=>{
+      const gf=Number(x.side==="home"?x.home_score:x.away_score),ga=Number(x.side==="home"?x.away_score:x.home_score);
+      return \`G\${x.number}: \${gf}-\${ga} (\${gf>ga?"V":gf===ga?"N":"P"})\`;
+    });
+    return \`📈 ANDAMENTO \${team}\n\n\${lines.join("\n")}\n\nV = vittoria, N = pareggio, P = sconfitta.\`;
+  }
+  if(comando.startsWith("!scontri ")) {
+    const names=testo.slice("!scontri".length).trim().split(/\s+vs\s+/i);
+    if(names.length!==2) return "Usa: !scontri Squadra 1 vs Squadra 2";
+    const q=await pool.query(\`
+      SELECT md.number,th.name AS home,ta.name AS away,m.home_score,m.away_score
+      FROM matches m JOIN matchdays md ON md.id=m.matchday_id JOIN seasons s ON s.id=md.season_id
+      JOIN teams th ON th.id=m.home_team_id JOIN teams ta ON ta.id=m.away_team_id
+      WHERE s.is_active=TRUE AND m.status='played'
+        AND ((LOWER(th.name)=LOWER($1) AND LOWER(ta.name)=LOWER($2)) OR (LOWER(th.name)=LOWER($2) AND LOWER(ta.name)=LOWER($1)))
+      ORDER BY md.number
+    \`,[names[0].trim(),names[1].trim()]);
+    return q.rowCount?"⚔️ SCONTRI DIRETTI\n\n"+q.rows.map(x=>\`G\${x.number}: \${x.home} \${x.home_score}-\${x.away_score} \${x.away}\`).join("\n"):"Nessuno scontro diretto disponibile per queste squadre.";
+  }
+  if(comando.startsWith("!domanda ")) {
+    const question=testo.slice("!domanda".length).trim();
+    if(!question) return "Scrivi !domanda seguito dalla tua domanda.";
+    const profile=await pool.query("SELECT t.name FROM legends_profiles p JOIN teams t ON t.id=p.team_id WHERE p.whatsapp_jid=$1 LIMIT 1",[mittente]);
+    const context=profile.rows[0]?.name?"Squadra collegata dell'utente: "+profile.rows[0].name:"";
+    return askAI(pool,mittente,question,context);
+  }
+  if(comando==="!analisirosa"||comando.startsWith("!analisirosa ")) {
+    const name=testo.slice("!analisirosa".length).trim();
+    const profile=name?null:await pool.query("SELECT t.name FROM legends_profiles p JOIN teams t ON t.id=p.team_id WHERE p.whatsapp_jid=$1 LIMIT 1",[mittente]);
+    const target=name||profile?.rows[0]?.name;
+    if(!target) return "Usa !analisirosa Nome Squadra oppure collega prima il profilo Legends.";
+    const roster=await pool.query(\`
+      SELECT p.name,COALESCE(re.role_at_snapshot,p.role,'') AS role
+      FROM teams t JOIN seasons s ON s.id=t.season_id
+      JOIN LATERAL(SELECT id FROM roster_snapshots WHERE team_id=t.id ORDER BY captured_at DESC,id DESC LIMIT 1) rs ON TRUE
+      JOIN roster_entries re ON re.snapshot_id=rs.id JOIN players p ON p.id=re.player_id
+      WHERE s.is_active=TRUE AND t.is_active=TRUE AND LOWER(t.name)=LOWER($1) ORDER BY role,p.name
+    \`,[target]);
+    if(!roster.rowCount) return "Rosa non trovata o non disponibile.";
+    return askAI(pool,mittente,"Analizza questa rosa, indica copertura ruoli e possibili punti deboli senza inventare statistiche: "+roster.rows.map(x=>x.name+" ("+x.role+")").join(", "),"Squadra: "+target+". Giocatori importati: "+roster.rowCount+".");
+  }
+  return null;
+}
