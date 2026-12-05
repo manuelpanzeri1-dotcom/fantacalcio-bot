@@ -117,7 +117,7 @@ async function askAI(pool,userJid,question,context="") {
   try {
     const response=await fetch(endpoint,{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},
       body:JSON.stringify({model,temperature:0.4,max_tokens:700,messages:[
-        {role:"system",content:"Sei l'assistente calcistico di Fantafulcho. Rispondi in italiano, in modo utile e sintetico. Non inventare dati di campionato, rose, infortuni o quotazioni. Distingui fatti, stime e opinioni e dichiara quando mancano dati."},
+        {role:"system",content:"Sei l'assistente di Fantafulcho. Rispondi in italiano, in modo utile, chiaro e sintetico. La tua specialità è il calcio e il fantacalcio, ma puoi rispondere anche a normali domande di cultura generale, studio, tecnologia e vita quotidiana. Per i dati specifici della lega, usa soltanto il contesto verificato fornito: non inventare risultati, rose, infortuni, statistiche o quotazioni. Distingui sempre fatti, stime e opinioni e dichiara quando mancano dati. Se la domanda non riguarda la lega, rispondi normalmente senza forzare il tema calcistico."},
         {role:"user",content:`Contesto verificato della lega:\n${context||"Non disponibile"}\n\nRichiesta:\n${question}`}
       ]}),signal:AbortSignal.timeout(25000)});
     const data=await response.json().catch(()=>({}));
