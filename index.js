@@ -298,7 +298,11 @@ async function ensureLegendsSchema() {
       ('war_machine','Macchina da guerra','Segna almeno 5 gol in una partita',75,TRUE),
       ('win_streak_10','Dominatore','Ottieni 10 vittorie consecutive',100,TRUE),
       ('round_king','Re della giornata','Segna più gol di tutti nella giornata',60,TRUE),
-      ('heavy_points','Punti pesanti','Raggiungi almeno 80 fantapunti in una giornata (richiede l’importazione dei fantapunti Leghe)',20,FALSE)
+      ('heavy_points','Punti pesanti','Raggiungi almeno 80 fantapunti in una giornata (richiede l’importazione dei fantapunti Leghe)',20,FALSE),
+      ('double_trouble','[FACILE] Doppietta','Segna almeno 2 gol in una partita',20,TRUE),
+      ('win_by_two','[MEDIA] Vittoria convincente','Vinci una partita con almeno 2 gol di scarto',35,TRUE),
+      ('six_goals','[DIFFICILE] Settebello','Segna almeno 6 gol in una partita',90,TRUE),
+      ('unbeaten_five','[DIFFICILE] Muro di gomma','Resta imbattuto per 5 giornate consecutive',80,TRUE)
     ON CONFLICT (code) DO NOTHING;
   `);
 }
@@ -421,6 +425,15 @@ async function processLegendsFinalizedMatchdays(groupJid = null, sock = null) {
           if (side.goals >= 3) {
             await legendsCompleteMission(jid, seasonId, round.id, 'three_goals', `round:${round.id}`, groupJid, sock);
           }
+          if (side.goals >= 2) {
+            await legendsCompleteMission(jid, seasonId, round.id, 'double_trouble', `round:${round.id}`, groupJid, sock);
+          }
+          if (side.goals >= 6) {
+            await legendsCompleteMission(jid, seasonId, round.id, 'six_goals', `round:${round.id}`, groupJid, sock);
+          }
+          if (side.goals > side.against + 1) {
+            await legendsCompleteMission(jid, seasonId, round.id, 'win_by_two', `round:${round.id}`, groupJid, sock);
+          }
           if (side.goals > 0) {
             await legendsCompleteMission(jid, seasonId, round.id, 'first_goal', 'career:first_goal', groupJid, sock);
           }
@@ -450,6 +463,30 @@ async function processLegendsFinalizedMatchdays(groupJid = null, sock = null) {
             }
           }
         }
+      }
+    }
+
+    // Missione: cinque giornate consecutive senza sconfitte.
+    const unbeaten = await pool.query(`
+      WITH results AS (
+        SELECT m.home_team_id AS team_id,md.number,(m.home_score >= m.away_score) AS unbeaten
+        FROM matches m JOIN matchdays md ON md.id=m.matchday_id
+        WHERE md.season_id=$1 AND m.status='played'
+        UNION ALL
+        SELECT m.away_team_id,md.number,(m.away_score >= m.home_score)
+        FROM matches m JOIN matchdays md ON md.id=m.matchday_id
+        WHERE md.season_id=$1 AND m.status='played'
+      ), recent AS (
+        SELECT team_id,unbeaten,ROW_NUMBER() OVER(PARTITION BY team_id ORDER BY number DESC) AS rn
+        FROM results WHERE number <= $2
+      )
+      SELECT team_id FROM recent WHERE rn<=5
+      GROUP BY team_id HAVING COUNT(*)=5 AND BOOL_AND(unbeaten)
+    `,[seasonId,round.number]);
+    for (const streak of unbeaten.rows) {
+      const profiles = await pool.query('SELECT whatsapp_jid FROM legends_profiles WHERE team_id=$1',[streak.team_id]);
+      for (const profile of profiles.rows) {
+        await legendsCompleteMission(profile.whatsapp_jid,seasonId,round.id,'unbeaten_five',`through:${round.number}`,groupJid,sock);
       }
     }
 
