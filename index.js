@@ -347,7 +347,7 @@ async function legendsAwardXp(jid, seasonId, matchdayId, eventKey, eventType, xp
     const message = `🎉 LEVEL UP! ${description}\nNuovo livello: ${legendsLevel(newXp)} (${newXp} XP)`;
     await pool.query(`INSERT INTO legends_events(whatsapp_jid,group_jid,event_type,message)
       VALUES ($1,$2,'level_up',$3)`, [jid, notifyGroup, message]);
-    if (sock && notifyGroup) await sendMessageSafe(sock, notifyGroup, { text: message });
+    // Level up registrato negli eventi Legends; niente messaggio separato nel gruppo.
   }
   return true;
 }
@@ -370,7 +370,7 @@ async function legendsCompleteMission(jid, seasonId, matchdayId, code, missionKe
     `mission:${code}:${missionKey}`, 'mission', Number(m.xp_reward), `Missione completata: ${m.title}`, groupJid, sock);
   const profile = await pool.query('SELECT group_jid FROM legends_profiles WHERE whatsapp_jid=$1', [jid]);
   const notifyGroup = groupJid || profile.rows[0]?.group_jid;
-  if (sock && notifyGroup) await sendMessageSafe(sock, notifyGroup, { text: `🎯 Missione completata: ${m.title} (+${m.xp_reward} XP)` });
+  // Missione registrata negli eventi Legends; niente messaggio separato nel gruppo.
   return true;
 }
 
