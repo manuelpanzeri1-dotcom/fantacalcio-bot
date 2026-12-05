@@ -173,7 +173,7 @@ function comandoRiconosciuto(comando) {
     "!classificatrofei",
     "!eventi",
     "!attiva-gruppo",
-    "!giornale", "!pagelle", "!mvp", "!flop", "!record", "!casa", "!trasferta"
+    "!giornale", "!pagelle", "!mvp", "!flop", "!record", "!casa", "!trasferta", "!trash", "!processo"
   ]);
 
   return esatti.has(comando) || comando.startsWith("!missioni ") || comando.startsWith("!statistiche ") ||
@@ -904,7 +904,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       const chat = msg.key.remoteJid;
 
       const isGroup = Boolean(chat?.endsWith("@g.us"));
-      if (!isGroup && !chat?.endsWith("@s.whatsapp.net")) continue;
+      const isPrivate = Boolean(chat?.endsWith("@s.whatsapp.net") || chat?.endsWith("@lid"));
+      if (!isGroup && !isPrivate) continue;
 
       const contenuto =
         msg.message.ephemeralMessage?.message ||
@@ -1023,6 +1024,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!pagelle - Pagelle editoriali della giornata\n" +
           "!mvp / !flop - Migliore e peggiore prestazione\n" +
           "!record - Record statistici della stagione\n" +
+          "!trash / !processo - Sfottò e processo ironico alla prestazione peggiore\n" +
           "!casa / !trasferta - Classifiche separate\n" +
           "!andamento <squadra> - Ultime 10 partite\n" +
           "!scontri <squadra1> vs <squadra2> - Scontri diretti\n" +
