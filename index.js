@@ -120,10 +120,12 @@ async function createAuthState() {
 let reconnectTimer;
 let stopping = false;
 
-// Limite comandi: 10 per persona in una finestra mobile di 5 minuti.
+// Limite comandi: 5 per persona in una finestra mobile di 3 minuti.
+// Dopo i primi due avvisi di superamento, il bot ignora in silenzio gli altri comandi fino al reset.
 const comandiPerUtente = new Map();
-const LIMITE_COMANDI = 10;
-const FINESTRA_COMANDI_MS = 5 * 60 * 1000;
+const LIMITE_COMANDI = 5;
+const FINESTRA_COMANDI_MS = 3 * 60 * 1000;
+const MAX_AVVISI_LIMITE = 2;
 const OWNER_JID = (process.env.OWNER_JID || "").trim();
 
 async function isAuthorizedBotGroup(chat) {
@@ -1022,11 +1024,13 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         // Il proprietario non consuma la quota comandi.
       } else {
       const adesso = Date.now();
-      const utilizziRecenti = (comandiPerUtente.get(mittente) || [])
+      const statoPrecedente = comandiPerUtente.get(mittente) || { timestamps: [], avvisi: 0 };
+      const utilizziRecenti = statoPrecedente.timestamps
         .filter(timestamp => adesso - timestamp < FINESTRA_COMANDI_MS);
+      const avvisiRecenti = utilizziRecenti.length ? statoPrecedente.avvisi : 0;
 
       if (utilizziRecenti.length >= LIMITE_COMANDI) {
-        const attesaMs = FINESTRA_COMANDI_MS - (adesso - utilizziRecenti[0]);
+        const attesaMs = Math.max(0, FINESTRA_COMANDI_MS - (adesso - utilizziRecenti[0]));
         const secondi = Math.ceil(attesaMs / 1000);
         const minuti = Math.floor(secondi / 60);
         const secondiResidui = secondi % 60;
@@ -1034,15 +1038,19 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           ? `${minuti} min e ${secondiResidui} sec`
           : `${secondi} sec`;
 
-        comandiPerUtente.set(mittente, utilizziRecenti);
-        await sendMessageSafe(sock, chat, {
-          text: `⏳ Hai già utilizzato i 10 comandi disponibili. Riprova tra ${attesaTesto}.`
-        });
+        const nuovoConteggioAvvisi = avvisiRecenti + 1;
+        comandiPerUtente.set(mittente, { timestamps: utilizziRecenti, avvisi: nuovoConteggioAvvisi });
+        if (nuovoConteggioAvvisi <= MAX_AVVISI_LIMITE) {
+          const testoAvviso = nuovoConteggioAvvisi === 1
+            ? `⏳ Hai raggiunto il limite di ${LIMITE_COMANDI} comandi ogni 3 minuti. Riprova tra ${attesaTesto}. Se continui a inviare comandi, dopo il secondo avviso non riceverai altre risposte fino al reset.`
+            : `⚠️ Secondo e ultimo avviso: per questa finestra ignorerò gli altri comandi. Potrai riprovare tra ${attesaTesto}.`;
+          await sendMessageSafe(sock, chat, { text: testoAvviso });
+        }
         continue;
       }
 
       utilizziRecenti.push(adesso);
-      comandiPerUtente.set(mittente, utilizziRecenti);
+      comandiPerUtente.set(mittente, { timestamps: utilizziRecenti, avvisi: avvisiRecenti });
       }
 
       let risposta;
