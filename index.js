@@ -127,6 +127,37 @@ const LIMITE_COMANDI = 5;
 const FINESTRA_COMANDI_MS = 3 * 60 * 1000;
 const MAX_AVVISI_LIMITE = 2;
 const OWNER_JID = (process.env.OWNER_JID || "").trim();
+const EASTER_EGG_COMMANDS = new Set([
+  "!jamme ja", "!viva il duce", "!ritiro", "!mattia gay",
+  "!cambiaso out", "!67"
+]);
+
+async function ensureEasterEggSchema() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS easter_egg_cooldowns (
+      whatsapp_jid TEXT PRIMARY KEY,
+      last_used_at TIMESTAMPTZ NOT NULL
+    )
+  `);
+}
+
+async function reserveEasterEgg(jid) {
+  const reserved = await pool.query(`
+    INSERT INTO easter_egg_cooldowns(whatsapp_jid,last_used_at)
+    VALUES ($1,NOW())
+    ON CONFLICT (whatsapp_jid) DO UPDATE
+      SET last_used_at=NOW()
+      WHERE easter_egg_cooldowns.last_used_at <= NOW() - INTERVAL '10 minutes'
+    RETURNING last_used_at
+  `, [jid]);
+  if (reserved.rowCount) return { allowed: true, seconds: 0 };
+  const remaining = await pool.query(`
+    SELECT GREATEST(0,CEIL(EXTRACT(EPOCH FROM
+      (last_used_at + INTERVAL '10 minutes' - NOW())))::int) AS seconds
+    FROM easter_egg_cooldowns WHERE whatsapp_jid=$1
+  `, [jid]);
+  return { allowed: false, seconds: Number(remaining.rows[0]?.seconds || 0) };
+}
 
 async function isAuthorizedBotGroup(chat) {
   if (!chat || !chat.endsWith("@g.us")) return false;
@@ -154,6 +185,7 @@ function formatMatchScore(value) {
 function comandoRiconosciuto(comando) {
   const esatti = new Set([
     "!mattia gay",
+    "!jamme ja",
     "!viva il duce",
     "!ritiro",
     "!cambiaso out",
@@ -194,7 +226,8 @@ function comandoRiconosciuto(comando) {
     /^!soprannome\s+.+/.test(comando) ||
     /^!legends\s+(?:attiva|disattiva|aggiorna)$/.test(comando) ||
     /^!(?:andamento|scontri|domanda)\s+.+/.test(comando) ||
-    /^!analisirosa(?:\s+.+)?$/.test(comando);
+    /^!analisirosa(?:\s+.+)?$/.test(comando) ||
+    /^!privato\s+.+/.test(comando);
 }
 
 
@@ -898,6 +931,7 @@ async function startBot() {
 
   await ensureLegendsSchema();
   await ensureV2Schema(pool);
+  await ensureEasterEggSchema();
   const { state, saveCreds } = await createAuthState();
 
    const { version, isLatest } = await fetchLatestBaileysVersion();
@@ -982,7 +1016,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         msg.message.viewOnceMessage?.message ||
         msg.message;
 
-      const testo = (
+      const testoRicevuto = (
         contenuto.conversation ||
         contenuto.extendedTextMessage?.text ||
         contenuto.imageMessage?.caption ||
@@ -990,6 +1024,10 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         contenuto.documentMessage?.caption ||
         ""
       ).trim();
+      const richiestaPrivata = /^!privato\s+/i.test(testoRicevuto);
+      const testo = richiestaPrivata
+        ? testoRicevuto.replace(/^!privato\s+/i, "").trim()
+        : testoRicevuto;
 
       console.log("MESSAGGIO:", JSON.stringify(testo));
       // Identificativo del mittente omesso per privacy.
@@ -1061,9 +1099,24 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       }
 
       let risposta;
-      const v2Response = await handleV2Command({ pool, mittente, testo, comando });
+      const mittenteCooldown = mittentiPossibili.find(jid => jid.endsWith("@s.whatsapp.net")) || mittente;
+      let easterEggBloccato = false;
+      if (EASTER_EGG_COMMANDS.has(comando)) {
+        const cooldown = await reserveEasterEgg(mittenteCooldown);
+        if (!cooldown.allowed) {
+          easterEggBloccato = true;
+          const minuti = Math.floor(cooldown.seconds / 60);
+          const secondi = cooldown.seconds % 60;
+          risposta = `⏳ Hai già usato un Easter egg. Potrai attivarne un altro tra ${minuti > 0 ? minuti + " min e " : ""}${secondi} sec. Il limite è condiviso tra tutti gli Easter egg e tutti i gruppi.`;
+        }
+      }
+      const v2Response = easterEggBloccato
+        ? null
+        : await handleV2Command({ pool, mittente, testo, comando });
 
-      if (v2Response !== null) {
+      if (easterEggBloccato) {
+        // La risposta di cooldown è già stata preparata.
+      } else if (v2Response !== null) {
         risposta = v2Response;
       } else if (comando === "!viva il duce") {
         risposta = "COMBATTENTI DI TERRA DI MARE DEL'ARIA 🙋🙋🙋🙋";
@@ -1084,6 +1137,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "⚽ FANTAFULCHO\n\n" +
           "!bot - Controlla se sono online\n" +
           "!help - Mostra i comandi\n" +
+          "!privato <comando> - Ricevi la risposta in chat privata (es. !privato classifica)\n" +
+          "Easter egg: massimo 1 ogni 10 minuti per persona, condiviso tra tutti i gruppi\n" +
           "!jamme ja - Easter egg\n" +
           "!viva il duce - Easter egg\n" +
           "!ritiro - Easter egg\n" +
@@ -1988,7 +2043,18 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
       console.log("RISPOSTA PREPARATA:", risposta);
 
-      const invio = await sendMessageSafe(sock, chat, {
+      let destinazioneRisposta = chat;
+      if (richiestaPrivata && isGroup) {
+        const jidPrivato = mittentiPossibili.find(jid =>
+          jid.endsWith("@s.whatsapp.net") || jid.endsWith("@lid")
+        );
+        if (jidPrivato) {
+          destinazioneRisposta = jidPrivato;
+        } else {
+          risposta = "Non riesco a identificare la tua chat privata. Riprova tra poco.";
+        }
+      }
+      const invio = await sendMessageSafe(sock, destinazioneRisposta, {
         text: risposta
       });
 
