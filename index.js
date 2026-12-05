@@ -306,7 +306,17 @@ async function ensureLegendsSchema() {
       ('double_trouble','[FACILE] Doppietta','Segna almeno 2 gol in una partita',20,TRUE),
       ('win_by_two','[MEDIA] Vittoria convincente','Vinci una partita con almeno 2 gol di scarto',35,TRUE),
       ('six_goals','[DIFFICILE] Settebello','Segna almeno 6 gol in una partita',90,TRUE),
-      ('unbeaten_five','[DIFFICILE] Muro di gomma','Resta imbattuto per 5 giornate consecutive',80,TRUE)
+      ('unbeaten_five','[DIFFICILE] Muro di gomma','Resta imbattuto per 5 giornate consecutive',80,TRUE),
+      ('home_win','Fattore campo','Vinci una partita giocata in casa',25,TRUE),
+      ('away_win','Colpo in trasferta','Vinci una partita fuori casa',35,TRUE),
+      ('narrow_win','Vittoria al fotofinish','Vinci con un solo gol di scarto',30,TRUE),
+      ('score_one','Minimo indispensabile','Segna esattamente un gol in una giornata',15,TRUE),
+      ('score_two','Doppia firma','Segna esattamente due gol in una giornata',20,TRUE),
+      ('dramatic_draw','Pareggio pirotecnico','Pareggia segnando almeno 2 gol',35,TRUE),
+      ('goal_festival','Notte dei bomber','Partecipa a una partita con almeno 6 gol totali',35,TRUE),
+      ('no_goal_loss','Attacco in sciopero','Perdi una partita senza segnare',15,TRUE),
+      ('high_scoring_loss','Sconfitta agrodolce','Segna almeno 3 gol ma perdi',30,TRUE),
+      ('two_unbeaten','Passo da imbattibile','Resta imbattuto per 2 giornate consecutive',30,TRUE)
     ON CONFLICT (code) DO NOTHING;
   `);
 }
@@ -411,8 +421,8 @@ async function processLegendsFinalizedMatchdays(groupJid = null, sock = null) {
     if (!matches.rowCount) continue;
     for (const match of matches.rows) {
       for (const side of [
-        {teamId: match.home_team_id, goals: Number(match.home_score), against: Number(match.away_score), name: match.home_name},
-        {teamId: match.away_team_id, goals: Number(match.away_score), against: Number(match.home_score), name: match.away_name}
+        {teamId: match.home_team_id, goals: Number(match.home_score), against: Number(match.away_score), name: match.home_name, isHome: true},
+        {teamId: match.away_team_id, goals: Number(match.away_score), against: Number(match.home_score), name: match.away_name, isHome: false}
       ]) {
         const profiles = await pool.query('SELECT whatsapp_jid FROM legends_profiles WHERE team_id=$1', [side.teamId]);
         const resultXp = side.goals > side.against ? 20 : side.goals === side.against ? 10 : 5;
@@ -444,6 +454,33 @@ async function processLegendsFinalizedMatchdays(groupJid = null, sock = null) {
           if (side.goals > side.against && side.against === 0) {
             await legendsCompleteMission(jid, seasonId, round.id, 'clean_sheet', `round:${round.id}`, groupJid, sock);
           }
+          if (side.isHome && side.goals > side.against) {
+            await legendsCompleteMission(jid, seasonId, round.id, 'home_win', `round:${round.id}`, groupJid, sock);
+          }
+          if (!side.isHome && side.goals > side.against) {
+            await legendsCompleteMission(jid, seasonId, round.id, 'away_win', `round:${round.id}`, groupJid, sock);
+          }
+          if (side.goals > side.against && side.goals - side.against === 1) {
+            await legendsCompleteMission(jid, seasonId, round.id, 'narrow_win', `round:${round.id}`, groupJid, sock);
+          }
+          if (side.goals === 1) {
+            await legendsCompleteMission(jid, seasonId, round.id, 'score_one', `round:${round.id}`, groupJid, sock);
+          }
+          if (side.goals === 2) {
+            await legendsCompleteMission(jid, seasonId, round.id, 'score_two', `round:${round.id}`, groupJid, sock);
+          }
+          if (side.goals < side.against && side.goals === 0) {
+            await legendsCompleteMission(jid, seasonId, round.id, 'no_goal_loss', `round:${round.id}`, groupJid, sock);
+          }
+          if (side.goals < side.against && side.goals >= 3) {
+            await legendsCompleteMission(jid, seasonId, round.id, 'high_scoring_loss', `round:${round.id}`, groupJid, sock);
+          }
+          if (side.goals === side.against && side.goals >= 2) {
+            await legendsCompleteMission(jid, seasonId, round.id, 'dramatic_draw', `round:${round.id}`, groupJid, sock);
+          }
+          if (side.goals + side.against >= 6) {
+            await legendsCompleteMission(jid, seasonId, round.id, 'goal_festival', `round:${round.id}`, groupJid, sock);
+          }
           if (side.goals >= 4) {
             await legendsCompleteMission(jid, seasonId, round.id, 'poker_4', `round:${round.id}`, groupJid, sock);
           }
@@ -467,6 +504,30 @@ async function processLegendsFinalizedMatchdays(groupJid = null, sock = null) {
             }
           }
         }
+      }
+    }
+
+    // Missione: due giornate consecutive senza sconfitte.
+    const unbeatenTwo = await pool.query(`
+      WITH results AS (
+        SELECT m.home_team_id AS team_id,md.number,(m.home_score >= m.away_score) AS unbeaten
+        FROM matches m JOIN matchdays md ON md.id=m.matchday_id
+        WHERE md.season_id=$1 AND m.status='played'
+        UNION ALL
+        SELECT m.away_team_id,md.number,(m.away_score >= m.home_score)
+        FROM matches m JOIN matchdays md ON md.id=m.matchday_id
+        WHERE md.season_id=$1 AND m.status='played'
+      ), recent AS (
+        SELECT team_id,number,unbeaten,ROW_NUMBER() OVER(PARTITION BY team_id ORDER BY number DESC) AS rn
+        FROM results WHERE number <= $2
+      )
+      SELECT team_id FROM recent WHERE rn<=2
+      GROUP BY team_id HAVING COUNT(*)=2 AND BOOL_AND(unbeaten) AND MAX(number)-MIN(number)=1
+    `,[seasonId,round.number]);
+    for (const streak of unbeatenTwo.rows) {
+      const profiles = await pool.query('SELECT whatsapp_jid FROM legends_profiles WHERE team_id=$1',[streak.team_id]);
+      for (const profile of profiles.rows) {
+        await legendsCompleteMission(profile.whatsapp_jid,seasonId,round.id,'two_unbeaten',`through:${round.number}`,groupJid,sock);
       }
     }
 
@@ -1180,7 +1241,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           if (!profile) risposta = "Collega prima la tua squadra con !collega Nome Squadra."; 
           else {
             const missions = await pool.query("SELECT m.title,m.description,m.xp_reward,COUNT(c.id)::int AS completate FROM legends_mission_catalog m LEFT JOIN legends_mission_completions c ON c.mission_code=m.code AND c.whatsapp_jid=$1 WHERE m.is_active=TRUE GROUP BY m.code ORDER BY m.code",[targetJid]);
-            risposta = "🎯 MISSIONI LEGENDS: "+label+"\n\n"+missions.rows.map(m=>(m.completate?"✅":"▫️")+" "+m.title+" (+"+m.xp_reward+" XP)\n"+m.description+(m.completate?" | Completata "+m.completate+" volta/e":"")).join("\n\n");
+            risposta = "🎯 MISSIONI LEGENDS: "+label+"\n\n"+missions.rows.map(m=>(m.completate?"🏅":"▫️")+" "+m.title+" (+"+m.xp_reward+" XP)\n"+m.description+(m.completate?" | Ottenuta "+m.completate+" volta/e":"")).join("\n\n")+"\n\n🔁 Le missioni legate alle partite si possono completare di nuovo nelle giornate successive.";
           }
         }      } else if (comando === "!statistiche" || comando.startsWith("!statistiche ")) {
         const teamName = testo.slice("!statistiche".length).trim();
