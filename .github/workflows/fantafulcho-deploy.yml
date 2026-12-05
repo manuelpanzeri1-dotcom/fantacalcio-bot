@@ -1,9 +1,7 @@
 
-name: Fantafulcho scheduled deploy
+name: Fantafulcho Deploy
 
 on:
-  schedule:
-    - cron: "0 9 5 12 *"
   workflow_dispatch:
 
 permissions:
@@ -15,7 +13,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: feature/fantafulcho-v1
+          ref: ${{ github.ref }}
 
       - uses: actions/setup-node@v4
         with:
