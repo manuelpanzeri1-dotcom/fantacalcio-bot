@@ -1075,6 +1075,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         risposta = "Cambiaso è il peggior calciatore della storia e non deve vedere il campo. 💀";
       } else if (comando === "!67") {
         risposta = "67676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767676767";
+      } else if (comando === "!jamme ja") {
+        risposta = "JAMME JA VESUVIO ERUTTA TUTTA NAPOLI DISTRUTTA";
       } else if (comando === "!bot") {
         risposta = "⚽ Fantafulcho è online e pronto!";
       } else if (comando === "!help") {
@@ -1082,6 +1084,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "⚽ FANTAFULCHO\n\n" +
           "!bot - Controlla se sono online\n" +
           "!help - Mostra i comandi\n" +
+          "!jamme ja - Easter egg\n" +
           "!viva il duce - Easter egg\n" +
           "!ritiro - Easter egg\n" +
           "!classifica - Mostra la classifica della lega\n" +
