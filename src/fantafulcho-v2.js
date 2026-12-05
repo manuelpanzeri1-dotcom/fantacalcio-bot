@@ -70,16 +70,49 @@ async function buildGazzetta(pool, seasonId, round, mode="full") {
   const rows=standings.rows.sort((a,b)=>Number(b.pts)-Number(a.pts)||(Number(b.gf)-Number(b.ga))-(Number(a.gf)-Number(a.ga))||Number(b.gf)-Number(a.gf)||a.name.localeCompare(b.name));
   const table=rows.map((t,i)=>(i+1)+". "+t.name+" | "+t.pts+" pt | GF "+t.gf+" GS "+t.ga).join("\n");
   const goals=matches.reduce((n,m)=>n+m.h+m.a,0);
-  const headline=goals>=15?"GIORNATA DA GOL: "+goals+" reti complessive.":goals<=5?"GOL CON IL CONTAGOCCE: appena "+goals+" reti.":"Giornata da "+goals+" gol: risultati e classifica parlano da soli.";
+  const homeWins=matches.filter(m=>m.h>m.a).length;
+  const awayWins=matches.filter(m=>m.a>m.h).length;
+  const draws=matches.length-homeWins-awayWins;
+  const featured=[...matches].sort((a,b)=>(b.h+b.a)-(a.h+a.a)||Math.abs(b.h-b.a)-Math.abs(a.h-a.a))[0];
+  const headline=goals>=15?"GIORNATA DA GOL: "+goals+" reti complessive. Le difese hanno chiesto il cambio."
+    :goals<=5?"GOL CON IL CONTAGOCCE: appena "+goals+" reti. Portieri protagonisti, attaccanti in sciopero."
+    :"Giornata da "+goals+" gol: equilibrio, colpi esterni e verdetti pesanti.";
+  const matchComments=matches.map(m=>{
+    const diff=Math.abs(m.h-m.a),total=m.h+m.a;
+    let comment;
+    if(m.h===m.a) {
+      comment=total>=6
+        ? "Spettacolo e difese allegre: "+m.home+" e "+m.away+" si dividono la posta dopo una raffica di gol. Un punto a testa, ma per gli spettatori è stata una festa."
+        : total===0
+          ? "Uno 0-0 che sa di polvere e occasioni mancate: "+m.home+" e "+m.away+" si annullano senza trovare la scintilla."
+          : "Nessuno riesce a scappare: "+m.home+" e "+m.away+" si prendono un punto a testa. Pareggio che muove poco la classifica e lascia entrambe con qualche rimpianto.";
+    } else {
+      const winner=m.h>m.a?m.home:m.away;
+      const loser=m.h>m.a?m.away:m.home;
+      const winningGoals=Math.max(m.h,m.a),losingGoals=Math.min(m.h,m.a);
+      if(diff>=3) comment=winner+" travolge "+loser+": margine larghissimo e messaggio spedito a tutta la lega. Per "+loser+" giornata da archiviare in fretta.";
+      else if(diff===2) comment=winner+" firma una vittoria convincente contro "+loser+". Due gol di margine e tre punti meritati, mentre gli avversari dovranno rimettere insieme i pezzi.";
+      else if(total>=5) comment=winner+" la spunta in una partita ricca di gol contro "+loser+". Attacchi promossi, difese rimandate e tre punti che pesano.";
+      else if(losingGoals>=2) comment=winner+" vince, ma "+loser+" vende cara la pelle e resta in partita fino alla fine. Sconfitta amara, non una resa.";
+      else comment=winner+" porta a casa il risultato contro "+loser+" senza concedere troppo. Bottino pieno e avversari a mani vuote.";
+      if(diff===1) comment+=" Successo di misura: vietato distrarsi fino al fischio finale.";
+    }
+    return "• "+m.home+" "+m.h+"-"+m.a+" "+m.away+"\n  "+comment;
+  }).join("\n\n");
+  const summary="La giornata consegna "+homeWins+" vittorie casalinghe, "+awayWins+" successi esterni e "+draws+" pareggi. ";
+  const featuredText="La partita più ricca di gol è "+featured.home+"-"+featured.away+" ("+featured.h+"-"+featured.a+"), con "+(featured.h+featured.a)+" reti.";
   const comments=performances.map(p=>p.pts===3
-    ?"• "+p.team+": vittoria "+p.gf+"-"+p.ga+", tre punti conquistati."
+    ?"• "+p.team+": vittoria "+p.gf+"-"+p.ga+", tre punti e morale alto."
     :p.pts===1
-      ?"• "+p.team+": pareggio "+p.gf+"-"+p.ga+", un punto a testa."
-      :"• "+p.team+": sconfitta "+p.gf+"-"+p.ga+", zero punti.").join("\n");
-  return "📰 GAZZETTA DEL FULCHO\nEDIZIONE "+round.number+"\n\n🗞️ "+headline+"\n\n⚽ RISULTATI\n"+resultLines+
-    "\n\n🎙️ COMMENTO AI FATTI\n"+comments+"\n\n⭐ MIGLIORE: "+best.team+" ("+best.gf+"-"+best.ga+")"+
+      ?"• "+p.team+": pareggio "+p.gf+"-"+p.ga+", un punto e qualche rimpianto."
+      :"• "+p.team+": sconfitta "+p.gf+"-"+p.ga+", zero punti e settimana di riflessioni.").join("\n");
+  return "📰 GAZZETTA DEL FULCHO\nEDIZIONE "+round.number+"\n\n🗞️ "+headline+"\n"+summary+featuredText+
+    "\n\n⚽ RISULTATI\n"+resultLines+
+    "\n\n🎙️ LA CRONACA, PARTITA PER PARTITA\n"+matchComments+
+    "\n\n🗣️ IL PAGELLONE DELLE SQUADRE\n"+comments+
+    "\n\n⭐ MIGLIORE: "+best.team+" ("+best.gf+"-"+best.ga+")"+
     "\n🧱 PEGGIORE: "+worst.team+" ("+worst.gf+"-"+worst.ga+")\n\n📊 CLASSIFICA\n"+table+
-    "\n\n📈 "+goals+" gol in "+matches.length+" partite. Commenti basati esclusivamente sui risultati importati.";
+    "\n\n📈 "+goals+" gol in "+matches.length+" partite. Ogni commento è costruito sui risultati effettivamente importati.";
 }
 export async function sendAutomaticGazzetta(pool,sock,sendSafe,isAuthorized,seasonId,round,groupJid=null) {
   const target=groupJid || (await pool.query("SELECT group_jid FROM bot_authorized_group WHERE id=1")).rows[0]?.group_jid;
