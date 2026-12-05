@@ -144,6 +144,13 @@ async function sendMessageSafe(sock, chat, payload, options) {
     : sock.sendMessage(chat, payload, options);
 }
 
+function formatMatchScore(value) {
+  if (value === null || value === undefined || value === "") return "-";
+  const number = Number(value);
+  if (!Number.isFinite(number)) return "-";
+  return Number.isInteger(number) ? String(number) : String(Number(number.toFixed(1)));
+}
+
 function comandoRiconosciuto(comando) {
   const esatti = new Set([
     "!mattia gay",
@@ -1605,7 +1612,9 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
             casa.name AS casa,
             trasferta.name AS trasferta,
             m.home_score,
-            m.away_score
+            m.away_score,
+            m.home_fantapoints,
+            m.away_fantapoints
           FROM ultima_giornata ug
           JOIN matches m ON m.matchday_id = ug.id
           JOIN teams casa ON casa.id = m.home_team_id
@@ -1617,14 +1626,13 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         if (risultato.rows.length === 0) {
           risposta = "Non sono ancora disponibili risultati.";
         } else {
-          const formatScore = (valore) => {
-            const numero = Number(valore);
-            return Number.isFinite(numero) ? String(numero) : "-";
-          };
-
-          const righe = risultato.rows.map((riga) =>
-            `- ${riga.casa} ${formatScore(riga.home_score)}-${formatScore(riga.away_score)} ${riga.trasferta}`
-          );
+          const righe = risultato.rows.map((riga) => {
+            const risultatoGol = `${formatMatchScore(riga.home_score)}-${formatMatchScore(riga.away_score)}`;
+            const fantapunti = riga.home_fantapoints !== null && riga.away_fantapoints !== null
+              ? ` | FP ${formatMatchScore(riga.home_fantapoints)}-${formatMatchScore(riga.away_fantapoints)}`
+              : "";
+            return `- ${riga.casa} ${risultatoGol}${fantapunti} ${riga.trasferta}`;
+          });
 
           risposta =
             `RISULTATI GIORNATA ${risultato.rows[0].giornata}\n\n` +
@@ -1650,7 +1658,9 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
             casa.name AS casa,
             trasferta.name AS trasferta,
             m.home_score,
-            m.away_score
+            m.away_score,
+            m.home_fantapoints,
+            m.away_fantapoints
           FROM ultime_giornate ug
           JOIN matches m ON m.matchday_id = ug.id
           JOIN teams casa ON casa.id = m.home_team_id
@@ -1662,11 +1672,6 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         if (risultato.rows.length === 0) {
           risposta = "Non ci sono ancora risultati disponibili.";
         } else {
-          const formatScore = (valore) => {
-            const numero = Number(valore);
-            return Number.isFinite(numero) ? String(numero) : "-";
-          };
-
           const gruppi = new Map();
 
           for (const riga of risultato.rows) {
@@ -1674,8 +1679,12 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
               gruppi.set(riga.giornata, []);
             }
 
+            const risultatoGol = `${formatMatchScore(riga.home_score)}-${formatMatchScore(riga.away_score)}`;
+            const fantapunti = riga.home_fantapoints !== null && riga.away_fantapoints !== null
+              ? ` | FP ${formatMatchScore(riga.home_fantapoints)}-${formatMatchScore(riga.away_fantapoints)}`
+              : "";
             gruppi.get(riga.giornata).push(
-              `- ${riga.casa} ${formatScore(riga.home_score)}-${formatScore(riga.away_score)} ${riga.trasferta}`
+              `- ${riga.casa} ${risultatoGol}${fantapunti} ${riga.trasferta}`
             );
           }
 
