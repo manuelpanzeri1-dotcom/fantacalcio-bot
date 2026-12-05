@@ -19,6 +19,12 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Check JavaScript syntax
+        run: npm run check
+
       - name: Deploy to ReverHost
         env:
           EZHST_TOKEN: ${{ secrets.EZHST_TOKEN }}
