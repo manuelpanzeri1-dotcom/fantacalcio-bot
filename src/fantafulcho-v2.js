@@ -208,17 +208,17 @@ export async function handleV2Command({pool,mittente,testo,comando}) {
     if(!flop) return "Dati della giornata non disponibili.";
     const diff=Number(flop.gf)-Number(flop.ga);
     const lines=diff<=-4?[
-      "Avete fatto più danni voi alla classifica che un incendio in archivio. Quattro schiaffi e zero dignità: squadra da consegnare al servizio clienti.",
-      "Prestazione talmente imbarazzante che pure il calendario ha chiesto di non essere associato a voi. Vi siete presentati? Perché dal risultato non si direbbe.",
-      "Questa non è una sconfitta, è un servizio pubblico: avete regalato punti e autostima agli avversari."
+      "Siete una banda di incapaci: quattro schiaffi, zero dignità e una figura di merda che si vede dalla luna. Spegnete tutto e restituite la password della lega.",
+      "Avete fatto così schifo che pure il calendario si vergogna di avervi programmato. Una squadra di pagliacci con la panchina gestita da un criceto.",
+      "Non avete giocato: avete fatto beneficenza. Avete regalato punti, morale e probabilmente pure la merenda agli avversari. Fenomeni al contrario."
     ]:diff<0?[
-      "Avete giocato una partita così indecente che l’avversario ha chiesto i danni morali per avervi affrontato.",
-      "Rosa assemblata con i punti del supermercato e gestione tecnica affidata a una monetina. Risultato: figuraccia certificata.",
-      "Tre punti persi e una quantità di scuse che non basterebbe a coprire nemmeno una giornata storta. Sveglia, fenomeni."
+      "Siete una banda di pippe senza un piano: l’avversario ha vinto praticamente contro il nulla. Fatevi un esame di coscienza, se ne avete una.",
+      "Rosa da discount scaduto, gestione da dilettanti e scelte da rincoglioniti. Avete costruito un disastro e poi lo avete pure schierato.",
+      "Siete dei pagliacci: zero idee, zero palle e una sconfitta meritata. Le scuse tenetele, non valgono nemmeno un credito."
     ]:diff===0?[
-      "Un pareggio moscio: avete avuto novanta minuti per combinare qualcosa e avete prodotto il nulla cosmico.",
-      "Non avete perso, ma avete comunque trovato il modo di fare una figura da dilettanti. Impresa al contrario.",
-      "Prestazione da squadra che ha paura pure della propria ombra. Un punto e tante domande, soprattutto su chi vi ha messi lì."
+      "Pareggio da squadre senza attributi: avete avuto una giornata intera per fare qualcosa e avete prodotto solo una prestazione di merda.",
+      "Non siete riusciti nemmeno a perdere con dignità: prestazione da circo, allenatore in confusione e squadra senza uno straccio di orgoglio.",
+      "Un punto strappato con il culo e una prestazione da denuncia. Chi vi ha costruito la rosa andrebbe interrogato."
     ]:[
       "Avete vinto, ma non montatevi la testa: una vittoria non trasforma una rosa da discount in una corazzata.",
       "Tre punti portati a casa, ma il gioco resta un appello disperato alla fortuna. Godetevela finché dura, fenomeni.",
