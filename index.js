@@ -932,7 +932,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       const ownerMatch = Boolean(OWNER_JID && mittentiPossibili.includes(OWNER_JID));
 
       if (comando === "!attiva-gruppo") {
-        if (!ownerMatch) continue;
+        if (!ownerMatch || !isGroup) continue;
         await pool.query(`INSERT INTO bot_authorized_group(id,group_jid,updated_at)
           VALUES (1,$1,NOW()) ON CONFLICT (id)
           DO UPDATE SET group_jid=EXCLUDED.group_jid,updated_at=NOW()`, [chat]);
@@ -1019,15 +1019,15 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!confronto <squadra1> vs <squadra2> - Confronta due squadre\n" +
           "!giornata - Mostra la giornata corrente\n" +
           "!stato - Mostra lo stato della lega\n" +
-          "!giornale - Gazzetta dell'ultima giornata conclusa\\n" +
-          "!pagelle - Pagelle editoriali della giornata\\n" +
-          "!mvp / !flop - Migliore e peggiore prestazione\\n" +
-          "!record - Record statistici della stagione\\n" +
-          "!casa / !trasferta - Classifiche separate\\n" +
-          "!andamento <squadra> - Ultime 10 partite\\n" +
-          "!scontri <squadra1> vs <squadra2> - Scontri diretti\\n" +
-          "!domanda <testo> - Assistente AI (20 richieste/giorno)\\n" +
-          "!analisirosa [squadra] - Analisi rosa con AI\\n" +
+          "!giornale - Gazzetta dell'ultima giornata conclusa\n" +
+          "!pagelle - Pagelle editoriali della giornata\n" +
+          "!mvp / !flop - Migliore e peggiore prestazione\n" +
+          "!record - Record statistici della stagione\n" +
+          "!casa / !trasferta - Classifiche separate\n" +
+          "!andamento <squadra> - Ultime 10 partite\n" +
+          "!scontri <squadra1> vs <squadra2> - Scontri diretti\n" +
+          "!domanda <testo> - Assistente AI (20 richieste/giorno)\n" +
+          "!analisirosa [squadra] - Analisi rosa con AI\n" +
           "!mattia gay - Easter egg\n" +
           "!cambiaso out - Easter egg\n" +
           "!67 - Easter egg\n\n" +
