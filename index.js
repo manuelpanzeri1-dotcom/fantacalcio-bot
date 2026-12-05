@@ -12,6 +12,7 @@ import P from "pino";
 import qrcode from "qrcode-terminal";
 import pg from "pg";
 import http from "node:http";
+import { ensureV2Schema, sendAutomaticGazzetta, handleV2Command } from "./src/fantafulcho-v2.js";
 
 const { Pool } = pg;
 
@@ -171,7 +172,8 @@ function comandoRiconosciuto(comando) {
     "!classificalegends",
     "!classificatrofei",
     "!eventi",
-    "!attiva-gruppo"
+    "!attiva-gruppo",
+    "!giornale", "!pagelle", "!mvp", "!flop", "!record", "!casa", "!trasferta"
   ]);
 
   return esatti.has(comando) || comando.startsWith("!missioni ") || comando.startsWith("!statistiche ") ||
@@ -181,7 +183,9 @@ function comandoRiconosciuto(comando) {
     /^!conferma\s+\d+$/.test(comando) ||
     /^!rifiuta\s+\d+$/.test(comando) ||
     /^!soprannome\s+.+/.test(comando) ||
-    /^!legends\s+(?:attiva|disattiva|aggiorna)$/.test(comando);
+    /^!legends\s+(?:attiva|disattiva|aggiorna)$/.test(comando) ||
+    /^!(?:andamento|scontri|domanda)\s+.+/.test(comando) ||
+    /^!analisirosa(?:\s+.+)?$/.test(comando);
 }
 
 
@@ -591,7 +595,10 @@ async function processLegendsFinalizedMatchdays(groupJid = null, sock = null) {
       }
     }
 
-    if (sock) await legendsSendMatchdayReports(sock, seasonId, round, groupJid);
+    if (sock) {
+      await legendsSendMatchdayReports(sock, seasonId, round, groupJid);
+      await sendAutomaticGazzetta(pool, sock, sendMessageSafe, isAuthorizedBotGroup, seasonId, round, groupJid);
+    }
   }
   return { processed: rounds.rowCount, awarded };
 }
@@ -820,6 +827,7 @@ async function startBot() {
   if (stopping) return;
 
   await ensureLegendsSchema();
+  await ensureV2Schema(pool);
   const { state, saveCreds } = await createAuthState();
 
    const { version, isLatest } = await fetchLatestBaileysVersion();
@@ -895,7 +903,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
       const chat = msg.key.remoteJid;
 
-      if (!chat?.endsWith("@g.us")) continue;
+      const isGroup = Boolean(chat?.endsWith("@g.us"));
+      if (!isGroup && !chat?.endsWith("@s.whatsapp.net")) continue;
 
       const contenuto =
         msg.message.ephemeralMessage?.message ||
@@ -918,7 +927,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
       if (!comando.startsWith("!")) continue;
 
-      const mittente = msg.key.participant || msg.key.remoteJid;
+      const mittente = isGroup ? (msg.key.participant || msg.key.participantAlt || msg.key.remoteJid) : chat;
       const mittentiPossibili = [...new Set([msg.key.participant, msg.key.participantAlt].filter(Boolean))];
       const ownerMatch = Boolean(OWNER_JID && mittentiPossibili.includes(OWNER_JID));
 
@@ -931,7 +940,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         continue;
       }
 
-      if (!(await isAuthorizedBotGroup(chat))) continue;
+      if (isGroup && !(await isAuthorizedBotGroup(chat))) continue;
+      if (!isGroup && !comando.startsWith("!domanda ") && !comando.startsWith("!analisirosa") && comando !== "!help") continue;
 
       // I messaggi che iniziano con ! ma non corrispondono a un comando noto non consumano quota.
       if (!comandoRiconosciuto(comando)) {
@@ -974,8 +984,11 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       }
 
       let risposta;
+      const v2Response = await handleV2Command({ pool, mittente, testo, comando });
 
-      if (comando === "!viva il duce") {
+      if (v2Response !== null) {
+        risposta = v2Response;
+      } else if (comando === "!viva il duce") {
         risposta = "COMBATTENTI DI TERRA DI MARE DEL'ARIA 🙋🙋🙋🙋";
       } else if (comando === "!ritiro") {
         risposta = "VOGLIO RITIRARMI PERCHE SONO GAY";
@@ -1006,6 +1019,15 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!confronto <squadra1> vs <squadra2> - Confronta due squadre\n" +
           "!giornata - Mostra la giornata corrente\n" +
           "!stato - Mostra lo stato della lega\n" +
+          "!giornale - Gazzetta dell'ultima giornata conclusa\\n" +
+          "!pagelle - Pagelle editoriali della giornata\\n" +
+          "!mvp / !flop - Migliore e peggiore prestazione\\n" +
+          "!record - Record statistici della stagione\\n" +
+          "!casa / !trasferta - Classifiche separate\\n" +
+          "!andamento <squadra> - Ultime 10 partite\\n" +
+          "!scontri <squadra1> vs <squadra2> - Scontri diretti\\n" +
+          "!domanda <testo> - Assistente AI (20 richieste/giorno)\\n" +
+          "!analisirosa [squadra] - Analisi rosa con AI\\n" +
           "!mattia gay - Easter egg\n" +
           "!cambiaso out - Easter egg\n" +
           "!67 - Easter egg\n\n" +
