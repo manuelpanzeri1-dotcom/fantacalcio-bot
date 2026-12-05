@@ -144,6 +144,8 @@ async function sendMessageSafe(sock, chat, payload, options) {
 function comandoRiconosciuto(comando) {
   const esatti = new Set([
     "!mattia gay",
+    "!viva il duce",
+    "!ritiro",
     "!cambiaso out",
     "!67",
     "!bot",
@@ -163,6 +165,7 @@ function comandoRiconosciuto(comando) {
     "!profilo",
     "!livello",
     "!missioni",
+    "!statistiche",
     "!trofei",
     "!halloffame",
     "!classificalegends",
@@ -171,7 +174,7 @@ function comandoRiconosciuto(comando) {
     "!attiva-gruppo"
   ]);
 
-  return esatti.has(comando) ||
+  return esatti.has(comando) || comando.startsWith("!missioni ") || comando.startsWith("!statistiche ") ||
     /^!rosa(?:\s|$)/.test(comando) ||
     /^!confronto(?:\s|$)/.test(comando) ||
     /^!collega\s+.+/.test(comando) ||
@@ -935,7 +938,11 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
       let risposta;
 
-      if (comando === "!mattia gay") {
+      if (comando === "!viva il duce") {
+        risposta = "COMBATTENTI DI TERRA DI MARE DEL L'ARIA 🙋🙋🙋🙋";
+      } else if (comando === "!ritiro") {
+        risposta = "VOGLIO RITIRARMI PERCHE SONO GAY";
+      } else if (comando === "!mattia gay") {
         risposta = "Mattia è gay 🌈";
       } else if (comando === "!cambiaso out") {
         risposta = "Cambiaso è il peggior calciatore della storia e non deve vedere il campo. 💀";
@@ -948,6 +955,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "⚽ FANTAFULCHO\n\n" +
           "!bot - Controlla se sono online\n" +
           "!help - Mostra i comandi\n" +
+          "!viva il duce - Easter egg\n" +
+          "!ritiro - Easter egg\n" +
           "!classifica - Mostra la classifica della lega\n" +
           "!rosa <squadra> - Mostra la rosa di una squadra\n" +
           "!rose - Riepilogo di tutte le rose\n" +
@@ -968,7 +977,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!collega <squadra> - Richiedi il collegamento\n" +
           "!collega @utente <squadra> - Collegamento diretto (solo proprietario)\n" +
           "!profilo / !livello - Il tuo profilo e livello\n" +
-          "!missioni - Missioni disponibili\n" +
+          "!missioni [squadra] - Missioni tue o di un’altra squadra\n" +
+          "!statistiche <squadra> - Statistiche della squadra\n" +
           "!trofei - I tuoi trofei\n" +
           "!halloffame - Hall of Fame storica\n" +
           "!classificalegends - Classifica XP stagionale\n" +
