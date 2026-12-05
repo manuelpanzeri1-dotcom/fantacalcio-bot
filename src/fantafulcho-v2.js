@@ -77,6 +77,8 @@ async function buildGazzetta(pool, seasonId, round, mode="full") {
 export async function sendAutomaticGazzetta(pool,sock,sendSafe,isAuthorized,seasonId,round,groupJid=null) {
   const target=groupJid || (await pool.query("SELECT group_jid FROM bot_authorized_group WHERE id=1")).rows[0]?.group_jid;
   if(!target || !sock || !(await isAuthorized(target))) return false;
+  const latest=await latestFinalizedMatchday(pool,seasonId);
+  if(!latest || String(latest.id)!==String(round.id)) return false;
   const reservation=await pool.query(\`
     INSERT INTO gazzetta_matchday_sends(group_jid,matchday_id,edition_type)
     VALUES($1,$2,'automatic') ON CONFLICT DO NOTHING RETURNING matchday_id
