@@ -114,6 +114,36 @@ export async function sendAutomaticGazzetta(pool,sock,sendSafe,isAuthorized,seas
   }
 }
 
+function normalizeClassicRole(value) {
+  const role=String(value||"").trim().toUpperCase();
+  if(["P","POR","PORTIERE","PORTIERI","GK"].includes(role)) return "P";
+  if(["D","DIF","DIFENSORE","DIFENSORI","DEF"].includes(role)) return "D";
+  if(["C","CEN","CENTROCAMPISTA","CENTROCAMPISTI","MID"].includes(role)) return "C";
+  if(["A","ATT","ATTACCANTE","ATTACCANTI","FWD"].includes(role)) return "A";
+  return "?";
+}
+async function loadLeagueContext(pool) {
+  const active=await pool.query("SELECT id,name FROM seasons WHERE is_active=TRUE LIMIT 1");
+  if(!active.rowCount) return "Nessuna stagione attiva o dati di lega non importati.";
+  const sid=active.rows[0].id;
+  const [standings,results,rosters]=await Promise.all([
+    pool.query("WITH p AS (SELECT m.home_team_id AS team_id,m.home_score AS gf,m.away_score AS ga FROM matches m JOIN matchdays md ON md.id=m.matchday_id WHERE md.season_id=$1 AND m.status='played' UNION ALL SELECT m.away_team_id,m.away_score,m.home_score FROM matches m JOIN matchdays md ON md.id=m.matchday_id WHERE md.season_id=$1 AND m.status='played') SELECT t.name,COUNT(p.team_id)::int AS played,COALESCE(SUM(CASE WHEN p.gf>p.ga THEN 3 WHEN p.gf=p.ga THEN 1 ELSE 0 END),0)::int AS pts,COALESCE(SUM(p.gf),0)::int AS gf,COALESCE(SUM(p.ga),0)::int AS ga FROM teams t LEFT JOIN p ON p.team_id=t.id WHERE t.season_id=$1 AND t.is_active=TRUE GROUP BY t.id,t.name ORDER BY pts DESC,(gf-ga) DESC,gf DESC,t.name",[sid]),
+    pool.query("SELECT md.number,th.name AS home,ta.name AS away,m.home_score,m.away_score FROM matches m JOIN matchdays md ON md.id=m.matchday_id JOIN teams th ON th.id=m.home_team_id JOIN teams ta ON ta.id=m.away_team_id WHERE md.season_id=$1 AND m.status='played' ORDER BY md.number DESC,m.id DESC LIMIT 20",[sid]),
+    pool.query("SELECT t.name AS team,p.name AS player,COALESCE(re.role_at_snapshot,p.role,'') AS role,rs.captured_at FROM teams t JOIN LATERAL(SELECT id,captured_at FROM roster_snapshots WHERE team_id=t.id ORDER BY captured_at DESC,id DESC LIMIT 1) rs ON TRUE JOIN roster_entries re ON re.snapshot_id=rs.id JOIN players p ON p.id=re.player_id WHERE t.season_id=$1 AND t.is_active=TRUE ORDER BY t.name,role,p.name",[sid])
+  ]);
+  const grouped=new Map();
+  for(const x of rosters.rows) {
+    if(!grouped.has(x.team)) grouped.set(x.team,{date:x.captured_at,players:[],counts:{P:0,D:0,C:0,A:0,unknown:0}});
+    const g=grouped.get(x.team),r=normalizeClassicRole(x.role);
+    g.players.push(x.player+" ("+r+")");
+    if(r==="?") g.counts.unknown++; else g.counts[r]++;
+  }
+  const table=standings.rows.map((x,i)=>(i+1)+". "+x.name+": "+x.pts+" pt, "+x.played+" G, GF "+x.gf+", GS "+x.ga).join("\n");
+  const recent=results.rows.slice().reverse().map(x=>"G"+x.number+": "+x.home+" "+x.home_score+"-"+x.away_score+" "+x.away).join("\n");
+  const rosterText=[...grouped.entries()].map(([team,x])=>team+" | snapshot "+(x.date?new Date(x.date).toISOString().slice(0,10):"data non disponibile")+" | P "+x.counts.P+", D "+x.counts.D+", C "+x.counts.C+", A "+x.counts.A+", non riconosciuti "+x.counts.unknown+" | "+x.players.join(", ")).join("\n");
+  return ("STAGIONE: "+(active.rows[0].name||"attiva")+"\nFORMATO: Fantacalcio Classic. Gli unici ruoli ammessi sono P, D, C, A. Nessun sottoruolo fantacalcistico.\n\nCLASSIFICA:\n"+(table||"Non disponibile")+"\n\nULTIMI RISULTATI:\n"+(recent||"Non disponibili")+"\n\nULTIMI SNAPSHOT ROSE:\n"+(rosterText||"Rose non importate o snapshot assenti.")).slice(0,18000);
+}
+
 async function askAI(pool,userJid,question,context="") {
   const key=(process.env.AI_API_KEY||process.env.GROQ_API_KEY||"").trim();
   if(!key) return "🤖 AI non ancora attiva: manca AI_API_KEY (oppure GROQ_API_KEY) nelle variabili del servizio. Tutte le altre funzioni restano disponibili.";
@@ -269,8 +299,7 @@ export async function handleV2Command({pool,mittente,testo,comando}) {
   if(comando.startsWith("!domanda ")) {
     const question=testo.slice("!domanda".length).trim();
     if(!question) return "Scrivi !domanda seguito dalla tua domanda.";
-    const profile=await pool.query("SELECT t.name FROM legends_profiles p JOIN teams t ON t.id=p.team_id WHERE p.whatsapp_jid=$1 LIMIT 1",[mittente]);
-    const context=profile.rows[0]?.name?"Squadra collegata dell'utente: "+profile.rows[0].name:"";
+    const context=await loadLeagueContext(pool);
     return askAI(pool,mittente,question,context);
   }
   if(comando==="!analisirosa"||comando.startsWith("!analisirosa ")) {
@@ -279,14 +308,19 @@ export async function handleV2Command({pool,mittente,testo,comando}) {
     const target=name||profile?.rows[0]?.name;
     if(!target) return "Usa !analisirosa Nome Squadra oppure collega prima il profilo Legends.";
     const roster=await pool.query(`
-      SELECT p.name,COALESCE(re.role_at_snapshot,p.role,'') AS role
+      SELECT p.name,COALESCE(re.role_at_snapshot,p.role,'') AS role,rs.captured_at
       FROM teams t JOIN seasons s ON s.id=t.season_id
-      JOIN LATERAL(SELECT id FROM roster_snapshots WHERE team_id=t.id ORDER BY captured_at DESC,id DESC LIMIT 1) rs ON TRUE
+      JOIN LATERAL(SELECT id,captured_at FROM roster_snapshots WHERE team_id=t.id ORDER BY captured_at DESC,id DESC LIMIT 1) rs ON TRUE
       JOIN roster_entries re ON re.snapshot_id=rs.id JOIN players p ON p.id=re.player_id
       WHERE s.is_active=TRUE AND t.is_active=TRUE AND LOWER(t.name)=LOWER($1) ORDER BY role,p.name
     `,[target]);
-    if(!roster.rowCount) return "Rosa non trovata o non disponibile.";
-    return askAI(pool,mittente,"Analizza questa rosa, indica copertura ruoli e possibili punti deboli senza inventare statistiche: "+roster.rows.map(x=>x.name+" ("+x.role+")").join(", "),"Squadra: "+target+". Giocatori importati: "+roster.rowCount+".");
+    if(!roster.rowCount) return "Rosa non trovata o snapshot non disponibile. I dati devono prima essere importati.";
+    const counts={P:0,D:0,C:0,A:0,unknown:0};
+    const players=roster.rows.map(x=>{const role=normalizeClassicRole(x.role);if(role==="?")counts.unknown++;else counts[role]++;return x.name+" ("+role+")";});
+    const snapshot=roster.rows[0]?.captured_at;
+    const context=await loadLeagueContext(pool);
+    const summary="Squadra: "+target+". Formato Classic, ruoli P/D/C/A. Conteggi: P "+counts.P+", D "+counts.D+", C "+counts.C+", A "+counts.A+", non riconosciuti "+counts.unknown+". Snapshot: "+(snapshot?new Date(snapshot).toISOString():"data non disponibile")+". Giocatori: "+players.join(", ")+".";
+    return askAI(pool,mittente,"Analizza la rosa in modo rigoroso. Inizia dai conteggi P/D/C/A, valuta la copertura numerica e segnala eventuali squilibri. Non usare sottoruoli e non inventare moduli, voti, quotazioni, titolarità o statistiche mancanti. Se non hai dati sufficienti per giudicare la qualità dei singoli, dillo chiaramente. "+summary,context);
   }
   return null;
 }
