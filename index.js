@@ -939,7 +939,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       let risposta;
 
       if (comando === "!viva il duce") {
-        risposta = "COMBATTENTI DI TERRA DI MARE DEL L'ARIA 🙋🙋🙋🙋";
+        risposta = "COMBATTENTI DI TERRA DI MARE DEL'ARIA 🙋🙋🙋🙋";
       } else if (comando === "!ritiro") {
         risposta = "VOGLIO RITIRARMI PERCHE SONO GAY";
       } else if (comando === "!mattia gay") {
