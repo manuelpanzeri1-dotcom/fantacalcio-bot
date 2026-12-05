@@ -1105,19 +1105,30 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           const updated = await pool.query('UPDATE legends_profiles SET nickname=$2,updated_at=NOW() WHERE whatsapp_jid=$1 RETURNING nickname', [mittente,nickname]);
           risposta = updated.rowCount ? `Soprannome Legends aggiornato: ${nickname}` : "Prima collega la tua squadra con !collega Nome Squadra.";
         }
-      } else if (comando === "!missioni") {
-        const profile = await legendsGetProfile(mittente);
-        if (!profile) risposta = "Collega prima la tua squadra con !collega Nome Squadra.";
-        else {
-          const missions = await pool.query(`SELECT m.title,m.description,m.xp_reward,COUNT(c.id)::int AS completate
-            FROM legends_mission_catalog m LEFT JOIN legends_mission_completions c
-              ON c.mission_code=m.code AND c.whatsapp_jid=$1
-            WHERE m.is_active=TRUE GROUP BY m.code ORDER BY m.code`, [mittente]);
-          risposta = "🎯 MISSIONI LEGENDS\n\n" + missions.rows.map(m =>
-            `${m.completate ? '✅' : '▫️'} ${m.title} (+${m.xp_reward} XP)\n${m.description}${m.completate ? ` | Completata ${m.completate} volta/e` : ''}`
-          ).join("\n\n");
+      } else if (comando === "!missioni" || comando.startsWith("!missioni ")) {
+        const teamName = testo.slice("!missioni".length).trim();
+        let targetJid = mittente, label = "le tue";
+        if (teamName) {
+          const t = await pool.query("SELECT t.name,p.whatsapp_jid FROM teams t JOIN seasons s ON s.id=t.season_id LEFT JOIN legends_profiles p ON p.team_id=t.id WHERE s.is_active=TRUE AND t.is_active=TRUE AND LOWER(t.name)=LOWER($1) LIMIT 1",[teamName]);
+          if (!t.rowCount) risposta = "Squadra non trovata. Controlla il nome."; 
+          else if (!t.rows[0].whatsapp_jid) risposta = "Questa squadra non ha un profilo Legends collegato."; 
+          else { targetJid=t.rows[0].whatsapp_jid; label=t.rows[0].name; }
         }
-      } else if (comando === "!trofei") {
+        if (!risposta) {
+          const profile = await legendsGetProfile(targetJid);
+          if (!profile) risposta = "Collega prima la tua squadra con !collega Nome Squadra."; 
+          else {
+            const missions = await pool.query("SELECT m.title,m.description,m.xp_reward,COUNT(c.id)::int AS completate FROM legends_mission_catalog m LEFT JOIN legends_mission_completions c ON c.mission_code=m.code AND c.whatsapp_jid=$1 WHERE m.is_active=TRUE GROUP BY m.code ORDER BY m.code",[targetJid]);
+            risposta = "🎯 MISSIONI LEGENDS: "+label+"\n\n"+missions.rows.map(m=>(m.completate?"✅":"▫️")+" "+m.title+" (+"+m.xp_reward+" XP)\n"+m.description+(m.completate?" | Completata "+m.completate+" volta/e":"")).join("\n\n");
+          }
+        }      } else if (comando === "!statistiche" || comando.startsWith("!statistiche ")) {
+        const teamName = testo.slice("!statistiche".length).trim();
+        if (!teamName) risposta = "Usa: !statistiche Nome Squadra."; 
+        else {
+          const q = await pool.query("WITH p AS (SELECT m.home_team_id AS team_id,m.home_score AS gf,m.away_score AS gs FROM matches m JOIN matchdays md ON md.id=m.matchday_id JOIN seasons s ON s.id=md.season_id WHERE s.is_active=TRUE AND m.status='played' UNION ALL SELECT m.away_team_id,m.away_score,m.home_score FROM matches m JOIN matchdays md ON md.id=m.matchday_id JOIN seasons s ON s.id=md.season_id WHERE s.is_active=TRUE AND m.status='played') SELECT t.name,COUNT(p.team_id)::int AS pg,COUNT(*) FILTER(WHERE p.gf>p.gs)::int AS v,COUNT(*) FILTER(WHERE p.gf=p.gs)::int AS n,COUNT(*) FILTER(WHERE p.gf<p.gs)::int AS perse,COALESCE(SUM(p.gf),0)::int AS gf,COALESCE(SUM(p.gs),0)::int AS gs FROM teams t JOIN seasons s ON s.id=t.season_id LEFT JOIN p ON p.team_id=t.id WHERE s.is_active=TRUE AND t.is_active=TRUE AND LOWER(t.name)=LOWER($1) GROUP BY t.id,t.name LIMIT 1",[teamName]);
+          if (!q.rowCount) risposta = "Squadra non trovata. Controlla il nome."; 
+          else { const x=q.rows[0]; risposta="📊 STATISTICHE "+x.name+"\n\nPartite: "+x.pg+"\nVittorie: "+x.v+"\nPareggi: "+x.n+"\nSconfitte: "+x.perse+"\nGol fatti: "+x.gf+"\nGol subiti: "+x.gs+"\nDifferenza reti: "+(Number(x.gf)-Number(x.gs))+"\nPunti: "+(Number(x.v)*3+Number(x.n)); }
+        }      } else if (comando === "!trofei") {
         const trophies = await pool.query(`SELECT trophy_code,season_id,matchday_id,details,awarded_at
           FROM legends_trophies WHERE whatsapp_jid=$1 ORDER BY awarded_at DESC LIMIT 20`, [mittente]);
         risposta = trophies.rowCount ? "🏆 I TUOI TROFEI\n\n" + trophies.rows.map(t =>
