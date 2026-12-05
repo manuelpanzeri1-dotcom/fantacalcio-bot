@@ -477,11 +477,11 @@ async function processLegendsFinalizedMatchdays(groupJid = null, sock = null) {
         FROM matches m JOIN matchdays md ON md.id=m.matchday_id
         WHERE md.season_id=$1 AND m.status='played'
       ), recent AS (
-        SELECT team_id,unbeaten,ROW_NUMBER() OVER(PARTITION BY team_id ORDER BY number DESC) AS rn
+        SELECT team_id,number,unbeaten,ROW_NUMBER() OVER(PARTITION BY team_id ORDER BY number DESC) AS rn
         FROM results WHERE number <= $2
       )
       SELECT team_id FROM recent WHERE rn<=5
-      GROUP BY team_id HAVING COUNT(*)=5 AND BOOL_AND(unbeaten) AND MAX((SELECT number FROM results r2 WHERE r2.team_id=recent.team_id AND r2.unbeaten=recent.unbeaten AND r2.number <= $2)) - MIN((SELECT number FROM results r2 WHERE r2.team_id=recent.team_id AND r2.unbeaten=recent.unbeaten AND r2.number <= $2)) >= 4
+      GROUP BY team_id HAVING COUNT(*)=5 AND BOOL_AND(unbeaten) AND MAX(number)-MIN(number)=4
     `,[seasonId,round.number]);
     for (const streak of unbeaten.rows) {
       const profiles = await pool.query('SELECT whatsapp_jid FROM legends_profiles WHERE team_id=$1',[streak.team_id]);
