@@ -134,7 +134,7 @@ async function askAI(pool,userJid,question,context="") {
   try {
     const response=await fetch(endpoint,{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},
       body:JSON.stringify({model,temperature:0.4,max_tokens:700,messages:[
-        {role:"system",content:"Sei l'assistente di Fantafulcho. Rispondi in italiano, in modo utile, chiaro e sintetico. La tua specialità è il calcio e il fantacalcio, ma puoi rispondere anche a normali domande di cultura generale, studio, tecnologia e vita quotidiana. Per i dati specifici della lega, usa soltanto il contesto verificato fornito: non inventare risultati, rose, infortuni, statistiche o quotazioni. Distingui sempre fatti, stime e opinioni e dichiara quando mancano dati. Se la domanda non riguarda la lega, rispondi normalmente senza forzare il tema calcistico."},
+        {role:"system",content:"Sei l'assistente ufficiale di Fantafulcho. Rispondi in italiano. La lega usa il formato Fantacalcio Classic: considera esclusivamente P, D, C, A. È vietato inventare sottoruoli come terzino, centrale, mediano, ala o punta e considerarli ruoli fantacalcistici. Quando analizzi una rosa, inizia dai conteggi P/D/C/A e dalla copertura numerica; segnala i ruoli non riconosciuti. Non attribuire qualità, titolarità, voti, quotazioni, infortuni o statistiche ai calciatori senza dati aggiornati verificabili. Il contesto fornito è la fonte primaria per rose, classifica e risultati. Specifica quando uno snapshot è vecchio o mancante. Distingui fatti, stime e opinioni. Se la domanda è generale, rispondi normalmente."},
         {role:"user",content:`Contesto verificato della lega:\n${context||"Non disponibile"}\n\nRichiesta:\n${question}`}
       ]}),signal:AbortSignal.timeout(25000)});
     const data=await response.json().catch(()=>({}));
@@ -173,10 +173,28 @@ export async function handleV2Command({pool,mittente,testo,comando}) {
     const sorted=q.rows.sort((a,b)=>(Number(a.gf)>Number(a.ga)?3:Number(a.gf)===Number(a.ga)?1:0)-(Number(b.gf)>Number(b.ga)?3:Number(b.gf)===Number(b.ga)?1:0)||Number(a.gf)-Number(b.gf));
     const flop=sorted[0];
     if(!flop) return "Dati della giornata non disponibili.";
-    const line=Number(flop.gf)<Number(flop.ga)?"La difesa ha chiesto il cambio, ma non è arrivato nessuno.":Number(flop.gf)===Number(flop.ga)?"Un pareggio che non scalda nemmeno la panchina.":"Vittoria, ma senza convincere nemmeno il tabellino.";
+    const diff=Number(flop.gf)-Number(flop.ga);
+    const lines=diff<=-4?[
+      "Avete fatto più danni voi alla classifica che un incendio in archivio. Quattro schiaffi e zero dignità: squadra da consegnare al servizio clienti.",
+      "Prestazione talmente imbarazzante che pure il calendario ha chiesto di non essere associato a voi. Vi siete presentati? Perché dal risultato non si direbbe.",
+      "Questa non è una sconfitta, è un servizio pubblico: avete regalato punti e autostima agli avversari."
+    ]:diff<0?[
+      "Avete giocato una partita così indecente che l’avversario ha chiesto i danni morali per avervi affrontato.",
+      "Rosa assemblata con i punti del supermercato e gestione tecnica affidata a una monetina. Risultato: figuraccia certificata.",
+      "Tre punti persi e una quantità di scuse che non basterebbe a coprire nemmeno una giornata storta. Sveglia, fenomeni."
+    ]:diff===0?[
+      "Un pareggio moscio: avete avuto novanta minuti per combinare qualcosa e avete prodotto il nulla cosmico.",
+      "Non avete perso, ma avete comunque trovato il modo di fare una figura da dilettanti. Impresa al contrario.",
+      "Prestazione da squadra che ha paura pure della propria ombra. Un punto e tante domande, soprattutto su chi vi ha messi lì."
+    ]:[
+      "Avete vinto, ma non montatevi la testa: una vittoria non trasforma una rosa da discount in una corazzata.",
+      "Tre punti portati a casa, ma il gioco resta un appello disperato alla fortuna. Godetevela finché dura, fenomeni.",
+      "Vittoria registrata. Miracolo archiviato. Alla prossima giornata tornerete probabilmente a fare i soliti disastri."
+    ];
+    const roast=lines[(Number(round.number)+String(flop.name).length)%lines.length];
     return comando==="!processo"
-      ? `⚖️ PROCESSO FANTAFULCHO | GIORNATA ${round.number}\n\nImputata: ${flop.name}\nRisultato: ${flop.gf}-${flop.ga}\n\nAccusa: prestazione sotto osservazione.\nDifesa: ${line}\nSentenza: obbligo morale di presentarsi alla prossima giornata con un piano migliore. 😅`
-      : `🔥 TRASH TALK | GIORNATA ${round.number}\n${flop.name}: ${line}`;
+      ? "⚖️ PROCESSO FANTAFULCHO | GIORNATA "+round.number+"\n\nImputata: "+flop.name+"\nRisultato: "+flop.gf+"-"+flop.ga+"\n\nACCUSA: "+(diff<0?"incapacità gestionale e naufragio sportivo":diff===0?"mediocrità agonistica aggravata":"vittoria ottenuta senza prove di particolare competenza")+".\nDIFESA: "+roast+"\nSENTENZA: condanna allo sfottò pubblico fino alla prossima giornata. Nessuna attenuante."
+      : "🔥 TRASH TALK | GIORNATA "+round.number+"\n\n"+flop.name+" ("+flop.gf+"-"+flop.ga+"):\n"+roast+"\n\nIl tabellino non mente. Voi invece avete finito le scuse.";
   }
   if(comando==="!record") {
     const q=await pool.query(`
