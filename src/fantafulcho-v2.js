@@ -146,20 +146,20 @@ export async function handleV2Command({pool,mittente,testo,comando}) {
     if(!active.rowCount) return "Non è configurata una stagione attiva.";
     const round=await latestFinalizedMatchday(pool,active.rows[0].id);
     if(!round) return "Aspettiamo la prima giornata conclusa per aprire il processo.";
-    const q=await pool.query(\`
+    const q=await pool.query(`
       SELECT t.name,m.home_score,m.away_score,
         CASE WHEN m.home_team_id=t.id THEN m.home_score ELSE m.away_score END AS gf,
         CASE WHEN m.home_team_id=t.id THEN m.away_score ELSE m.home_score END AS ga
       FROM matches m JOIN teams t ON t.id IN (m.home_team_id,m.away_team_id)
       WHERE m.matchday_id=$1 AND m.status='played'
-    \`,[round.id]);
+    `,[round.id]);
     const sorted=q.rows.sort((a,b)=>(Number(a.gf)>Number(a.ga)?3:Number(a.gf)===Number(a.ga)?1:0)-(Number(b.gf)>Number(b.ga)?3:Number(b.gf)===Number(b.ga)?1:0)||Number(a.gf)-Number(b.gf));
     const flop=sorted[0];
     if(!flop) return "Dati della giornata non disponibili.";
     const line=Number(flop.gf)<Number(flop.ga)?"La difesa ha chiesto il cambio, ma non è arrivato nessuno.":Number(flop.gf)===Number(flop.ga)?"Un pareggio che non scalda nemmeno la panchina.":"Vittoria, ma senza convincere nemmeno il tabellino.";
     return comando==="!processo"
-      ? \`⚖️ PROCESSO FANTAFULCHO | GIORNATA \${round.number}\n\nImputata: \${flop.name}\nRisultato: \${flop.gf}-\${flop.ga}\n\nAccusa: prestazione sotto osservazione.\nDifesa: \${line}\nSentenza: obbligo morale di presentarsi alla prossima giornata con un piano migliore. 😅\`
-      : \`🔥 TRASH TALK | GIORNATA \${round.number}\n\${flop.name}: \${line}\`;
+      ? `⚖️ PROCESSO FANTAFULCHO | GIORNATA ${round.number}\n\nImputata: ${flop.name}\nRisultato: ${flop.gf}-${flop.ga}\n\nAccusa: prestazione sotto osservazione.\nDifesa: ${line}\nSentenza: obbligo morale di presentarsi alla prossima giornata con un piano migliore. 😅`
+      : `🔥 TRASH TALK | GIORNATA ${round.number}\n${flop.name}: ${line}`;
   }
   if(comando==="!record") {
     const q=await pool.query(`
