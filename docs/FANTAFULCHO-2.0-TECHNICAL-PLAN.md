@@ -32,7 +32,7 @@ Il progetto conserva Baileys, PostgreSQL, sessione WhatsApp persistente, allowli
 - `!scontri Squadra 1 vs Squadra 2`: risultati diretti disponibili.
 
 ### Assistente AI opzionale
-- `!domanda testo`: domanda libera in gruppo autorizzato o in chat privata.
+- `!domanda testo`: domanda libera in gruppo autorizzato o in chat privata, con priorità a calcio/fantacalcio ma utilizzabile anche per domande generali.
 - `!analisirosa [squadra]`: analisi dei giocatori presenti nell'ultimo snapshot importato.
 - Quota atomica persistente di 20 richieste per JID al giorno.
 - Provider OpenAI-compatible configurabile tramite `AI_API_KEY` o `GROQ_API_KEY`, con `AI_API_URL` e `AI_MODEL` opzionali.
@@ -54,7 +54,7 @@ Il progetto conserva Baileys, PostgreSQL, sessione WhatsApp persistente, allowli
 
 ## Workflow di pubblicazione
 
-Il workflow `.github/workflows/fantafulcho-deploy.yml` è manuale e usa il branch selezionato in GitHub Actions (`github.ref`). Prima del deploy installa le dipendenze e lancia `npm run check`, che verifica la sintassi dei due file JavaScript principali. Solo se il controllo termina correttamente avvia il deploy ReverHost.
+Il workflow `.github/workflows/fantafulcho-deploy.yml` è manuale e usa il branch selezionato in GitHub Actions (`github.ref`). Prima del deploy installa le dipendenze, lancia `npm run check` e verifica la presenza del secret `EZHST_TOKEN`. Solo se i controlli terminano correttamente avvia il deploy ReverHost. Dopo il deploy esegue un controllo HTTP sull'endpoint pubblico e fallisce se il servizio non torna disponibile entro circa due minuti.
 
 Il workflow usa il secret già previsto `EZHST_TOKEN` e i riferimenti ReverHost esistenti. Non stampa né modifica credenziali.
 
