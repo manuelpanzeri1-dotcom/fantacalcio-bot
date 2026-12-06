@@ -5,7 +5,8 @@ import makeWASocket, {
   BufferJSON,
   initAuthCreds,
   proto,
-  fetchLatestBaileysVersion
+  fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion
 } from "@whiskeysockets/baileys";
 
 import P from "pino";
@@ -934,9 +935,24 @@ async function startBot() {
   await ensureEasterEggSchema();
   const { state, saveCreds } = await createAuthState();
 
-   const { version, isLatest } = await fetchLatestBaileysVersion();
+  // WhatsApp ha iniziato a rifiutare con HTTP 405 la versione pubblicata
+  // nel repository Baileys. Preferiamo la revisione live servita da web.whatsapp.com.
+  let version;
+  let versionSource = "WhatsApp Web live";
+  try {
+    const liveVersion = await fetchLatestWaWebVersion({});
+    if (!liveVersion?.isLatest || !Array.isArray(liveVersion.version)) {
+      throw liveVersion?.error || new Error("Versione live WhatsApp Web non disponibile");
+    }
+    version = liveVersion.version;
+  } catch (liveError) {
+    console.error("Recupero versione live WhatsApp Web fallito:", liveError?.message || liveError);
+    const fallbackVersion = await fetchLatestBaileysVersion();
+    version = fallbackVersion.version;
+    versionSource = "fallback Baileys";
+  }
   console.log("Versione WhatsApp Web:", version.join("."));
-  console.log("Versione aggiornata:", isLatest);
+  console.log("Fonte versione:", versionSource);
  const sock = makeWASocket({
     version,
     auth: state,
