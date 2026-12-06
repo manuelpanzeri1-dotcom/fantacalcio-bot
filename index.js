@@ -144,6 +144,7 @@ async function sendMessageSafe(sock, chat, payload, options) {
 function comandoRiconosciuto(comando) {
   const esatti = new Set([
     "!mattia gay",
+    "!@zitto",
     "!viva il duce",
     "!ritiro",
     "!cambiaso out",
@@ -975,7 +976,9 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
       let risposta;
 
-      if (comando === "!viva il duce") {
+      if (comando === "!@zitto") {
+        risposta = "Zitto, seguace di Maometto.";
+      } else if (comando === "!viva il duce") {
         risposta = "COMBATTENTI DI TERRA DI MARE DEL'ARIA 🙋🙋🙋🙋";
       } else if (comando === "!ritiro") {
         risposta = "VOGLIO RITIRARMI PERCHE SONO GAY";
@@ -991,6 +994,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         risposta =
           "⚽ FANTAFULCHO\n\n" +
           "!bot - Controlla se sono online\n" +
+          "!@zitto - Easter egg\n" +
           "!help - Mostra i comandi\n" +
           "!viva il duce - Easter egg\n" +
           "!ritiro - Easter egg\n" +
