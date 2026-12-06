@@ -255,7 +255,79 @@ async function askAI(pool,userJid,question,context="") {
   }
 }
 
+
+async function fetchTradeRoster(pool, teamName) {
+  const team = await pool.query(`
+    SELECT t.id,t.name FROM teams t JOIN seasons s ON s.id=t.season_id
+    WHERE s.is_active=TRUE AND t.is_active=TRUE AND LOWER(t.name)=LOWER($1) LIMIT 1
+  `, [teamName]);
+  if (!team.rowCount) return { error: "Squadra non trovata: " + teamName };
+  const roster = await pool.query(`
+    SELECT p.id,p.name,COALESCE(re.role_at_snapshot,p.role,'') AS role,
+      re.purchase_price,rs.captured_at
+    FROM roster_snapshots rs
+    JOIN roster_entries re ON re.snapshot_id=rs.id
+    JOIN players p ON p.id=re.player_id
+    WHERE rs.id=(SELECT id FROM roster_snapshots WHERE team_id=$1 ORDER BY captured_at DESC,id DESC LIMIT 1)
+    ORDER BY role,p.name
+  `, [team.rows[0].id]);
+  if (!roster.rowCount) return { error: "Rosa non importata o snapshot assente per " + team.rows[0].name + "." };
+  const counts={P:0,D:0,C:0,A:0,non_riconosciuti:0};
+  for (const p of roster.rows) { const role=normalizeClassicRole(p.role); if(role==="?") counts.non_riconosciuti++; else counts[role]++; }
+  return { team:team.rows[0], players:roster.rows.map(p=>({...p,classicRole:normalizeClassicRole(p.role)})), counts, capturedAt:roster.rows[0].captured_at };
+}
+
+function tradeRosterPrompt(roster) {
+  return roster.players.map(p=>p.name+" ("+p.classicRole+")").join(", ") +
+    "\nCopertura: P "+roster.counts.P+", D "+roster.counts.D+", C "+roster.counts.C+", A "+roster.counts.A+
+    ", ruoli non riconosciuti "+roster.counts.non_riconosciuti+
+    ". Snapshot: "+(roster.capturedAt?new Date(roster.capturedAt).toISOString():"non disponibile");
+}
+
+async function evaluateTradeCommand(pool,mittente,testo) {
+  const raw=testo.replace(/^!valutascambio\\s*/i,"").trim();
+  const sides=raw.split(/\\s+\\|\\s+|\\s+vs\\s+/i);
+  if(sides.length!==2) return "Formato: !valutascambio Squadra 1: Giocatore A, Giocatore B | Squadra 2: Giocatore C";
+  const parseSide=s=>{const i=s.indexOf(":");return i<1?null:{team:s.slice(0,i).trim(),players:s.slice(i+1).split(",").map(x=>x.trim()).filter(Boolean)};};
+  const a=parseSide(sides[0]),b=parseSide(sides[1]);
+  if(!a||!b||!a.players.length||!b.players.length) return "Indica per entrambe le squadre il nome e almeno un giocatore dopo i due punti.";
+  const [ra,rb]=await Promise.all([fetchTradeRoster(pool,a.team),fetchTradeRoster(pool,b.team)]);
+  if(ra.error||rb.error) return ra.error||rb.error;
+  const validate=(side,roster)=>side.players.map(name=>roster.players.find(p=>p.name.toLocaleLowerCase("it-IT")===name.toLocaleLowerCase("it-IT")));
+  const pa=validate(a,ra),pb=validate(b,rb);
+  if(pa.some(x=>!x)) return "Non trovo uno o più giocatori indicati nella rosa attuale di "+ra.team.name+". Controlla nomi e ultimo Excel importato.";
+  if(pb.some(x=>!x)) return "Non trovo uno o più giocatori indicati nella rosa attuale di "+rb.team.name+". Controlla nomi e ultimo Excel importato.";
+  const context="SCAMBIO PROPOSTO:\n"+ra.team.name+" cede: "+pa.map(p=>p.name+" ("+p.classicRole+")").join(", ")+"\n"+
+    rb.team.name+" cede: "+pb.map(p=>p.name+" ("+p.classicRole+")").join(", ")+"\n\nROSA COMPLETA "+ra.team.name+":\n"+tradeRosterPrompt(ra)+
+    "\n\nROSA COMPLETA "+rb.team.name+":\n"+tradeRosterPrompt(rb);
+  return askAI(pool,mittente,
+    "Valuta questo scambio in modo equilibrato per entrambe le squadre. Spiega chi guadagna e chi rischia, l'impatto sui reparti Classic P/D/C/A e la copertura numerica prima e dopo. Dai un giudizio separato per entrambe e una conclusione. Usa solo i dati delle rose forniti per i fatti. Non inventare quotazioni, voti, titolarità, infortuni o statistiche; se mancano, dichiara che la valutazione tecnica dei singoli è limitata. Non dare per scontato che i giocatori abbiano valore uguale solo perché sono nello stesso ruolo.\n"+context, "");
+}
+
+async function suggestTradePlayer(pool,mittente,testo) {
+  const requested=testo.replace(/^!consigliascambio\\s*/i,"").trim();
+  let teamName=requested;
+  if(!teamName) {
+    const linked=await pool.query("SELECT t.name FROM legends_profiles p JOIN teams t ON t.id=p.team_id JOIN seasons s ON s.id=t.season_id WHERE p.whatsapp_jid=$1 AND s.is_active=TRUE LIMIT 1",[mittente]);
+    teamName=linked.rows[0]?.name||"";
+  }
+  if(!teamName) return "Usa !consigliascambio Nome Squadra oppure collega prima la tua squadra con !collega Nome Squadra.";
+  const roster=await fetchTradeRoster(pool,teamName);
+  if(roster.error) return roster.error;
+  return askAI(pool,mittente,
+    "Analizza questa rosa e suggerisci quale giocatore o quali 2 giocatori sarebbe più sensato mettere sul mercato per uno scambio. Parti dai conteggi P/D/C/A e dalla copertura numerica. Individua eventuali reparti in sovrabbondanza e non indebolire reparti già corti. Per ogni candidato spiega perché potrebbe essere cedibile e quale ruolo/reparto cercare in cambio. Non inventare titolarità, rendimento, quotazioni, infortuni o statistiche: con i soli dati di rosa puoi fare una prima valutazione strutturale, non una valutazione assoluta del valore del calciatore. Se i dati non bastano, dillo.\nSquadra: "+roster.team.name+"\n"+tradeRosterPrompt(roster), "");
+}
+
 export async function handleV2Command({pool,mittente,testo,comando}) {
+
+  if(comando==="!valutascambio"||comando.startsWith("!valutascambio ")) {
+    if(comando==="!valutascambio") return "Usa: !valutascambio Squadra 1: Giocatore A | Squadra 2: Giocatore B";
+    return evaluateTradeCommand(pool,mittente,testo);
+  }
+  if(comando==="!consigliascambio"||comando.startsWith("!consigliascambio ")) {
+    return suggestTradePlayer(pool,mittente,testo);
+  }
+
   if(comando==="!giornale"||comando==="!pagelle"||comando==="!mvp"||comando==="!flop") {
     const active=await pool.query("SELECT id FROM seasons WHERE is_active=TRUE LIMIT 1");
     if(!active.rowCount) return "Non è configurata una stagione attiva.";
