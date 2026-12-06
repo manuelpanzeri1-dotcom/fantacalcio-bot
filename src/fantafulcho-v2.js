@@ -285,8 +285,8 @@ function tradeRosterPrompt(roster) {
 }
 
 async function evaluateTradeCommand(pool,mittente,testo) {
-  const raw=testo.replace(/^!valutascambio\\s*/i,"").trim();
-  const sides=raw.split(/\\s+\\|\\s+|\\s+vs\\s+/i);
+  const raw=testo.replace(/^!valutascambio\s*/i,"").trim();
+  const sides=raw.split(/\s+\\|\s+|\s+vs\s+/i);
   if(sides.length!==2) return "Formato: !valutascambio Squadra 1: Giocatore A, Giocatore B | Squadra 2: Giocatore C";
   const parseSide=s=>{const i=s.indexOf(":");return i<1?null:{team:s.slice(0,i).trim(),players:s.slice(i+1).split(",").map(x=>x.trim()).filter(Boolean)};};
   const a=parseSide(sides[0]),b=parseSide(sides[1]);
@@ -305,7 +305,7 @@ async function evaluateTradeCommand(pool,mittente,testo) {
 }
 
 async function suggestTradePlayer(pool,mittente,testo) {
-  const requested=testo.replace(/^!consigliascambio\\s*/i,"").trim();
+  const requested=testo.replace(/^!consigliascambio\s*/i,"").trim();
   let teamName=requested;
   if(!teamName) {
     const linked=await pool.query("SELECT t.name FROM legends_profiles p JOIN teams t ON t.id=p.team_id JOIN seasons s ON s.id=t.season_id WHERE p.whatsapp_jid=$1 AND s.is_active=TRUE LIMIT 1",[mittente]);
