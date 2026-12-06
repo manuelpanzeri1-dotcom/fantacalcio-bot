@@ -6,7 +6,8 @@ import makeWASocket, {
   initAuthCreds,
   proto,
   fetchLatestBaileysVersion,
-  fetchLatestWaWebVersion
+  fetchLatestWaWebVersion,
+  downloadMediaMessage
 } from "@whiskeysockets/baileys";
 
 import P from "pino";
@@ -14,6 +15,7 @@ import qrcode from "qrcode-terminal";
 import pg from "pg";
 import http from "node:http";
 import { ensureV2Schema, sendAutomaticGazzetta, handleV2Command } from "./src/fantafulcho-v2.js";
+import { importTransfersFromXlsx, listRecentTransfers } from "./src/transfers.js";
 
 const { Pool } = pg;
 
@@ -330,6 +332,7 @@ function comandoRiconosciuto(comando) {
     "!classificatrofei",
     "!eventi",
     "!attiva-gruppo",
+    "!scambi",
     "!giornale", "!pagelle", "!mvp", "!flop", "!record", "!casa", "!trasferta", "!trash", "!processo"
   ]);
 
@@ -1151,6 +1154,41 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         msg.message.viewOnceMessage?.message ||
         msg.message;
 
+      const documentMessage = contenuto.documentMessage;
+      const isXlsx = Boolean(documentMessage &&
+        (/spreadsheetml\.sheet/i.test(documentMessage.mimetype || "") ||
+         /\.xlsx$/i.test(documentMessage.fileName || "")));
+      if (isXlsx) {
+        if (isGroup && !(await isAuthorizedBotGroup(chat))) continue;
+        const senderJid = isGroup ? (msg.key.participantAlt || msg.key.participant || "") : chat;
+        const isOwnerSender = Boolean(OWNER_JID && [chat,msg.key.participant,msg.key.participantAlt].includes(OWNER_JID));
+        if (isPrivate && !isOwnerSender) {
+          await sendMessageSafe(sock, chat, { text: "Per sicurezza, invia il file Excel nel gruppo Fantafulcho autorizzato." });
+          continue;
+        }
+        try {
+          const buffer = await downloadMediaMessage(msg, "buffer", {}, {
+            logger, reuploadRequest: sock.updateMediaMessage
+          });
+          if (!Buffer.isBuffer(buffer) || buffer.length > 10 * 1024 * 1024) {
+            throw new Error("File non valido oppure superiore al limite di 10 MB.");
+          }
+          await sendMessageSafe(sock, chat, { text: "📥 File Excel ricevuto. Controllo il foglio SCAMBI..." });
+          const result = await importTransfersFromXlsx(pool, buffer, senderJid);
+          await sendMessageSafe(sock, chat, { text:
+            "✅ IMPORTAZIONE SCAMBI COMPLETATA\n" +
+            "Nuovi trasferimenti: " + result.imported + "\n" +
+            "Già registrati: " + result.duplicates + "\n" +
+            "Righe non confermate/vuote: " + result.ignored + "\n\n" +
+            "Le rose attuali sono state aggiornate. Usa !scambi per lo storico."
+          });
+        } catch (error) {
+          console.error("Import XLSX fallito:", error?.message || error);
+          await sendMessageSafe(sock, chat, { text: "⚠️ Importazione non eseguita: " + (error?.message || "errore nel file") + "\nNessun trasferimento è stato salvato." });
+        }
+        continue;
+      }
+
       const testoRicevuto = (
         contenuto.conversation ||
         contenuto.extendedTextMessage?.text ||
@@ -1173,7 +1211,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
       const mittente = isGroup ? (msg.key.participant || msg.key.participantAlt || msg.key.remoteJid) : chat;
       const mittentiPossibili = [...new Set([msg.key.participant, msg.key.participantAlt].filter(Boolean))];
-      const ownerMatch = Boolean(OWNER_JID && mittentiPossibili.includes(OWNER_JID));
+      const ownerMatch = Boolean(OWNER_JID && (mittentiPossibili.includes(OWNER_JID) || chat === OWNER_JID));
 
       if (comando === "!attiva-gruppo") {
         if (!ownerMatch || !isGroup) continue;
@@ -1185,7 +1223,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       }
 
       if (isGroup && !(await isAuthorizedBotGroup(chat))) continue;
-      if (!isGroup && !comando.startsWith("!domanda ") && !comando.startsWith("!analisirosa") && comando !== "!help") continue;
+      // I comandi ordinari sono disponibili anche nella chat privata del bot.
 
       // I messaggi che iniziano con ! ma non corrispondono a un comando noto non consumano quota.
       if (!comandoRiconosciuto(comando)) {
@@ -1273,6 +1311,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!bot - Controlla se sono online\n" +
           "!help - Mostra i comandi\n" +
           "!privato <comando> - Ricevi la risposta in chat privata (es. !privato classifica)\n" +
+          "!scambi - Mostra gli ultimi trasferimenti importati dal file Excel\n" +
           "Easter egg: massimo 1 ogni 10 minuti per persona, condiviso tra tutti i gruppi\n" +
           "!jamme ja - Easter egg\n" +
           "!viva il duce - Easter egg\n" +
@@ -2148,6 +2187,16 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
             `GIORNATA ${risultato.rows[0].giornata}\n\n` +
             righe.join("\n");
         }
+      } else if (comando === "!scambi") {
+        const result = await listRecentTransfers(pool);
+        risposta = result.rowCount
+          ? "📋 ULTIMI SCAMBI FANTAFULCHO\n\n" + result.rows.map(x =>
+              "• " + x.player_name + ": " + x.seller + " → " + x.buyer +
+              (Number(x.credits) ? " | " + x.credits + " crediti" : "") +
+              (x.operation_type ? " | " + x.operation_type : "") +
+              (x.operation_date ? " | " + new Date(x.operation_date).toLocaleDateString("it-IT") : "")
+            ).join("\n")
+          : "Non risultano ancora scambi importati.";
       } else if (comando === "!stato") {
         const risultato = await pool.query(`
           SELECT
@@ -2180,20 +2229,35 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
       let destinazioneRisposta = chat;
       if (richiestaPrivata && isGroup) {
-        const jidPrivato = mittentiPossibili.find(jid =>
-          jid.endsWith("@s.whatsapp.net") || jid.endsWith("@lid")
-        );
+        const phoneJid = mittentiPossibili.find(jid => jid.endsWith("@s.whatsapp.net"));
+        const lidJid = mittentiPossibili.find(jid => jid.endsWith("@lid"));
+        let jidPrivato = phoneJid || null;
+        if (!jidPrivato && lidJid) {
+          try {
+            jidPrivato = await sock.signalRepository?.lidMapping?.getPNForLID?.(lidJid);
+          } catch (mappingError) {
+            console.warn("Mappatura LID non disponibile:", mappingError?.message || mappingError);
+          }
+          jidPrivato = jidPrivato || lidJid;
+        }
         if (jidPrivato) {
           destinazioneRisposta = jidPrivato;
         } else {
-          risposta = "Non riesco a identificare la tua chat privata. Riprova tra poco.";
+          risposta = "Non riesco a identificare la tua chat privata. Aprimi in chat e scrivi !help, poi riprova.";
+          destinazioneRisposta = chat;
         }
       }
-      const invio = await sendMessageSafe(sock, destinazioneRisposta, {
-        text: risposta
-      });
-
-      console.log("MESSAGGIO INVIATO:", invio?.key?.id || "ID non disponibile");
+      try {
+        const invio = await sendMessageSafe(sock, destinazioneRisposta, { text: risposta });
+        console.log("MESSAGGIO INVIATO:", invio?.key?.id || "ID non disponibile");
+      } catch (sendError) {
+        console.error("INVIO RISPOSTA FALLITO:", sendError?.message || sendError);
+        if (richiestaPrivata && isGroup) {
+          await sendMessageSafe(sock, chat, { text: "⚠️ Non sono riuscito a inviarti il messaggio privato. Aprimi in chat e scrivi !help, poi riprova." });
+        } else {
+          throw sendError;
+        }
+      }
 
     } catch (error) {
       console.error("ERRORE GESTIONE MESSAGGIO:", error);
