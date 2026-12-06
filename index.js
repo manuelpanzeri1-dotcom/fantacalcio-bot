@@ -346,6 +346,8 @@ function comandoRiconosciuto(comando) {
     /^!legends\s+(?:attiva|disattiva|aggiorna)$/.test(comando) ||
     /^!(?:andamento|scontri|domanda)\s+.+/.test(comando) ||
     /^!analisirosa(?:\s+.+)?$/.test(comando) ||
+    /^!valutascambio\s+.+$/,
+    /^!consigliascambio(?:\s+.+)?$/,
     /^!privato\s+.+/.test(comando);
 }
 
@@ -1312,6 +1314,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!help - Mostra i comandi\n" +
           "!privato <comando> - Ricevi la risposta in chat privata (es. !privato classifica)\n" +
           "!scambi - Mostra gli ultimi trasferimenti importati dal file Excel\n" +
+          "!valutascambio Squadra 1: Giocatore | Squadra 2: Giocatore - Valuta uno scambio\n" +
+          "!consigliascambio [squadra] - Suggerisce chi mettere sul mercato\n" +
           "Easter egg: massimo 1 ogni 10 minuti per persona, condiviso tra tutti i gruppi\n" +
           "!jamme ja - Easter egg\n" +
           "!viva il duce - Easter egg\n" +
