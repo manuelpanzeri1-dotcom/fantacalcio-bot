@@ -337,7 +337,7 @@ function comandoRiconosciuto(comando) {
     "!giornale", "!pagelle", "!mvp", "!flop", "!record", "!casa", "!trasferta", "!trash", "!processo"
   ]);
 
-  return esatti.has(comando) || /^!zitto(?:\\s+.+)?$/.test(comando) || comando.startsWith("!missioni ") || comando.startsWith("!statistiche ") ||
+  return esatti.has(comando) || /^!zitto(?:\s+.+)?$/.test(comando) || comando.startsWith("!missioni ") || comando.startsWith("!statistiche ") ||
     /^!rosa(?:\s|$)/.test(comando) ||
     /^!confronto(?:\s|$)/.test(comando) ||
     /^!collega\s+.+/.test(comando) ||
@@ -1277,7 +1277,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       let risposta;
       const mittenteCooldown = mittentiPossibili.find(jid => jid.endsWith("@s.whatsapp.net")) || mittente;
       let easterEggBloccato = false;
-      if (EASTER_EGG_COMMANDS.has(comando)) {
+      if (EASTER_EGG_COMMANDS.has(comando) || /^!zitto(?:\s+.+)?$/.test(comando)) {
         const cooldown = await reserveEasterEgg(mittenteCooldown);
         if (!cooldown.allowed) {
           easterEggBloccato = true;
@@ -2313,7 +2313,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         : [];
       const payloadRisposta = { text: risposta };
       if ((comando === "!zitto" || comando.startsWith("!zitto ")) && menzioni.length) {
-        payloadRisposta.mentions = menzioni;
+        payloadRisposta.text = `@${menzioni[0].split("@")[0]} ${risposta}`;
+        payloadRisposta.mentions = [menzioni[0]];
       }
       try {
         const invio = await sendMessageSafe(sock, destinazioneRisposta, payloadRisposta);
