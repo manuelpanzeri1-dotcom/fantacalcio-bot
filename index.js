@@ -247,7 +247,7 @@ const MAX_AVVISI_LIMITE = 2;
 const OWNER_JID = (process.env.OWNER_JID || "").trim();
 const EASTER_EGG_COMMANDS = new Set([
   "!jamme ja", "!viva il duce", "!ritiro", "!mattia gay",
-  "!cambiaso out", "!67"
+  "!cambiaso out", "!67", "!@zitto"
 ]);
 
 async function ensureEasterEggSchema() {
@@ -303,6 +303,7 @@ function formatMatchScore(value) {
 function comandoRiconosciuto(comando) {
   const esatti = new Set([
     "!mattia gay",
+    "!@zitto",
     "!jamme ja",
     "!viva il duce",
     "!ritiro",
@@ -1293,6 +1294,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         // La risposta di cooldown è già stata preparata.
       } else if (v2Response !== null) {
         risposta = v2Response;
+      } else if (comando === "!@zitto") {
+        risposta = "Zitto, seguace di Maometto.";
       } else if (comando === "!viva il duce") {
         risposta = "COMBATTENTI DI TERRA DI MARE DEL'ARIA 🙋🙋🙋🙋";
       } else if (comando === "!ritiro") {
@@ -1312,6 +1315,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "⚽ FANTAFULCHO\n\n" +
           "!bot - Controlla se sono online\n" +
           "!help - Mostra i comandi\n" +
+          "!@zitto - Easter egg\n" +
           "!privato <comando> - Ricevi la risposta in chat privata (es. !privato classifica)\n" +
           "!scambi - Mostra gli ultimi trasferimenti importati dal file Excel\n" +
           "!valutascambio Squadra 1: Giocatore | Squadra 2: Giocatore - Valuta uno scambio\n" +
@@ -2234,19 +2238,45 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
       let destinazioneRisposta = chat;
       if (richiestaPrivata && isGroup) {
-        const phoneJid = mittentiPossibili.find(jid => jid.endsWith("@s.whatsapp.net"));
-        const lidJid = mittentiPossibili.find(jid => jid.endsWith("@lid"));
-        let jidPrivato = phoneJid || null;
+        const candidati = [...new Set([msg.key.participantAlt, msg.key.participant].filter(Boolean))];
+        let jidPrivato = candidati.find(jid => jid.endsWith("@s.whatsapp.net")) || null;
+        const lidJid = candidati.find(jid => jid.endsWith("@lid")) || null;
+
+        // Nei gruppi con LID attivi, il numero reale può non essere presente
+        // direttamente nel message key: prova prima la rubrica LID di Baileys.
         if (!jidPrivato && lidJid) {
           try {
-            jidPrivato = await sock.signalRepository?.lidMapping?.getPNForLID?.(lidJid);
+            const mapped = await sock.signalRepository?.lidMapping?.getPNForLID?.(lidJid);
+            if (typeof mapped === "string" && mapped.endsWith("@s.whatsapp.net")) {
+              jidPrivato = mapped;
+            } else if (mapped && typeof mapped === "object") {
+              jidPrivato = [mapped.jid, mapped.id, mapped.phoneNumber]
+                .find(value => typeof value === "string" && value.endsWith("@s.whatsapp.net")) || null;
+            }
           } catch (mappingError) {
             console.warn("Mappatura LID non disponibile:", mappingError?.message || mappingError);
           }
-          jidPrivato = jidPrivato || lidJid;
         }
+
+        // Secondo tentativo: alcuni metadata di gruppo espongono sia LID sia numero.
+        if (!jidPrivato && lidJid) {
+          try {
+            const metadata = await sock.groupMetadata(chat);
+            const partecipante = metadata?.participants?.find(p =>
+              p.id === lidJid || p.lid === lidJid
+            );
+            jidPrivato = [partecipante?.phoneNumber, partecipante?.jid, partecipante?.id]
+              .find(value => typeof value === "string" && value.endsWith("@s.whatsapp.net")) || null;
+          } catch (metadataError) {
+            console.warn("Lettura partecipanti gruppo non riuscita:", metadataError?.message || metadataError);
+          }
+        }
+
+        // LID è un indirizzo WhatsApp valido: usalo solo come ultima possibilità.
+        jidPrivato = jidPrivato || lidJid;
         if (jidPrivato) {
           destinazioneRisposta = jidPrivato;
+          console.log("[PRIVATO] Destinazione risposta privata risolta:", jidPrivato.endsWith("@lid") ? "LID" : "numero");
         } else {
           risposta = "Non riesco a identificare la tua chat privata. Aprimi in chat e scrivi !help, poi riprova.";
           destinazioneRisposta = chat;
