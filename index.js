@@ -332,7 +332,7 @@ function comandoRiconosciuto(comando) {
     "!classificatrofei",
     "!eventi",
     "!attiva-gruppo",
-    "!scambi",
+    "!scambi", "!valutascambio", "!consigliascambio",
     "!giornale", "!pagelle", "!mvp", "!flop", "!record", "!casa", "!trasferta", "!trash", "!processo"
   ]);
 
