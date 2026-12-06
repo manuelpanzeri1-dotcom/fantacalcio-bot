@@ -346,8 +346,8 @@ function comandoRiconosciuto(comando) {
     /^!legends\s+(?:attiva|disattiva|aggiorna)$/.test(comando) ||
     /^!(?:andamento|scontri|domanda)\s+.+/.test(comando) ||
     /^!analisirosa(?:\s+.+)?$/.test(comando) ||
-    /^!valutascambio\s+.+$/,
-    /^!consigliascambio(?:\s+.+)?$/,
+    /^!valutascambio\s+.+$/.test(comando) ||
+    /^!consigliascambio(?:\s+.+)?$/.test(comando) ||
     /^!privato\s+.+/.test(comando);
 }
 
