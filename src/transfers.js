@@ -51,16 +51,17 @@ export async function importTransfersFromXlsx(pool, buffer, importedBy) {
   if (missing.length) throw new Error("Colonne mancanti nel foglio SCAMBI: " + missing.join(", ") + ".");
   const get = (row, name) => col(name) < 0 ? "" : row[col(name)];
   const pending = [];
+  let ignored = 0;
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i] || [], player = val(get(row, "Giocatore"));
     const from = val(get(row, "Squadra cedente attuale")), to = val(get(row, "Squadra acquirente"));
     if (!player && !from && !to) continue;
-    if (!confirmed(get(row, "Confermato"))) continue;
+    if (!confirmed(get(row, "Confermato"))) { ignored++; continue; }
     if (!player || !from || !to) throw new Error("Riga " + (i + 1) + ": giocatore, cedente e acquirente sono obbligatori.");
     if (norm(from) === norm(to)) throw new Error("Riga " + (i + 1) + ": cedente e acquirente coincidono.");
     const credits = creditValue(get(row, "Crediti")), date = dateValue(get(row, "Data"));
     const opId = val(get(row, "ID operazione")), type = val(get(row, "Tipo operazione")), notes = val(get(row, "Note"));
-    const key = [opId, date || "", player, from, to, type, credits, notes].map(norm).join("|");
+    const key = [date || "", player, from, to, type, credits].map(norm).join("|");
     pending.push({ rowNumber:i+1, player, from, to, credits, date, opId, type, notes,
       sourceKey:createHash("sha256").update(key).digest("hex") });
   }
@@ -118,7 +119,7 @@ export async function importTransfersFromXlsx(pool, buffer, importedBy) {
       imported++;
     }
     await client.query("COMMIT");
-    return { imported, duplicates, ignored: rows.length - 1 - pending.length };
+    return { imported, duplicates, ignored };
   } catch (error) {
     await client.query("ROLLBACK");
     throw error;
