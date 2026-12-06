@@ -21,7 +21,7 @@ function creditValue(v) {
 const confirmed = v => ["si", "sì", "yes", "true", "1", "confermato", "confermata"].includes(norm(v));
 
 export async function ensureTransferSchema(pool) {
-  await pool.query(\`
+  await pool.query(`
     CREATE TABLE IF NOT EXISTS fantasy_transfers (
       id BIGSERIAL PRIMARY KEY,
       season_id BIGINT NOT NULL REFERENCES seasons(id),
@@ -39,7 +39,7 @@ export async function ensureTransferSchema(pool) {
       imported_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE (season_id, source_key)
     )
-  \`);
+  `);
 }
 
 export async function importTransfersFromXlsx(pool, buffer, importedBy) {
@@ -87,11 +87,11 @@ export async function importTransfersFromXlsx(pool, buffer, importedBy) {
       if (!seller || !buyer) throw new Error("Riga " + x.rowNumber + ": squadra non trovata (" + (!seller ? x.from : x.to) + ").");
       const sellerSnap = await client.query("SELECT id FROM roster_snapshots WHERE team_id=$1 ORDER BY captured_at DESC,id DESC LIMIT 1", [seller.id]);
       if (!sellerSnap.rowCount) throw new Error("Rosa attuale non disponibile per " + x.from + ".");
-      const found = await client.query(\`
+      const found = await client.query(`
         SELECT re.player_id,re.purchase_price,re.role_at_snapshot,p.name
         FROM roster_entries re JOIN players p ON p.id=re.player_id
         WHERE re.snapshot_id=$1 AND lower(trim(p.name))=lower(trim($2))
-      \`, [sellerSnap.rows[0].id,x.player]);
+      `, [sellerSnap.rows[0].id,x.player]);
       if (found.rowCount !== 1) throw new Error("Riga " + x.rowNumber + ": " + x.player + " risulta " + (found.rowCount ? "duplicato" : "assente") + " nella rosa di " + x.from + ".");
       const player = found.rows[0];
       const buyerSnap = await client.query("SELECT id FROM roster_snapshots WHERE team_id=$1 ORDER BY captured_at DESC,id DESC LIMIT 1", [buyer.id]);
@@ -100,22 +100,22 @@ export async function importTransfersFromXlsx(pool, buffer, importedBy) {
       if (already.rowCount) throw new Error(x.player + " risulta già nella rosa di " + x.to + ".");
 
       const sellerNew = await client.query("INSERT INTO roster_snapshots(team_id,captured_at) VALUES($1,NOW()) RETURNING id", [seller.id]);
-      await client.query(\`
+      await client.query(`
         INSERT INTO roster_entries(snapshot_id,player_id,purchase_price,role_at_snapshot)
         SELECT $1,player_id,purchase_price,role_at_snapshot FROM roster_entries
         WHERE snapshot_id=$2 AND player_id<>$3
-      \`, [sellerNew.rows[0].id,sellerSnap.rows[0].id,player.player_id]);
+      `, [sellerNew.rows[0].id,sellerSnap.rows[0].id,player.player_id]);
       const buyerNew = await client.query("INSERT INTO roster_snapshots(team_id,captured_at) VALUES($1,NOW()) RETURNING id", [buyer.id]);
-      await client.query(\`
+      await client.query(`
         INSERT INTO roster_entries(snapshot_id,player_id,purchase_price,role_at_snapshot)
         SELECT $1,player_id,purchase_price,role_at_snapshot FROM roster_entries WHERE snapshot_id=$2
-      \`, [buyerNew.rows[0].id,buyerSnap.rows[0].id]);
+      `, [buyerNew.rows[0].id,buyerSnap.rows[0].id]);
       await client.query("INSERT INTO roster_entries(snapshot_id,player_id,purchase_price,role_at_snapshot) VALUES($1,$2,$3,$4)",
         [buyerNew.rows[0].id,player.player_id,player.purchase_price,player.role_at_snapshot]);
-      await client.query(\`
+      await client.query(`
         INSERT INTO fantasy_transfers(season_id,source_key,source_operation_id,player_id,player_name,from_team_id,to_team_id,operation_type,credits,operation_date,notes,imported_by)
         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-      \`, [sid,x.sourceKey,x.opId || null,player.player_id,player.name,seller.id,buyer.id,x.type || null,x.credits,x.date,x.notes || null,importedBy || null]);
+      `, [sid,x.sourceKey,x.opId || null,player.player_id,player.name,seller.id,buyer.id,x.type || null,x.credits,x.date,x.notes || null,importedBy || null]);
       imported++;
     }
     await client.query("COMMIT");
@@ -128,12 +128,12 @@ export async function importTransfersFromXlsx(pool, buffer, importedBy) {
 
 export async function listRecentTransfers(pool) {
   await ensureTransferSchema(pool);
-  return pool.query(\`
+  return pool.query(`
     SELECT ft.player_name,tf.name AS seller,tt.name AS buyer,ft.credits,ft.operation_type,ft.operation_date
     FROM fantasy_transfers ft
     JOIN teams tf ON tf.id=ft.from_team_id JOIN teams tt ON tt.id=ft.to_team_id
     JOIN seasons s ON s.id=ft.season_id
     WHERE s.is_active=TRUE
     ORDER BY ft.operation_date DESC NULLS LAST,ft.imported_at DESC,ft.id DESC LIMIT 20
-  \`);
+  `);
 }
