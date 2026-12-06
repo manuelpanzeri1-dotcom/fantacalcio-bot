@@ -32,6 +32,85 @@ function decode(value) {
   return JSON.parse(JSON.stringify(value), BufferJSON.reviver);
 }
 
+// Recupero WhatsApp controllato: conserva una copia privata delle sole credenziali
+// prima di azzerarle. Il marker persistente impedisce reset ripetuti ai riavvii.
+async function resetWhatsAppSessionSafely() {
+  if (process.env.WHATSAPP_RESET_SESSION !== "YES") return;
+
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS whatsapp_auth (
+        category TEXT NOT NULL,
+        key_id TEXT NOT NULL,
+        data JSONB NOT NULL,
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (category, key_id)
+      )
+    `);
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS whatsapp_auth_recovery_backup (
+        recovery_id SMALLINT NOT NULL,
+        category TEXT NOT NULL,
+        key_id TEXT NOT NULL,
+        data JSONB NOT NULL,
+        original_updated_at TIMESTAMPTZ NOT NULL,
+        backed_up_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        PRIMARY KEY (recovery_id, category, key_id)
+      )
+    `);
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS whatsapp_auth_recovery_runs (
+        id SMALLINT PRIMARY KEY CHECK (id = 1),
+        backed_up_rows INTEGER NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `);
+
+    const previous = await client.query(
+      "SELECT backed_up_rows, created_at FROM whatsapp_auth_recovery_runs WHERE id = 1"
+    );
+    if (previous.rowCount) {
+      await client.query("COMMIT");
+      console.log(
+        "RECUPERO WHATSAPP: già eseguito il " +
+        new Date(previous.rows[0].created_at).toISOString() +
+        "; nessun nuovo reset."
+      );
+      return;
+    }
+
+    const backup = await client.query(`
+      INSERT INTO whatsapp_auth_recovery_backup
+        (recovery_id, category, key_id, data, original_updated_at)
+      SELECT 1, category, key_id, data, updated_at
+      FROM whatsapp_auth
+      ON CONFLICT (recovery_id, category, key_id) DO NOTHING
+    `);
+
+    const deleted = await client.query("DELETE FROM whatsapp_auth");
+    if (deleted.rowCount !== backup.rowCount) {
+      throw new Error("Conteggio backup/reset non coerente: transazione annullata.");
+    }
+
+    await client.query(
+      "INSERT INTO whatsapp_auth_recovery_runs (id, backed_up_rows) VALUES (1, $1)",
+      [backup.rowCount]
+    );
+    await client.query("COMMIT");
+    console.log(
+      "RECUPERO WHATSAPP COMPLETATO: " + backup.rowCount +
+      " record messi al sicuro; solo le credenziali WhatsApp sono state azzerate."
+    );
+  } catch (error) {
+    try { await client.query("ROLLBACK"); } catch {}
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function createAuthState() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS whatsapp_auth (
@@ -969,6 +1048,7 @@ async function startBot() {
   const ownsWhatsAppSession = await acquireWhatsAppSingletonLock();
   if (!ownsWhatsAppSession) return;
 
+  await resetWhatsAppSessionSafely();
   await ensureLegendsSchema();
   await ensureV2Schema(pool);
   await ensureEasterEggSchema();
