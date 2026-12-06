@@ -33,6 +33,8 @@ export async function ensureTransferSchema(pool) {
       to_team_id BIGINT NOT NULL REFERENCES teams(id),
       operation_type TEXT,
       credits NUMERIC(10,2) NOT NULL DEFAULT 0,
+      credits_seller_paid NUMERIC(10,2) NOT NULL DEFAULT 0,
+      credits_seller_received NUMERIC(10,2) NOT NULL DEFAULT 0,
       operation_date DATE,
       notes TEXT,
       imported_by TEXT,
@@ -40,6 +42,8 @@ export async function ensureTransferSchema(pool) {
       UNIQUE (season_id, source_key)
     )
   `);
+  await pool.query(`ALTER TABLE fantasy_transfers ADD COLUMN IF NOT EXISTS credits_seller_paid NUMERIC(10,2) NOT NULL DEFAULT 0`);
+  await pool.query(`ALTER TABLE fantasy_transfers ADD COLUMN IF NOT EXISTS credits_seller_received NUMERIC(10,2) NOT NULL DEFAULT 0`);
 }
 
 export async function importTransfersFromXlsx(pool, buffer, importedBy) {
@@ -59,10 +63,14 @@ export async function importTransfersFromXlsx(pool, buffer, importedBy) {
     if (!confirmed(get(row, "Confermato"))) { ignored++; continue; }
     if (!player || !from || !to) throw new Error("Riga " + (i + 1) + ": giocatore, cedente e acquirente sono obbligatori.");
     if (norm(from) === norm(to)) throw new Error("Riga " + (i + 1) + ": cedente e acquirente coincidono.");
-    const credits = creditValue(get(row, "Crediti")), date = dateValue(get(row, "Data"));
+    const legacyCredits = creditValue(get(row, "Crediti"));
+    const creditsSellerPaid = col("Crediti ceduti") >= 0 ? creditValue(get(row, "Crediti ceduti")) : legacyCredits;
+    const creditsSellerReceived = col("Crediti ricevuti") >= 0 ? creditValue(get(row, "Crediti ricevuti")) : 0;
+    const credits = creditsSellerReceived - creditsSellerPaid;
+    const date = dateValue(get(row, "Data"));
     const opId = val(get(row, "ID operazione")), type = val(get(row, "Tipo operazione")), notes = val(get(row, "Note"));
-    const key = [date || "", player, from, to, type, credits].map(norm).join("|");
-    pending.push({ rowNumber:i+1, player, from, to, credits, date, opId, type, notes,
+    const key = [opId || "", date || "", player, from, to, type, creditsSellerPaid, creditsSellerReceived].map(norm).join("|");
+    pending.push({ rowNumber:i+1, player, from, to, credits, creditsSellerPaid, creditsSellerReceived, date, opId, type, notes,
       sourceKey:createHash("sha256").update(key).digest("hex") });
   }
   if (!pending.length) throw new Error('Nessuna riga confermata nel foglio "SCAMBI". Imposta "Confermato" su Sì.');
@@ -113,9 +121,9 @@ export async function importTransfersFromXlsx(pool, buffer, importedBy) {
       await client.query("INSERT INTO roster_entries(snapshot_id,player_id,purchase_price,role_at_snapshot) VALUES($1,$2,$3,$4)",
         [buyerNew.rows[0].id,player.player_id,player.purchase_price,player.role_at_snapshot]);
       await client.query(`
-        INSERT INTO fantasy_transfers(season_id,source_key,source_operation_id,player_id,player_name,from_team_id,to_team_id,operation_type,credits,operation_date,notes,imported_by)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
-      `, [sid,x.sourceKey,x.opId || null,player.player_id,player.name,seller.id,buyer.id,x.type || null,x.credits,x.date,x.notes || null,importedBy || null]);
+        INSERT INTO fantasy_transfers(season_id,source_key,source_operation_id,player_id,player_name,from_team_id,to_team_id,operation_type,credits,credits_seller_paid,credits_seller_received,operation_date,notes,imported_by)
+        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
+      `, [sid,x.sourceKey,x.opId || null,player.player_id,player.name,seller.id,buyer.id,x.type || null,x.credits,x.creditsSellerPaid,x.creditsSellerReceived,x.date,x.notes || null,importedBy || null]);
       imported++;
     }
     await client.query("COMMIT");
@@ -129,7 +137,7 @@ export async function importTransfersFromXlsx(pool, buffer, importedBy) {
 export async function listRecentTransfers(pool) {
   await ensureTransferSchema(pool);
   return pool.query(`
-    SELECT ft.player_name,tf.name AS seller,tt.name AS buyer,ft.credits,ft.operation_type,ft.operation_date
+    SELECT ft.player_name,tf.name AS seller,tt.name AS buyer,ft.credits,ft.credits_seller_paid,ft.credits_seller_received,ft.operation_type,ft.operation_date
     FROM fantasy_transfers ft
     JOIN teams tf ON tf.id=ft.from_team_id JOIN teams tt ON tt.id=ft.to_team_id
     JOIN seasons s ON s.id=ft.season_id
