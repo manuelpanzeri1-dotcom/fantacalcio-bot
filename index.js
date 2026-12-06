@@ -1200,10 +1200,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         contenuto.documentMessage?.caption ||
         ""
       ).trim();
-      const richiestaPrivata = /^!privato\s+/i.test(testoRicevuto);
-      const testo = richiestaPrivata
-        ? testoRicevuto.replace(/^!privato\s+/i, "").trim()
-        : testoRicevuto;
+      const testo = testoRicevuto;
 
       console.log("MESSAGGIO:", JSON.stringify(testo));
       // Identificativo del mittente omesso per privacy.
@@ -1312,57 +1309,61 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         risposta = "⚽ Fantafulcho è online e pronto!";
       } else if (comando === "!help") {
         risposta =
-          "⚽ FANTAFULCHO\n\n" +
-          "!bot - Controlla se sono online\n" +
-          "!help - Mostra i comandi\n" +
-          "!zitto @utente - Zittisci un utente menzionato\n" +
-          "!privato <comando> - Ricevi la risposta in chat privata (es. !privato classifica)\n" +
-          "!scambi - Mostra gli ultimi trasferimenti importati dal file Excel\n" +
-          "!valutascambio Squadra 1: Giocatore | Squadra 2: Giocatore - Valuta uno scambio\n" +
-          "!consigliascambio [squadra] - Suggerisce chi mettere sul mercato\n" +
-          "Easter egg: massimo 1 ogni 10 minuti per persona, condiviso tra tutti i gruppi\n" +
-          "!jamme ja - Easter egg\n" +
-          "!viva il duce - Easter egg\n" +
-          "!ritiro - Easter egg\n" +
-          "!classifica - Mostra la classifica della lega\n" +
-          "!rosa <squadra> - Mostra la rosa di una squadra\n" +
-          "!rose - Riepilogo di tutte le rose\n" +
-          "!calendario - Mostra le prossime partite\n" +
-          "!risultati - Mostra gli ultimi risultati\n" +
-          "!ultimi - Mostra gli ultimi risultati\n" +
-          "!attacco - Classifica dei gol fatti\n" +
-          "!difesa - Classifica delle difese\n" +
-          "!forma - Forma recente delle squadre\n" +
-          "!confronto <squadra1> vs <squadra2> - Confronta due squadre\n" +
-          "!giornata - Mostra la giornata corrente\n" +
-          "!stato - Mostra lo stato della lega\n" +
-          "!giornale - Gazzetta dell'ultima giornata conclusa\n" +
-          "!pagelle - Pagelle editoriali della giornata\n" +
-          "!mvp / !flop - Migliore e peggiore prestazione\n" +
-          "!record - Record statistici della stagione\n" +
-          "!trash / !processo - Sfottò e processo ironico alla prestazione peggiore\n" +
-          "!casa / !trasferta - Classifiche separate\n" +
-          "!andamento <squadra> - Ultime 10 partite\n" +
-          "!scontri <squadra1> vs <squadra2> - Scontri diretti\n" +
-          "!domanda <testo> - Assistente AI (20 richieste/giorno)\n" +
-          "!analisirosa [squadra] - Analisi rosa con AI\n" +
-          "!mattia gay - Easter egg\n" +
-          "!cambiaso out - Easter egg\n" +
-          "!67 - Easter egg\n\n" +
-          "🏆 FANTAFULCHO LEGENDS\n" +
-          "!legends - Guida Legends\n" +
-          "!collega <squadra> - Richiedi il collegamento\n" +
-          "!collega @utente <squadra> - Collegamento diretto (solo proprietario)\n" +
-          "!profilo / !livello - Il tuo profilo e livello\n" +
-          "!missioni [squadra] - Missioni tue o di un’altra squadra\n" +
-          "!statistiche <squadra> - Statistiche della squadra\n" +
-          "!trofei - I tuoi trofei\n" +
-          "!halloffame - Hall of Fame storica\n" +
-          "!classificalegends - Classifica XP stagionale\n" +
-          "!classificatrofei - Classifica trofei\n" +
-          "!eventi - I tuoi ultimi eventi\n" +
-          "!soprannome <nome> - Imposta il soprannome\n" +
-          "Admin: !conferma <id>, !rifiuta <id>, !legends attiva/disattiva/aggiorna";
+          "⚽ FANTAFULCHO | GUIDA COMANDI\n" +
+          "I comandi si usano direttamente nel gruppo.\n\n" +
+          "📌 GENERALI\n" +
+          "!bot  Stato del bot\n" +
+          "!help  Questa guida\n" +
+          "!stato  Stato della lega e dei dati\n\n" +
+          "🏆 CLASSIFICHE E PARTITE\n" +
+          "!classifica  Classifica completa\n" +
+          "!calendario  Prossime partite\n" +
+          "!calendario completo  Calendario completo\n" +
+          "!giornata  Giornata corrente\n" +
+          "!risultati  Ultimi risultati (!ultimi è un alias)\n" +
+          "!confronto <squadra1> vs <squadra2>  Confronto tra squadre\n" +
+          "!andamento <squadra>  Ultime 10 partite\n" +
+          "!scontri <squadra1> vs <squadra2>  Scontri diretti\n\n" +
+          "👥 ROSE E STATISTICHE\n" +
+          "!rosa <squadra>  Rosa di una squadra\n" +
+          "!rose  Riepilogo di tutte le rose\n" +
+          "!attacco  Classifica gol fatti\n" +
+          "!difesa  Classifica gol subiti\n" +
+          "!forma  Forma recente delle squadre\n" +
+          "!casa / !trasferta  Rendimento casa e trasferta\n" +
+          "!analisirosa [squadra]  Analisi rosa con AI\n\n" +
+          "🔄 MERCATO E SCAMBI\n" +
+          "!scambi  Ultimi trasferimenti dal file Excel\n" +
+          "!valutascambio Squadra 1: Giocatore | Squadra 2: Giocatore\n" +
+          "  Valuta uno scambio tra due giocatori\n" +
+          "!consigliascambio [squadra]  Chi potresti mettere sul mercato\n\n" +
+          "📰 GAZZETTA E CONTENUTI\n" +
+          "!giornale  Gazzetta dell'ultima giornata conclusa\n" +
+          "!pagelle  Pagelle della giornata\n" +
+          "!mvp / !flop  Migliore e peggiore prestazione\n" +
+          "!record  Record statistici\n" +
+          "!trash / !processo  Sfottò e processo alla giornata\n\n" +
+          "🤖 ASSISTENTE AI\n" +
+          "!domanda <testo>  Fai una domanda (max 20 richieste al giorno)\n\n" +
+          "🏅 FANTAFULCHO LEGENDS\n" +
+          "!legends  Guida Legends\n" +
+          "!collega <squadra>  Richiedi il collegamento\n" +
+          "!profilo / !livello  Profilo e livello\n" +
+          "!missioni [squadra]  Missioni tue o di un'altra squadra\n" +
+          "!statistiche <squadra>  Statistiche di una squadra\n" +
+          "!trofei  I tuoi trofei\n" +
+          "!halloffame  Hall of Fame storica\n" +
+          "!classificalegends  Classifica XP\n" +
+          "!classificatrofei  Classifica trofei\n" +
+          "!eventi  I tuoi ultimi eventi\n" +
+          "!soprannome <nome>  Imposta il soprannome\n" +
+          "Collegamento diretto (proprietario): !collega @utente <squadra>\n" +
+          "Gestione admin: !conferma <id>, !rifiuta <id>, !legends attiva/disattiva/aggiorna\n\n" +
+          "🎭 EASTER EGG\n" +
+          "!zitto @utente  Risposta con menzione\n" +
+          "!jamme ja  |  !viva il duce  |  !ritiro  |  !mattia gay\n" +
+          "!cambiaso out  |  !67\n" +
+          "Limite: 1 Easter egg ogni 10 minuti per persona.";
       } else if (comando === "!legends") {
         risposta = "🏆 FANTAFULCHO LEGENDS\n\n" +
           "Collega la tua squadra con !collega Nome Squadra. Un admin del gruppo dovrà approvare.\n" +
@@ -2236,76 +2237,6 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
       console.log("RISPOSTA PREPARATA:", risposta);
 
-      let destinazioneRisposta = chat;
-      if (richiestaPrivata && isGroup) {
-        const candidati = [...new Set([
-          msg.key.participantAlt,
-          msg.key.participant,
-          mittente
-        ].filter(value => typeof value === "string"))];
-        let jidPrivato = candidati.find(jid => jid.endsWith("@s.whatsapp.net")) || null;
-        const lidJid = candidati.find(jid => jid.endsWith("@lid")) || null;
-
-        // Prima scelta: riutilizza il JID canonico del profilo Legends.
-        // I recap personali funzionano già perché vengono inviati a questo indirizzo.
-        try {
-          const profilo = await pool.query(
-            `SELECT whatsapp_jid
-             FROM legends_profiles
-             WHERE whatsapp_jid = ANY($1::text[])
-               AND (group_jid IS NULL OR group_jid = $2)
-             LIMIT 1`,
-            [candidati, chat]
-          );
-          const profiloJid = profilo.rows[0]?.whatsapp_jid;
-          if (typeof profiloJid === "string" &&
-              (profiloJid.endsWith("@s.whatsapp.net") || profiloJid.endsWith("@lid"))) {
-            jidPrivato = profiloJid;
-            console.log("[PRIVATO] Destinatario recuperato dal profilo Legends.");
-          }
-        } catch (profileError) {
-          console.warn("[PRIVATO] Ricerca profilo Legends non riuscita:", profileError?.message || profileError);
-        }
-
-        // Se non esiste un profilo collegato, prova la mappatura LID -> numero.
-        if (!jidPrivato && lidJid) {
-          try {
-            const mapped = await sock.signalRepository?.lidMapping?.getPNForLID?.(lidJid);
-            if (typeof mapped === "string" && mapped.endsWith("@s.whatsapp.net")) {
-              jidPrivato = mapped;
-            } else if (mapped && typeof mapped === "object") {
-              jidPrivato = [mapped.jid, mapped.id, mapped.phoneNumber]
-                .find(value => typeof value === "string" && value.endsWith("@s.whatsapp.net")) || null;
-            }
-          } catch (mappingError) {
-            console.warn("[PRIVATO] Mappatura LID non disponibile:", mappingError?.message || mappingError);
-          }
-        }
-
-        // Ultimo tentativo: metadata del gruppo, che in alcune versioni espongono il numero.
-        if (!jidPrivato && lidJid) {
-          try {
-            const metadata = await sock.groupMetadata(chat);
-            const partecipante = metadata?.participants?.find(p =>
-              p.id === lidJid || p.lid === lidJid
-            );
-            jidPrivato = [partecipante?.phoneNumber, partecipante?.jid, partecipante?.id]
-              .find(value => typeof value === "string" && value.endsWith("@s.whatsapp.net")) || null;
-          } catch (metadataError) {
-            console.warn("[PRIVATO] Lettura partecipanti gruppo non riuscita:", metadataError?.message || metadataError);
-          }
-        }
-
-        // Se WhatsApp usa davvero il LID come JID della chat, lo conserva come ultima opzione.
-        jidPrivato = jidPrivato || lidJid;
-        if (jidPrivato) {
-          destinazioneRisposta = jidPrivato;
-          console.log("[PRIVATO] Destinazione risposta privata risolta:", jidPrivato.endsWith("@lid") ? "LID" : "numero");
-        } else {
-          risposta = "Non riesco a identificare la tua chat privata. Aprimi in chat e scrivi !help, poi riprova.";
-          destinazioneRisposta = chat;
-        }
-      }
       const contextInfo = contenuto.extendedTextMessage?.contextInfo ||
         msg.message.extendedTextMessage?.contextInfo || {};
       const menzioni = Array.isArray(contextInfo.mentionedJid)
@@ -2317,15 +2248,11 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         payloadRisposta.mentions = [menzioni[0]];
       }
       try {
-        const invio = await sendMessageSafe(sock, destinazioneRisposta, payloadRisposta);
+        const invio = await sendMessageSafe(sock, chat, payloadRisposta);
         console.log("MESSAGGIO INVIATO:", invio?.key?.id || "ID non disponibile");
       } catch (sendError) {
         console.error("INVIO RISPOSTA FALLITO:", sendError?.message || sendError);
-        if (richiestaPrivata && isGroup) {
-          await sendMessageSafe(sock, chat, { text: "⚠️ Non sono riuscito a inviarti il messaggio privato. Aprimi in chat e scrivi !help, poi riprova." });
-        } else {
-          throw sendError;
-        }
+        throw sendError;
       }
 
     } catch (error) {
