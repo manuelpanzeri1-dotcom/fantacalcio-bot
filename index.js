@@ -2196,7 +2196,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         risposta = result.rowCount
           ? "📋 ULTIMI SCAMBI FANTAFULCHO\n\n" + result.rows.map(x =>
               "• " + x.player_name + ": " + x.seller + " → " + x.buyer +
-              (Number(x.credits_seller_paid) ? " | Cedente versa: " + x.credits_seller_paid : "") +\n              (Number(x.credits_seller_received) ? " | Cedente riceve: " + x.credits_seller_received : "") +
+              (Number(x.credits_seller_paid) ? " | Cedente versa: " + x.credits_seller_paid : "") +
+              (Number(x.credits_seller_received) ? " | Cedente riceve: " + x.credits_seller_received : "") +
               (x.operation_type ? " | " + x.operation_type : "") +
               (x.operation_date ? " | " + new Date(x.operation_date).toLocaleDateString("it-IT") : "")
             ).join("\n")
