@@ -53,6 +53,15 @@ async function createAuthState() {
 
   const creds = await read("creds", "main") || initAuthCreds();
 
+  // Serializza tutte le scritture auth: gli aggiornamenti Signal non devono
+  // sovrapporsi quando Baileys emette più eventi ravvicinati.
+  let authWriteQueue = Promise.resolve();
+  const enqueueAuthWrite = (operation) => {
+    const next = authWriteQueue.then(operation, operation);
+    authWriteQueue = next.catch(() => {});
+    return next;
+  };
+
   const state = {
     creds,
     keys: {
@@ -78,7 +87,7 @@ async function createAuthState() {
         return data;
       },
 
-      set: async (entries) => {
+      set: async (entries) => enqueueAuthWrite(async () => {
         for (const category of Object.keys(entries)) {
           const values = entries[category] || {};
 
@@ -101,11 +110,11 @@ async function createAuthState() {
             }
           }
         }
-      }
+      })
     }
   };
 
-  const saveCreds = async () => {
+  const saveCreds = async () => enqueueAuthWrite(async () => {
     await pool.query(
       `INSERT INTO whatsapp_auth (category, key_id, data)
        VALUES ('creds', 'main', $1::jsonb)
@@ -113,13 +122,40 @@ async function createAuthState() {
        DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`,
       [JSON.stringify(encode(creds))]
     );
-  };
+  });
 
   return { state, saveCreds };
 }
 
 let reconnectTimer;
 let stopping = false;
+
+// Una sola istanza può possedere la sessione WhatsApp condivisa su PostgreSQL.
+// Il client dedicato mantiene il lock advisory per tutta la vita del processo.
+let whatsappLockClient = null;
+let whatsappLockAcquired = false;
+const WHATSAPP_LOCK_ID = 731904226;
+
+async function acquireWhatsAppSingletonLock() {
+  if (whatsappLockAcquired) return true;
+  if (!whatsappLockClient) whatsappLockClient = await pool.connect();
+
+  const result = await whatsappLockClient.query(
+    "SELECT pg_try_advisory_lock($1::bigint) AS acquired",
+    [WHATSAPP_LOCK_ID]
+  );
+
+  whatsappLockAcquired = result.rows[0]?.acquired === true;
+  if (!whatsappLockAcquired) {
+    console.error("WHATSAPP NON AVVIATO: un'altra istanza possiede già la sessione condivisa.");
+    whatsappLockClient.release();
+    whatsappLockClient = null;
+    return false;
+  }
+
+  console.log("Lock singleton WhatsApp acquisito: questa istanza è l'unica autorizzata.");
+  return true;
+}
 
 // Limite comandi: 5 per persona in una finestra mobile di 3 minuti.
 // Dopo i primi due avvisi di superamento, il bot ignora in silenzio gli altri comandi fino al reset.
@@ -929,6 +965,9 @@ async function legendsWeeklySummary(sock) {
 
 async function startBot() {
   if (stopping) return;
+
+  const ownsWhatsAppSession = await acquireWhatsAppSingletonLock();
+  if (!ownsWhatsAppSession) return;
 
   await ensureLegendsSchema();
   await ensureV2Schema(pool);
@@ -2100,6 +2139,18 @@ process.on("SIGTERM", async () => {
   stopping = true;
   if (reconnectTimer) clearTimeout(reconnectTimer);
   if (globalThis.__legendsTimer) clearInterval(globalThis.__legendsTimer);
+  if (whatsappLockClient) {
+    try {
+      if (whatsappLockAcquired) {
+        await whatsappLockClient.query("SELECT pg_advisory_unlock($1::bigint)", [WHATSAPP_LOCK_ID]);
+      }
+    } catch (error) {
+      console.error("Errore rilascio lock WhatsApp:", error?.message || error);
+    }
+    whatsappLockClient.release();
+    whatsappLockClient = null;
+    whatsappLockAcquired = false;
+  }
   await pool.end();
   process.exit(0);
 });
