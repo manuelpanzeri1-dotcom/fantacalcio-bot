@@ -247,7 +247,7 @@ const MAX_AVVISI_LIMITE = 2;
 const OWNER_JID = (process.env.OWNER_JID || "").trim();
 const EASTER_EGG_COMMANDS = new Set([
   "!jamme ja", "!viva il duce", "!ritiro", "!mattia gay",
-  "!cambiaso out", "!67", "!@zitto"
+  "!cambiaso out", "!67", "!zitto"
 ]);
 
 async function ensureEasterEggSchema() {
@@ -303,7 +303,7 @@ function formatMatchScore(value) {
 function comandoRiconosciuto(comando) {
   const esatti = new Set([
     "!mattia gay",
-    "!@zitto",
+    "!zitto",
     "!jamme ja",
     "!viva il duce",
     "!ritiro",
@@ -337,7 +337,7 @@ function comandoRiconosciuto(comando) {
     "!giornale", "!pagelle", "!mvp", "!flop", "!record", "!casa", "!trasferta", "!trash", "!processo"
   ]);
 
-  return esatti.has(comando) || comando.startsWith("!missioni ") || comando.startsWith("!statistiche ") ||
+  return esatti.has(comando) || /^!zitto(?:\\s+.+)?$/.test(comando) || comando.startsWith("!missioni ") || comando.startsWith("!statistiche ") ||
     /^!rosa(?:\s|$)/.test(comando) ||
     /^!confronto(?:\s|$)/.test(comando) ||
     /^!collega\s+.+/.test(comando) ||
@@ -1294,7 +1294,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         // La risposta di cooldown è già stata preparata.
       } else if (v2Response !== null) {
         risposta = v2Response;
-      } else if (comando === "!@zitto") {
+      } else if (comando === "!zitto" || comando.startsWith("!zitto ")) {
         risposta = "Zitto, seguace di Maometto.";
       } else if (comando === "!viva il duce") {
         risposta = "COMBATTENTI DI TERRA DI MARE DEL'ARIA 🙋🙋🙋🙋";
@@ -1315,7 +1315,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "⚽ FANTAFULCHO\n\n" +
           "!bot - Controlla se sono online\n" +
           "!help - Mostra i comandi\n" +
-          "!@zitto - Easter egg\n" +
+          "!zitto @utente - Zittisci un utente menzionato\n" +
           "!privato <comando> - Ricevi la risposta in chat privata (es. !privato classifica)\n" +
           "!scambi - Mostra gli ultimi trasferimenti importati dal file Excel\n" +
           "!valutascambio Squadra 1: Giocatore | Squadra 2: Giocatore - Valuta uno scambio\n" +
@@ -2238,12 +2238,36 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
 
       let destinazioneRisposta = chat;
       if (richiestaPrivata && isGroup) {
-        const candidati = [...new Set([msg.key.participantAlt, msg.key.participant].filter(Boolean))];
+        const candidati = [...new Set([
+          msg.key.participantAlt,
+          msg.key.participant,
+          mittente
+        ].filter(value => typeof value === "string"))];
         let jidPrivato = candidati.find(jid => jid.endsWith("@s.whatsapp.net")) || null;
         const lidJid = candidati.find(jid => jid.endsWith("@lid")) || null;
 
-        // Nei gruppi con LID attivi, il numero reale può non essere presente
-        // direttamente nel message key: prova prima la rubrica LID di Baileys.
+        // Prima scelta: riutilizza il JID canonico del profilo Legends.
+        // I recap personali funzionano già perché vengono inviati a questo indirizzo.
+        try {
+          const profilo = await pool.query(
+            `SELECT whatsapp_jid
+             FROM legends_profiles
+             WHERE whatsapp_jid = ANY($1::text[])
+               AND (group_jid IS NULL OR group_jid = $2)
+             LIMIT 1`,
+            [candidati, chat]
+          );
+          const profiloJid = profilo.rows[0]?.whatsapp_jid;
+          if (typeof profiloJid === "string" &&
+              (profiloJid.endsWith("@s.whatsapp.net") || profiloJid.endsWith("@lid"))) {
+            jidPrivato = profiloJid;
+            console.log("[PRIVATO] Destinatario recuperato dal profilo Legends.");
+          }
+        } catch (profileError) {
+          console.warn("[PRIVATO] Ricerca profilo Legends non riuscita:", profileError?.message || profileError);
+        }
+
+        // Se non esiste un profilo collegato, prova la mappatura LID -> numero.
         if (!jidPrivato && lidJid) {
           try {
             const mapped = await sock.signalRepository?.lidMapping?.getPNForLID?.(lidJid);
@@ -2254,11 +2278,11 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
                 .find(value => typeof value === "string" && value.endsWith("@s.whatsapp.net")) || null;
             }
           } catch (mappingError) {
-            console.warn("Mappatura LID non disponibile:", mappingError?.message || mappingError);
+            console.warn("[PRIVATO] Mappatura LID non disponibile:", mappingError?.message || mappingError);
           }
         }
 
-        // Secondo tentativo: alcuni metadata di gruppo espongono sia LID sia numero.
+        // Ultimo tentativo: metadata del gruppo, che in alcune versioni espongono il numero.
         if (!jidPrivato && lidJid) {
           try {
             const metadata = await sock.groupMetadata(chat);
@@ -2268,11 +2292,11 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
             jidPrivato = [partecipante?.phoneNumber, partecipante?.jid, partecipante?.id]
               .find(value => typeof value === "string" && value.endsWith("@s.whatsapp.net")) || null;
           } catch (metadataError) {
-            console.warn("Lettura partecipanti gruppo non riuscita:", metadataError?.message || metadataError);
+            console.warn("[PRIVATO] Lettura partecipanti gruppo non riuscita:", metadataError?.message || metadataError);
           }
         }
 
-        // LID è un indirizzo WhatsApp valido: usalo solo come ultima possibilità.
+        // Se WhatsApp usa davvero il LID come JID della chat, lo conserva come ultima opzione.
         jidPrivato = jidPrivato || lidJid;
         if (jidPrivato) {
           destinazioneRisposta = jidPrivato;
@@ -2282,8 +2306,17 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           destinazioneRisposta = chat;
         }
       }
+      const contextInfo = contenuto.extendedTextMessage?.contextInfo ||
+        msg.message.extendedTextMessage?.contextInfo || {};
+      const menzioni = Array.isArray(contextInfo.mentionedJid)
+        ? [...new Set(contextInfo.mentionedJid.filter(Boolean))]
+        : [];
+      const payloadRisposta = { text: risposta };
+      if ((comando === "!zitto" || comando.startsWith("!zitto ")) && menzioni.length) {
+        payloadRisposta.mentions = menzioni;
+      }
       try {
-        const invio = await sendMessageSafe(sock, destinazioneRisposta, { text: risposta });
+        const invio = await sendMessageSafe(sock, destinazioneRisposta, payloadRisposta);
         console.log("MESSAGGIO INVIATO:", invio?.key?.id || "ID non disponibile");
       } catch (sendError) {
         console.error("INVIO RISPOSTA FALLITO:", sendError?.message || sendError);
