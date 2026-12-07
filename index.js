@@ -1333,8 +1333,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           continue;
         }
 
-        const durationText = testo.match(/(?:^|\\s)(\\d+(?:d|h|m|s)(?:\\d+(?:d|h|m|s))*)\\s*$/i)?.[1] || "";
-        const durationParts = durationText.match(/\\d+[dhms]/gi) || [];
+        const durationText = testo.match(/(?:^|\s)(\d+(?:d|h|m|s)(?:\d+(?:d|h|m|s))*)\s*$/i)?.[1] || "";
+        const durationParts = durationText.match(/\d+[dhms]/gi) || [];
         const durationValid = durationText.length > 0 &&
           durationParts.join("").toLowerCase() === durationText.toLowerCase();
         const durationMs = durationValid ? durationParts.reduce((total, part) => {
@@ -1361,7 +1361,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
             SET expires_at=EXCLUDED.expires_at,created_by=EXCLUDED.created_by,created_at=NOW()
           `, [chat, targetId, expiresAt, mittente]);
         }
-        const durationLabel = amount + (unit === "s" ? " secondi" : unit === "m" ? " minuti" : unit === "h" ? " ore" : " giorni");
+        const durationLabel = durationText;
         await sendMessageSafe(sock, chat, { text:
           "🔇 TIMEOUT ATTIVATO\n" + (target.notify || target.id) +
           " non potrà partecipare alla chat per " + durationLabel +
@@ -1506,7 +1506,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!soprannome <nome>  Imposta il soprannome\n" +
           "Collegamento diretto (proprietario): !collega @utente <squadra>\n" +
           "Gestione admin: !conferma <id>, !rifiuta <id>, !legends attiva/disattiva/aggiorna\n" +
-          "!timeout @utente 10m  Sospende un partecipante (1m-7d)\n" +
+          "!time out @utente 30m  Sospende un partecipante (10s-7d)\n" +
+          "!timeout @utente 2h30m  Alias con durata composta\n" +
           "!untimeout @utente  Rimuove il timeout\n\n" +
           "🎭 EASTER EGG\n" +
           "!zitto @utente  Risposta con menzione\n" +
