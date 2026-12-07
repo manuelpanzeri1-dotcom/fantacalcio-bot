@@ -1333,17 +1333,22 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           continue;
         }
 
-        const durationMatch = testo.match(/\s(\d+)\s*(s|m|h|d)\s*$/i);
-        if (!durationMatch) {
-          await sendMessageSafe(sock, chat, { text: "Formato: !timeout @utente 10m\nDurate: 1m, 30m, 2h, 1d (massimo 7 giorni)." });
+        const durationText = testo.match(/(?:^|\\s)(\\d+(?:d|h|m|s)(?:\\d+(?:d|h|m|s))*)\\s*$/i)?.[1] || "";
+        const durationParts = durationText.match(/\\d+[dhms]/gi) || [];
+        const durationValid = durationText.length > 0 &&
+          durationParts.join("").toLowerCase() === durationText.toLowerCase();
+        const durationMs = durationValid ? durationParts.reduce((total, part) => {
+          const value = Number(part.slice(0, -1));
+          const unit = part.slice(-1).toLowerCase();
+          const multiplier = { s: 1000, m: 60000, h: 3600000, d: 86400000 }[unit];
+          return total + value * multiplier;
+        }, 0) : 0;
+        if (!durationValid) {
+          await sendMessageSafe(sock, chat, { text: "Formato: !time out @utente 30m\\nDurate: 10m, 1h, 2h30m, 1d (massimo 7 giorni)." });
           continue;
         }
-        const amount = Number(durationMatch[1]);
-        const unit = durationMatch[2].toLowerCase();
-        const multiplier = { s: 1000, m: 60000, h: 3600000, d: 86400000 }[unit];
-        const durationMs = amount * multiplier;
-        if (!Number.isSafeInteger(amount) || amount < 1 || durationMs < 60000 || durationMs > 7 * 86400000) {
-          await sendMessageSafe(sock, chat, { text: "Durata non valida. Usa almeno 1 minuto e al massimo 7 giorni, per esempio 10m, 2h o 1d." });
+        if (!Number.isSafeInteger(durationMs) || durationMs < 10000 || durationMs > 7 * 86400000) {
+          await sendMessageSafe(sock, chat, { text: "Durata non valida. Usa almeno 10 secondi e al massimo 7 giorni, per esempio 10m, 2h30m o 1d." });
           continue;
         }
         const expiresAt = new Date(Date.now() + durationMs);
