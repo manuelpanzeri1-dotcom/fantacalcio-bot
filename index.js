@@ -1162,12 +1162,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
          /\.xlsx$/i.test(documentMessage.fileName || "")));
       if (isXlsx) {
         if (isGroup && !(await isAuthorizedBotGroup(chat))) continue;
-        const senderJid = isGroup ? (msg.key.participantAlt || msg.key.participant || "") : chat;
-        const isOwnerSender = Boolean(OWNER_JID && [chat,msg.key.participant,msg.key.participantAlt].includes(OWNER_JID));
-        if (isPrivate && !isOwnerSender) {
-          await sendMessageSafe(sock, chat, { text: "Per sicurezza, invia il file Excel nel gruppo Fantafulcho autorizzato." });
-          continue;
-        }
+        const senderJid = msg.key.participantAlt || msg.key.participant || "";
         try {
           const buffer = await downloadMediaMessage(msg, "buffer", {}, {
             logger, reuploadRequest: sock.updateMediaMessage
