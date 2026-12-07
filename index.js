@@ -250,6 +250,19 @@ const EASTER_EGG_COMMANDS = new Set([
   "!cambiaso out", "!67", "!zitto"
 ]);
 
+async function ensureTimeoutSchema() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS group_timeouts (
+      group_jid TEXT NOT NULL,
+      participant_jid TEXT NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      created_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (group_jid, participant_jid)
+    )
+  `);
+}
+
 async function ensureEasterEggSchema() {
   await pool.query(`
     CREATE TABLE IF NOT EXISTS easter_egg_cooldowns (
@@ -333,11 +346,13 @@ function comandoRiconosciuto(comando) {
     "!classificatrofei",
     "!eventi",
     "!attiva-gruppo",
+    "!timeout", "!time out", "!untimeout",
     "!scambi", "!valutascambio", "!consigliascambio",
     "!giornale", "!pagelle", "!mvp", "!flop", "!record", "!casa", "!trasferta", "!trash", "!processo"
   ]);
 
   return esatti.has(comando) || /^!zitto(?:\s+.+)?$/.test(comando) || comando.startsWith("!missioni ") || comando.startsWith("!statistiche ") ||
+    /^!timeout\s+.+$/.test(comando) || /^!time\s+out\s+.+$/.test(comando) || /^!untimeout\s+.+$/.test(comando) ||
     /^!rosa(?:\s|$)/.test(comando) ||
     /^!confronto(?:\s|$)/.test(comando) ||
     /^!collega\s+.+/.test(comando) ||
@@ -1057,6 +1072,7 @@ async function startBot() {
   await ensureLegendsSchema();
   await ensureV2Schema(pool);
   await ensureEasterEggSchema();
+  await ensureTimeoutSchema();
   const { state, saveCreds } = await createAuthState();
 
   // WhatsApp ha iniziato a rifiutare con HTTP 405 la versione pubblicata
@@ -1156,6 +1172,41 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         msg.message.viewOnceMessage?.message ||
         msg.message;
 
+      // Timeout applicato dal bot: WhatsApp non offre il mute individuale nativo.
+      // Se il partecipante scrive durante il timeout, il bot elimina il messaggio.
+      if (!msg.key.fromMe && await isAuthorizedBotGroup(chat)) {
+        const senderForTimeout = msg.key.participantAlt || msg.key.participant || "";
+        if (senderForTimeout) {
+          const activeTimeout = await pool.query(
+            "SELECT expires_at FROM group_timeouts WHERE group_jid=$1 AND participant_jid=$2 AND expires_at>NOW()",
+            [chat, senderForTimeout]
+          );
+          if (activeTimeout.rowCount) {
+            let senderIsAdmin = false;
+            try {
+              const metadata = await sock.groupMetadata(chat);
+              const normalizedSender = senderForTimeout.split("@")[0].split(":")[0];
+              const participant = metadata.participants.find(p =>
+                p.id === senderForTimeout ||
+                p.id?.split("@")[0].split(":")[0] === normalizedSender ||
+                p.lid === senderForTimeout
+              );
+              senderIsAdmin = Boolean(participant && (participant.admin === "admin" || participant.admin === "superadmin"));
+            } catch (error) {
+              console.error("Verifica admin durante timeout fallita:", error?.message || error);
+            }
+            if (!senderIsAdmin) {
+              try {
+                await sock.sendMessage(chat, { delete: msg.key });
+              } catch (error) {
+                console.error("Eliminazione messaggio durante timeout fallita. Verifica che il bot sia admin:", error?.message || error);
+              }
+              continue;
+            }
+          }
+        }
+      }
+
       const documentMessage = contenuto.documentMessage;
       const isXlsx = Boolean(documentMessage &&
         (/spreadsheetml\.sheet/i.test(documentMessage.mimetype || "") ||
@@ -1217,7 +1268,99 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       }
 
       if (isGroup && !(await isAuthorizedBotGroup(chat))) continue;
-      // I comandi ordinari sono disponibili anche nella chat privata del bot.
+
+      if (/^!(?:timeout|time\s+out)\s+/i.test(testo) || /^!untimeout\s+/i.test(testo)) {
+        const contextInfo = contenuto.extendedTextMessage?.contextInfo ||
+          msg.message.extendedTextMessage?.contextInfo || {};
+        const mentions = Array.isArray(contextInfo.mentionedJid)
+          ? [...new Set(contextInfo.mentionedJid.filter(Boolean))]
+          : [];
+        let metadata;
+        try {
+          metadata = await sock.groupMetadata(chat);
+        } catch (error) {
+          await sendMessageSafe(sock, chat, { text: "Non riesco a verificare i permessi del gruppo. Riprova tra poco." });
+          continue;
+        }
+        const senderParticipant = metadata.participants.find(p =>
+          p.id === mittente || p.id?.split("@")[0].split(":")[0] === mittente.split("@")[0].split(":")[0]
+        );
+        if (!senderParticipant || (senderParticipant.admin !== "admin" && senderParticipant.admin !== "superadmin")) {
+          await sendMessageSafe(sock, chat, { text: "⛔ Solo gli amministratori del gruppo possono usare i timeout." });
+          continue;
+        }
+        const botJids = [sock.user?.id, sock.user?.lid].filter(Boolean);
+        const botParticipant = metadata.participants.find(p =>
+          botJids.some(jid => p.id === jid || p.id?.split("@")[0].split(":")[0] === jid.split("@")[0].split(":")[0])
+        );
+        if (!botParticipant || (botParticipant.admin !== "admin" && botParticipant.admin !== "superadmin")) {
+          await sendMessageSafe(sock, chat, { text: "⚠️ Per applicare i timeout devo essere amministratore del gruppo, così posso eliminare i messaggi della persona durante la sospensione." });
+          continue;
+        }
+        if (mentions.length !== 1) {
+          await sendMessageSafe(sock, chat, { text: "Menziona una sola persona direttamente nel messaggio.\nEsempio: !timeout @utente 10m\nPer togliere il timeout: !untimeout @utente" });
+          continue;
+        }
+        const targetJid = mentions[0];
+        const target = metadata.participants.find(p =>
+          p.id === targetJid || p.lid === targetJid ||
+          p.id?.split("@")[0].split(":")[0] === targetJid.split("@")[0].split(":")[0]
+        );
+        if (!target) {
+          await sendMessageSafe(sock, chat, { text: "La persona menzionata non risulta in questo gruppo." });
+          continue;
+        }
+        if (target.admin === "admin" || target.admin === "superadmin") {
+          await sendMessageSafe(sock, chat, { text: "Non posso mettere in timeout un amministratore del gruppo." });
+          continue;
+        }
+        if (targetJid === mittente || target.id === mittente) {
+          await sendMessageSafe(sock, chat, { text: "Non puoi mettere in timeout te stesso." });
+          continue;
+        }
+
+        if (/^!untimeout\s+/i.test(testo)) {
+          const removed = await pool.query(
+            "DELETE FROM group_timeouts WHERE group_jid=$1 AND participant_jid=$2",
+            [chat, target.id || targetJid]
+          );
+          await sendMessageSafe(sock, chat, { text: removed.rowCount
+            ? "🔓 Timeout rimosso. " + (target.notify || target.id) + " può scrivere di nuovo."
+            : "Questa persona non aveva un timeout attivo."
+          });
+          continue;
+        }
+
+        const durationMatch = testo.match(/\s(\d+)\s*(s|m|h|d)\s*$/i);
+        if (!durationMatch) {
+          await sendMessageSafe(sock, chat, { text: "Formato: !timeout @utente 10m\nDurate: 1m, 30m, 2h, 1d (massimo 7 giorni)." });
+          continue;
+        }
+        const amount = Number(durationMatch[1]);
+        const unit = durationMatch[2].toLowerCase();
+        const multiplier = { s: 1000, m: 60000, h: 3600000, d: 86400000 }[unit];
+        const durationMs = amount * multiplier;
+        if (!Number.isSafeInteger(amount) || amount < 1 || durationMs < 60000 || durationMs > 7 * 86400000) {
+          await sendMessageSafe(sock, chat, { text: "Durata non valida. Usa almeno 1 minuto e al massimo 7 giorni, per esempio 10m, 2h o 1d." });
+          continue;
+        }
+        const expiresAt = new Date(Date.now() + durationMs);
+        await pool.query(`
+          INSERT INTO group_timeouts(group_jid,participant_jid,expires_at,created_by)
+          VALUES ($1,$2,$3,$4)
+          ON CONFLICT (group_jid,participant_jid) DO UPDATE
+          SET expires_at=EXCLUDED.expires_at,created_by=EXCLUDED.created_by,created_at=NOW()
+        `, [chat, target.id || targetJid, expiresAt, mittente]);
+        const durationLabel = amount + (unit === "s" ? " secondi" : unit === "m" ? " minuti" : unit === "h" ? " ore" : " giorni");
+        await sendMessageSafe(sock, chat, { text:
+          "🔇 TIMEOUT ATTIVATO\n" + (target.notify || target.id) +
+          " non potrà partecipare alla chat per " + durationLabel +
+          ". I suoi messaggi verranno eliminati automaticamente fino alla scadenza."
+        });
+        continue;
+      }
+
+      // I comandi ordinari sono disponibili solo nel gruppo Fantafulcho autorizzato.
 
       // I messaggi che iniziano con ! ma non corrispondono a un comando noto non consumano quota.
       if (!comandoRiconosciuto(comando)) {
@@ -1352,7 +1495,9 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!eventi  I tuoi ultimi eventi\n" +
           "!soprannome <nome>  Imposta il soprannome\n" +
           "Collegamento diretto (proprietario): !collega @utente <squadra>\n" +
-          "Gestione admin: !conferma <id>, !rifiuta <id>, !legends attiva/disattiva/aggiorna\n\n" +
+          "Gestione admin: !conferma <id>, !rifiuta <id>, !legends attiva/disattiva/aggiorna\n" +
+          "!timeout @utente 10m  Sospende un partecipante (1m-7d)\n" +
+          "!untimeout @utente  Rimuove il timeout\n\n" +
           "🎭 EASTER EGG\n" +
           "!zitto @utente  Risposta con menzione\n" +
           "!jamme ja  |  !viva il duce  |  !ritiro  |  !mattia gay\n" +
