@@ -1284,6 +1284,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           await sendMessageSafe(sock, chat, { text: "⛔ Solo il proprietario del bot può gestire il silenzio del bot." });
           continue;
         }
+        if (!(await isAuthorizedBotGroup(chat))) continue;
         const contextInfo = contenuto.extendedTextMessage?.contextInfo ||
           msg.message.extendedTextMessage?.contextInfo || {};
         const mentions = Array.isArray(contextInfo.mentionedJid)
