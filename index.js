@@ -261,6 +261,15 @@ async function ensureTimeoutSchema() {
       PRIMARY KEY (group_jid, participant_jid)
     )
   `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS group_bot_silences (
+      group_jid TEXT NOT NULL,
+      participant_jid TEXT NOT NULL,
+      created_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      PRIMARY KEY (group_jid, participant_jid)
+    )
+  `);
 }
 
 async function ensureEasterEggSchema() {
@@ -346,12 +355,14 @@ function comandoRiconosciuto(comando) {
     "!classificatrofei",
     "!eventi",
     "!attiva-gruppo",
+    "!botmute", "!botunmute",
     "!timeout", "!time out", "!untimeout",
     "!scambi", "!valutascambio", "!consigliascambio",
     "!giornale", "!pagelle", "!mvp", "!flop", "!record", "!casa", "!trasferta", "!trash", "!processo"
   ]);
 
   return esatti.has(comando) || /^!zitto(?:\s+.+)?$/.test(comando) || comando.startsWith("!missioni ") || comando.startsWith("!statistiche ") ||
+    /^!botmute\s+.+$/.test(comando) || /^!botunmute\s+.+$/.test(comando) ||
     /^!timeout\s+.+$/.test(comando) || /^!time\s+out\s+.+$/.test(comando) || /^!untimeout\s+.+$/.test(comando) ||
     /^!rosa(?:\s|$)/.test(comando) ||
     /^!confronto(?:\s|$)/.test(comando) ||
@@ -1259,6 +1270,71 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       const mittentiPossibili = [...new Set([msg.key.participant, msg.key.participantAlt].filter(Boolean))];
       const ownerMatch = Boolean(OWNER_JID && (mittentiPossibili.includes(OWNER_JID) || chat === OWNER_JID));
 
+      if (!ownerMatch) {
+        const senderIds = [...new Set([...mittentiPossibili, mittente].filter(Boolean))];
+        const silenced = await pool.query(
+          "SELECT 1 FROM group_bot_silences WHERE group_jid=$1 AND participant_jid=ANY($2::text[]) LIMIT 1",
+          [chat, senderIds]
+        );
+        if (silenced.rowCount) continue;
+      }
+
+      if (/^!bot(?:un)?mute\s+/i.test(testo)) {
+        if (!ownerMatch) {
+          await sendMessageSafe(sock, chat, { text: "⛔ Solo il proprietario del bot può gestire il silenzio del bot." });
+          continue;
+        }
+        const contextInfo = contenuto.extendedTextMessage?.contextInfo ||
+          msg.message.extendedTextMessage?.contextInfo || {};
+        const mentions = Array.isArray(contextInfo.mentionedJid)
+          ? [...new Set(contextInfo.mentionedJid.filter(Boolean))]
+          : [];
+        if (mentions.length !== 1) {
+          await sendMessageSafe(sock, chat, { text: "Menziona una sola persona. Usa !botmute @utente oppure !botunmute @utente." });
+          continue;
+        }
+        let metadata;
+        try { metadata = await sock.groupMetadata(chat); }
+        catch (error) {
+          await sendMessageSafe(sock, chat, { text: "Non riesco a verificare i partecipanti del gruppo. Riprova." });
+          continue;
+        }
+        const targetJid = mentions[0];
+        const target = metadata.participants.find(p =>
+          p.id === targetJid || p.lid === targetJid || p.phoneNumber === targetJid ||
+          p.id?.split("@")[0].split(":")[0] === targetJid.split("@")[0].split(":")[0]
+        );
+        if (!target) {
+          await sendMessageSafe(sock, chat, { text: "La persona menzionata non risulta in questo gruppo." });
+          continue;
+        }
+        const targetIds = [...new Set([target.id, target.lid, target.phoneNumber, targetJid].filter(Boolean))];
+        if (/^!botunmute\s+/i.test(testo)) {
+          const removed = await pool.query(
+            "DELETE FROM group_bot_silences WHERE group_jid=$1 AND participant_jid=ANY($2::text[])",
+            [chat, targetIds]
+          );
+          await sendMessageSafe(sock, chat, { text: removed.rowCount
+            ? "🔊 Silenzio del bot rimosso: " + (target.notify || target.id) + " può usare di nuovo i comandi."
+            : "Questa persona non era nella lista del silenzio del bot."
+          });
+        } else {
+          for (const targetId of targetIds) {
+            await pool.query(`
+              INSERT INTO group_bot_silences(group_jid,participant_jid,created_by)
+              VALUES ($1,$2,$3)
+              ON CONFLICT (group_jid,participant_jid) DO UPDATE
+              SET created_by=EXCLUDED.created_by,created_at=NOW()
+            `, [chat, targetId, mittente]);
+          }
+          await sendMessageSafe(sock, chat, { text:
+            "🤫 SILENZIO BOT ATTIVATO\n" + (target.notify || target.id) +
+            " potrà continuare a scrivere, ma il bot ignorerà i suoi comandi e le sue richieste in questo gruppo."
+          });
+        }
+        continue;
+      }
+
       if (comando === "!attiva-gruppo") {
         if (!ownerMatch || !isGroup) continue;
         await pool.query(`INSERT INTO bot_authorized_group(id,group_jid,updated_at)
@@ -1508,7 +1584,9 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "Gestione admin: !conferma <id>, !rifiuta <id>, !legends attiva/disattiva/aggiorna\n" +
           "!time out @utente 30m  Sospende un partecipante (10s-7d)\n" +
           "!timeout @utente 2h30m  Alias con durata composta\n" +
-          "!untimeout @utente  Rimuove il timeout\n\n" +
+          "!untimeout @utente  Rimuove il timeout\n" +
+          "!botmute @utente  Il bot ignora i comandi di quella persona\n" +
+          "!botunmute @utente  Riattiva le risposte del bot\n\n" +
           "🎭 EASTER EGG\n" +
           "!zitto @utente  Risposta con menzione\n" +
           "!jamme ja  |  !viva il duce  |  !ritiro  |  !mattia gay\n" +
