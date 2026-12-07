@@ -1175,11 +1175,11 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       // Timeout applicato dal bot: WhatsApp non offre il mute individuale nativo.
       // Se il partecipante scrive durante il timeout, il bot elimina il messaggio.
       if (!msg.key.fromMe && await isAuthorizedBotGroup(chat)) {
-        const senderForTimeout = msg.key.participantAlt || msg.key.participant || "";
-        if (senderForTimeout) {
+        const timeoutSenderIds = [...new Set([msg.key.participantAlt, msg.key.participant].filter(Boolean))];
+        if (timeoutSenderIds.length) {
           const activeTimeout = await pool.query(
-            "SELECT expires_at FROM group_timeouts WHERE group_jid=$1 AND participant_jid=$2 AND expires_at>NOW()",
-            [chat, senderForTimeout]
+            "SELECT expires_at FROM group_timeouts WHERE group_jid=$1 AND participant_jid=ANY($2::text[]) AND expires_at>NOW() LIMIT 1",
+            [chat, timeoutSenderIds]
           );
           if (activeTimeout.rowCount) {
             let senderIsAdmin = false;
@@ -1320,9 +1320,10 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         }
 
         if (/^!untimeout\s+/i.test(testo)) {
+          const targetIds = [...new Set([target.id, target.lid, target.phoneNumber, targetJid].filter(Boolean))];
           const removed = await pool.query(
-            "DELETE FROM group_timeouts WHERE group_jid=$1 AND participant_jid=$2",
-            [chat, target.id || targetJid]
+            "DELETE FROM group_timeouts WHERE group_jid=$1 AND participant_jid=ANY($2::text[])",
+            [chat, targetIds]
           );
           await sendMessageSafe(sock, chat, { text: removed.rowCount
             ? "🔓 Timeout rimosso. " + (target.notify || target.id) + " può scrivere di nuovo."
@@ -1345,12 +1346,15 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           continue;
         }
         const expiresAt = new Date(Date.now() + durationMs);
-        await pool.query(`
-          INSERT INTO group_timeouts(group_jid,participant_jid,expires_at,created_by)
-          VALUES ($1,$2,$3,$4)
-          ON CONFLICT (group_jid,participant_jid) DO UPDATE
-          SET expires_at=EXCLUDED.expires_at,created_by=EXCLUDED.created_by,created_at=NOW()
-        `, [chat, target.id || targetJid, expiresAt, mittente]);
+        const targetIds = [...new Set([target.id, target.lid, target.phoneNumber, targetJid].filter(Boolean))];
+        for (const targetId of targetIds) {
+          await pool.query(`
+            INSERT INTO group_timeouts(group_jid,participant_jid,expires_at,created_by)
+            VALUES ($1,$2,$3,$4)
+            ON CONFLICT (group_jid,participant_jid) DO UPDATE
+            SET expires_at=EXCLUDED.expires_at,created_by=EXCLUDED.created_by,created_at=NOW()
+          `, [chat, targetId, expiresAt, mittente]);
+        }
         const durationLabel = amount + (unit === "s" ? " secondi" : unit === "m" ? " minuti" : unit === "h" ? " ore" : " giorni");
         await sendMessageSafe(sock, chat, { text:
           "🔇 TIMEOUT ATTIVATO\n" + (target.notify || target.id) +
