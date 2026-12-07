@@ -1148,8 +1148,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       const chat = msg.key.remoteJid;
 
       const isGroup = Boolean(chat?.endsWith("@g.us"));
-      const isPrivate = Boolean(chat?.endsWith("@s.whatsapp.net") || chat?.endsWith("@lid"));
-      if (!isGroup && !isPrivate) continue;
+      // Il bot non deve elaborare né rispondere alle chat private: opera solo nei gruppi.
+      if (!isGroup) continue;
 
       const contenuto =
         msg.message.ephemeralMessage?.message ||
