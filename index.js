@@ -1344,7 +1344,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           return total + value * multiplier;
         }, 0) : 0;
         if (!durationValid) {
-          await sendMessageSafe(sock, chat, { text: "Formato: !time out @utente 30m\\nDurate: 10m, 1h, 2h30m, 1d (massimo 7 giorni)." });
+          await sendMessageSafe(sock, chat, { text: "Formato: !time out @utente 30m\nDurate: 10m, 1h, 2h30m, 1d (massimo 7 giorni)." });
           continue;
         }
         if (!Number.isSafeInteger(durationMs) || durationMs < 10000 || durationMs > 7 * 86400000) {
