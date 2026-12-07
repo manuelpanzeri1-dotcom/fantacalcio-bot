@@ -1185,11 +1185,12 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
             let senderIsAdmin = false;
             try {
               const metadata = await sock.groupMetadata(chat);
-              const normalizedSender = senderForTimeout.split("@")[0].split(":")[0];
+              const normalizedSenders = timeoutSenderIds.map(jid => jid.split("@")[0].split(":")[0]);
               const participant = metadata.participants.find(p =>
-                p.id === senderForTimeout ||
-                p.id?.split("@")[0].split(":")[0] === normalizedSender ||
-                p.lid === senderForTimeout
+                timeoutSenderIds.includes(p.id) ||
+                timeoutSenderIds.includes(p.lid) ||
+                normalizedSenders.includes(p.id?.split("@")[0].split(":")[0]) ||
+                normalizedSenders.includes(p.phoneNumber?.split("@")[0].split(":")[0])
               );
               senderIsAdmin = Boolean(participant && (participant.admin === "admin" || participant.admin === "superadmin"));
             } catch (error) {
