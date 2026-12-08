@@ -273,6 +273,11 @@ export async function importTransfersFromXlsx(pool, buffer, importedBy) {
     const seasonId = season.rows[0].id;
     const teamsResult = await client.query("SELECT id,name FROM teams WHERE season_id=$1 AND is_active=TRUE", [seasonId]);
     const teams = new Map(teamsResult.rows.map(t => [norm(t.name), t]));
+    // Congela la prima rosa disponibile per tutte le squadre prima di applicare
+    // qualsiasi scambio, non soltanto per le due squadre coinvolte nella prima riga.
+    for (const team of teamsResult.rows) {
+      await preserveInitialRoster(client, seasonId, team.id, team.name);
+    }
     const teamFor = name => {
       const team = teams.get(norm(name));
       if (!team) throw new Error("Riga: squadra non riconosciuta nel file: " + name + ".");
