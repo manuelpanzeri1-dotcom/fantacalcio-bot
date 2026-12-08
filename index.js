@@ -1253,10 +1253,11 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
             const result = await importTransfersFromXlsx(pool, buffer, senderJid);
             await sendMessageSafe(sock, chat, { text:
               "✅ IMPORTAZIONE SCAMBI COMPLETATA\\n" +
-              "Nuovi trasferimenti: " + result.imported + "\\n" +
+              "Nuovi scambi importati: " + result.imported + "\\n" +
+              "Calciatori spostati: " + (result.playersMoved || result.imported) + "\\n" +
               "Già registrati: " + result.duplicates + "\\n" +
               "Righe non confermate/vuote: " + result.ignored + "\\n\\n" +
-              "Le rose attuali sono state aggiornate. Usa !scambi per lo storico."
+              "Le rose attuali sono state aggiornate e le rose iniziali conservate come riferimento. Usa !scambi per lo storico."
             });
           }
         } catch (error) {
