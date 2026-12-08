@@ -6,7 +6,7 @@
   "main": "index.js",
   "scripts": {
     "start": "node index.js",
-    "check": "node --check index.js && node --check src/fantafulcho-v2.js && node --check src/transfers.js && node --check src/xlsx-reader.js && node --check src/league-import.js"
+    "check": "for f in index.js src/fantafulcho-v2.js src/transfers.js src/xlsx-reader.js src/league-import.js; do echo CHECK:$f; node --check \"$f\" || exit 1; done"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^6.7.18",
