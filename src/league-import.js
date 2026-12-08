@@ -45,7 +45,9 @@ function rowsForSheet(buffer, kind) {
     try {
       findHeaderRow(rows, kind);
       return { name, rows };
-    } catch {}
+    } catch {
+      if (kind === "calendar" && parseLegheGridCalendar(rows)) return { name, rows };
+    }
   }
   return null;
 }
