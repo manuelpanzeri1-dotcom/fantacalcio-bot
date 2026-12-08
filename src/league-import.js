@@ -65,7 +65,7 @@ function findHeaderRow(rows, kind) {
 }
 function parseLegheGridCalendar(rows) {
   const parsed = [];
-  const heading = /^\\s*(\\d+)\\s*[ª°º]?\\s*giornata\\s+lega\\s*$/i;
+  const heading = /^\s*(\d+)\s*[ª°º]?\s*giornata\s+lega\s*$/i;
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i] || [];
     for (const start of [0, 6]) {
