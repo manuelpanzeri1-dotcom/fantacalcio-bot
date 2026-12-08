@@ -74,7 +74,7 @@ export function readXlsxSheet(buffer, wantedSheet) {
     const a = attributes(match[0]); relationshipMap[a.Id] = a.Target;
   }
   let sheetPath = null;
-  return [...workbook.matchAll(/<sheet[^>]*>/g)].map(match => attributes(match[0]).name).filter(Boolean);
+  for (const match of workbook.matchAll(/<sheet\\b[^>]*\\/?\\s*>/g)) {
     const a = attributes(match[0]);
     if (String(a.name || "").trim().toLowerCase() === wantedSheet.toLowerCase()) {
       const target = relationshipMap[a["r:id"]];
