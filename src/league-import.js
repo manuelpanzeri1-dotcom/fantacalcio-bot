@@ -61,7 +61,38 @@ function findHeaderRow(rows, kind) {
     ? "Non riconosco le intestazioni del calendario: servono Giornata, Casa e Trasferta."
     : "Non riconosco le intestazioni della classifica: servono Squadra, Posizione e Punti.");
 }
+function parseLegheGridCalendar(rows) {
+  const parsed = [];
+  const heading = /^\\s*(\\d+)\\s*[ª°º]?\\s*giornata\\s+lega\\s*$/i;
+  for (let i = 0; i < rows.length; i++) {
+    const row = rows[i] || [];
+    for (const start of [0, 6]) {
+      const match = String(cell(row, start)).match(heading);
+      if (!match) continue;
+      const round = Number(match[1]);
+      for (let offset = 1; offset <= 5 && i + offset < rows.length; offset++) {
+        const data = rows[i + offset] || [];
+        const home = String(cell(data, start)).trim();
+        const away = String(cell(data, start + 3)).trim();
+        if (!home && !away) continue;
+        if (!home || !away) throw new Error("Calendario Leghe, giornata " + round + ": partita incompleta.");
+        const resultText = String(cell(data, start + 4)).trim();
+        const score = scorePair(data, -1, -1, start + 4);
+        const homeFp = number(cell(data, start + 1));
+        const awayFp = number(cell(data, start + 2));
+        parsed.push({
+          row: i + offset + 1, round, home, away, score,
+          homeFp: score ? homeFp : null,
+          awayFp: score ? awayFp : null
+        });
+      }
+    }
+  }
+  return parsed.length ? parsed : null;
+}
 function parseCalendar(rows) {
+  const legheGrid = parseLegheGridCalendar(rows);
+  if (legheGrid) return legheGrid;
   if (!rows.length) throw new Error("Il foglio calendario è vuoto.");
   const headerRow = findHeaderRow(rows, "calendar");
   const headers = rows[headerRow].map(norm);
