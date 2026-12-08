@@ -1572,6 +1572,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!forma  Forma recente delle squadre\n" +
           "!casa / !trasferta  Rendimento casa e trasferta\n" +
           "!analisirosa [squadra]  Analisi rosa con AI\n\n" +
+          "📥 AGGIORNAMENTO DATI\\n" +
+          "Invia nel gruppo un Excel Leghe con il foglio Calendario o Classifica: il bot lo riconosce e aggiorna i dati.\\n\\n" +
           "🔄 MERCATO E SCAMBI\n" +
           "!scambi  Ultimi trasferimenti dal file Excel\n" +
           "!valutascambio Squadra 1: Giocatore | Squadra 2: Giocatore\n" +
