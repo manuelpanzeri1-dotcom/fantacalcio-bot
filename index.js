@@ -16,6 +16,7 @@ import pg from "pg";
 import http from "node:http";
 import { ensureV2Schema, sendAutomaticGazzetta, handleV2Command } from "./src/fantafulcho-v2.js";
 import { importTransfersFromXlsx, listRecentTransfers } from "./src/transfers.js";
+import { importLeagueXlsx } from "./src/league-import.js";
 
 const { Pool } = pg;
 
@@ -1233,15 +1234,30 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           if (!Buffer.isBuffer(buffer) || buffer.length > 10 * 1024 * 1024) {
             throw new Error("File non valido oppure superiore al limite di 10 MB.");
           }
-          await sendMessageSafe(sock, chat, { text: "📥 File Excel ricevuto. Controllo il foglio SCAMBI..." });
-          const result = await importTransfersFromXlsx(pool, buffer, senderJid);
-          await sendMessageSafe(sock, chat, { text:
-            "✅ IMPORTAZIONE SCAMBI COMPLETATA\n" +
-            "Nuovi trasferimenti: " + result.imported + "\n" +
-            "Già registrati: " + result.duplicates + "\n" +
-            "Righe non confermate/vuote: " + result.ignored + "\n\n" +
-            "Le rose attuali sono state aggiornate. Usa !scambi per lo storico."
-          });
+          await sendMessageSafe(sock, chat, { text: "📥 File Excel ricevuto. Riconosco il contenuto e controllo i dati..." });
+          const leagueResult = await importLeagueXlsx(pool, buffer, senderJid);
+          if (leagueResult) {
+            const details = [];
+            if (leagueResult.calendarSheet) details.push(
+              "Partite nuove: " + leagueResult.matchesInserted + "\\nPartite aggiornate: " + leagueResult.matchesUpdated
+            );
+            if (leagueResult.standingsSheet) details.push(
+              "Righe classifica importate: " + leagueResult.standingsInserted
+            );
+            await sendMessageSafe(sock, chat, { text:
+              "✅ AGGIORNAMENTO LEGA COMPLETATO\\n" + details.join("\\n") +
+              "\\n\\nI dati sono stati salvati. Usa !classifica, !calendario e !giornale per consultarli."
+            });
+          } else {
+            const result = await importTransfersFromXlsx(pool, buffer, senderJid);
+            await sendMessageSafe(sock, chat, { text:
+              "✅ IMPORTAZIONE SCAMBI COMPLETATA\\n" +
+              "Nuovi trasferimenti: " + result.imported + "\\n" +
+              "Già registrati: " + result.duplicates + "\\n" +
+              "Righe non confermate/vuote: " + result.ignored + "\\n\\n" +
+              "Le rose attuali sono state aggiornate. Usa !scambi per lo storico."
+            });
+          }
         } catch (error) {
           console.error("Import XLSX fallito:", error?.message || error);
           await sendMessageSafe(sock, chat, { text: "⚠️ Importazione non eseguita: " + (error?.message || "errore nel file") + "\nNessun trasferimento è stato salvato." });
