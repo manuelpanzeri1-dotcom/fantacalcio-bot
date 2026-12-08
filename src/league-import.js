@@ -46,14 +46,14 @@ function rowsForSheet(buffer, names) {
 function parseCalendar(rows) {
   if (!rows.length) throw new Error("Il foglio calendario è vuoto.");
   const headers = rows[0].map(norm);
-  const cRound = required(headers, ["Giornata", "N. giornata", "Turno", "Round"], "Giornata");
-  const cHome = required(headers, ["Casa", "Squadra casa", "In casa", "Home", "Squadra 1"], "Squadra casa");
-  const cAway = required(headers, ["Trasferta", "Squadra ospite", "Fuori casa", "Away", "Squadra 2"], "Squadra ospite");
-  const cHomeGoals = pick(headers, ["Gol casa", "Gol fatti casa", "Reti casa", "Home goals"]);
-  const cAwayGoals = pick(headers, ["Gol trasferta", "Gol ospite", "Reti trasferta", "Away goals"]);
-  const cResult = pick(headers, ["Risultato", "Esito", "Score"]);
-  const cHomeFp = pick(headers, ["Fantapunti casa", "Punti fantacalcio casa", "Fanta punti casa", "FP casa"]);
-  const cAwayFp = pick(headers, ["Fantapunti trasferta", "Fantapunti ospite", "Punti fantacalcio trasferta", "FP trasferta"]);
+  const cRound = required(headers, ["Giornata", "N. giornata", "Turno", "Round", "league_matchday"], "Giornata");
+  const cHome = required(headers, ["Casa", "Squadra casa", "In casa", "Home", "Squadra 1", "team_a", "home_team"], "Squadra casa");
+  const cAway = required(headers, ["Trasferta", "Squadra ospite", "Fuori casa", "Away", "Squadra 2", "team_b", "away_team"], "Squadra ospite");
+  const cHomeGoals = pick(headers, ["Gol casa", "Gol fatti casa", "Reti casa", "Home goals", "home_score", "goals_a", "score_a"]);
+  const cAwayGoals = pick(headers, ["Gol trasferta", "Gol ospite", "Reti trasferta", "Away goals", "away_score", "goals_b", "score_b"]);
+  const cResult = pick(headers, ["Risultato", "Esito", "Score", "Risultato finale", "Risultato partita"]);
+  const cHomeFp = pick(headers, ["Fantapunti casa", "Punti fantacalcio casa", "Fanta punti casa", "FP casa", "fantapoints_a", "home_fantapoints"]);
+  const cAwayFp = pick(headers, ["Fantapunti trasferta", "Fantapunti ospite", "Punti fantacalcio trasferta", "FP trasferta", "fantapoints_b", "away_fantapoints"]);
   const parsed = [];
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i] || [];
