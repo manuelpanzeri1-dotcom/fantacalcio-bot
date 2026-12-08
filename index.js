@@ -210,6 +210,7 @@ async function createAuthState() {
 }
 
 let reconnectTimer;
+let lockRetryTimer = null;
 let stopping = false;
 
 // Una sola istanza può possedere la sessione WhatsApp condivisa su PostgreSQL.
@@ -1078,7 +1079,23 @@ async function startBot() {
   if (stopping) return;
 
   const ownsWhatsAppSession = await acquireWhatsAppSingletonLock();
-  if (!ownsWhatsAppSession) return;
+  if (!ownsWhatsAppSession) {
+    // Durante un deploy ReverHost può avviare la nuova istanza prima che
+    // quella precedente abbia terminato e rilasciato il lock PostgreSQL.
+    // Non uscire definitivamente: riprova finché il lock diventa disponibile.
+    if (!stopping && !lockRetryTimer) {
+      console.log("Sessione WhatsApp già occupata: nuovo tentativo automatico tra 10 secondi.");
+      lockRetryTimer = setTimeout(() => {
+        lockRetryTimer = null;
+        startBot().catch(error => console.error("Riavvio dopo attesa lock fallito:", error));
+      }, 10000);
+    }
+    return;
+  }
+  if (lockRetryTimer) {
+    clearTimeout(lockRetryTimer);
+    lockRetryTimer = null;
+  }
 
   await resetWhatsAppSessionSafely();
   await ensureLegendsSchema();
@@ -2531,6 +2548,7 @@ startBot().catch(console.error);
 process.on("SIGTERM", async () => {
   stopping = true;
   if (reconnectTimer) clearTimeout(reconnectTimer);
+  if (lockRetryTimer) clearTimeout(lockRetryTimer);
   if (globalThis.__legendsTimer) clearInterval(globalThis.__legendsTimer);
   if (whatsappLockClient) {
     try {
