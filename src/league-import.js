@@ -1,4 +1,4 @@
-import { readXlsxSheet } from "./xlsx-reader.js";
+import { readXlsxSheet, listXlsxSheetNames } from "./xlsx-reader.js";
 
 const norm = value => String(value ?? "").trim().toLocaleLowerCase("it-IT")
   .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
@@ -32,30 +32,48 @@ function scorePair(row, homeScoreCol, awayScoreCol, resultCol) {
   if (home < 0 || away < 0) throw new Error("Un risultato contiene un numero negativo.");
   return { home, away };
 }
-function rowsForSheet(buffer, names) {
-  for (const name of names) {
-    try {
-      const rows = readXlsxSheet(buffer, name);
-      if (rows.length) return { name, rows };
-    } catch (error) {
-      if (!String(error?.message || "").includes("manca il foglio")) throw error;
-    }
+function rowsForSheet(buffer, kind) {
+  const names = listXlsxSheetNames(buffer);
+  const patterns = kind === "calendar"
+    ? /calend|partit|fixture|match/i
+    : /classific|standing|ranking/i;
+  const preferred = kind === "calendar"
+    ? ["Calendario", "Calendario completo", "CALENDARIO"]
+    : ["Classifica", "CLASSIFICA"];
+  const ordered = [...preferred.filter(x => names.some(n => norm(n) === norm(x))),
+    ...names.filter(n => patterns.test(n) && !preferred.some(x => norm(x) === norm(n)))];
+  for (const name of ordered) {
+    const rows = readXlsxSheet(buffer, name);
+    if (rows.length) return { name, rows };
   }
   return null;
 }
+function findHeaderRow(rows, kind) {
+  const aliases = kind === "calendar"
+    ? [["Giornata","N. giornata","Turno","Round","league_matchday"],["Casa","Squadra casa","In casa","Home","Squadra 1","team_a","home_team"],["Trasferta","Squadra ospite","Fuori casa","Away","Squadra 2","team_b","away_team"]]
+    : [["Squadra","Nome squadra","Team"],["Posizione","Pos","Rank","Classifica"],["Punti","Pt","P.ti","Totale punti"]];
+  for (let i=0; i<Math.min(rows.length,12); i++) {
+    const headers=(rows[i]||[]).map(norm);
+    if (aliases.every(group => pick(headers,group)>=0)) return i;
+  }
+  throw new Error(kind === "calendar"
+    ? "Non riconosco le intestazioni del calendario: servono Giornata, Casa e Trasferta."
+    : "Non riconosco le intestazioni della classifica: servono Squadra, Posizione e Punti.");
+}
 function parseCalendar(rows) {
   if (!rows.length) throw new Error("Il foglio calendario è vuoto.");
-  const headers = rows[0].map(norm);
-  const cRound = required(headers, ["Giornata", "N. giornata", "Turno", "Round", "league_matchday"], "Giornata");
-  const cHome = required(headers, ["Casa", "Squadra casa", "In casa", "Home", "Squadra 1", "team_a", "home_team"], "Squadra casa");
-  const cAway = required(headers, ["Trasferta", "Squadra ospite", "Fuori casa", "Away", "Squadra 2", "team_b", "away_team"], "Squadra ospite");
-  const cHomeGoals = pick(headers, ["Gol casa", "Gol fatti casa", "Reti casa", "Home goals", "home_score", "goals_a", "score_a"]);
-  const cAwayGoals = pick(headers, ["Gol trasferta", "Gol ospite", "Reti trasferta", "Away goals", "away_score", "goals_b", "score_b"]);
-  const cResult = pick(headers, ["Risultato", "Esito", "Score", "Risultato finale", "Risultato partita"]);
+  const headerRow = findHeaderRow(rows, "calendar");
+  const headers = rows[headerRow].map(norm);
+  const cRound = required(headers, ["Giornata", "N. giornata", "Turno", "Round", "league_matchday", "Numero giornata", "Giornata di campionato"], "Giornata");
+  const cHome = required(headers, ["Casa", "Squadra casa", "In casa", "Home", "Squadra 1", "team_a", "home_team", "Team casa", "Formazione casa"], "Squadra casa");
+  const cAway = required(headers, ["Trasferta", "Squadra ospite", "Fuori casa", "Away", "Squadra 2", "team_b", "away_team", "Team trasferta", "Formazione ospite"], "Squadra ospite");
+  const cHomeGoals = pick(headers, ["Gol casa", "Gol fatti casa", "Reti casa", "Home goals", "home_score", "goals_a", "score_a", "Gol fatti", "Goal casa"]);
+  const cAwayGoals = pick(headers, ["Gol trasferta", "Gol ospite", "Reti trasferta", "Away goals", "away_score", "goals_b", "score_b", "Gol subiti", "Goal trasferta"]);
+  const cResult = pick(headers, ["Risultato", "Esito", "Score", "Risultato finale", "Risultato partita", "Risultato campo"]);
   const cHomeFp = pick(headers, ["Fantapunti casa", "Punti fantacalcio casa", "Fanta punti casa", "FP casa", "fantapoints_a", "home_fantapoints"]);
   const cAwayFp = pick(headers, ["Fantapunti trasferta", "Fantapunti ospite", "Punti fantacalcio trasferta", "FP trasferta", "fantapoints_b", "away_fantapoints"]);
   const parsed = [];
-  for (let i = 1; i < rows.length; i++) {
+  for (let i = headerRow + 1; i < rows.length; i++) {
     const row = rows[i] || [];
     const round = number(cell(row, cRound));
     const home = String(cell(row, cHome)).trim();
@@ -73,13 +91,14 @@ function parseCalendar(rows) {
 }
 function parseStandings(rows) {
   if (!rows.length) throw new Error("Il foglio classifica è vuoto.");
-  const headers = rows[0].map(norm);
-  const cTeam = required(headers, ["Squadra", "Nome squadra", "Team"], "Squadra");
-  const cPosition = required(headers, ["Posizione", "Pos", "Rank", "Classifica"], "Posizione");
-  const cPoints = required(headers, ["Punti", "Pt", "P.ti", "Totale punti"], "Punti");
-  const cDiff = pick(headers, ["Differenza reti", "Diff reti", "DR", "Differenza"]);
+  const headerRow = findHeaderRow(rows, "standings");
+  const headers = rows[headerRow].map(norm);
+  const cTeam = required(headers, ["Squadra", "Nome squadra", "Team", "Nome team"], "Squadra");
+  const cPosition = required(headers, ["Posizione", "Pos", "Rank", "Classifica", "Posizione attuale"], "Posizione");
+  const cPoints = required(headers, ["Punti", "Pt", "P.ti", "Totale punti", "Punti totali"], "Punti");
+  const cDiff = pick(headers, ["Differenza reti", "Diff reti", "DR", "Differenza", "Differenza gol"]);
   const parsed = [];
-  for (let i = 1; i < rows.length; i++) {
+  for (let i = headerRow + 1; i < rows.length; i++) {
     const row = rows[i] || [];
     const team = String(cell(row, cTeam)).trim();
     if (!team) continue;
@@ -97,8 +116,8 @@ function parseStandings(rows) {
 }
 
 export async function importLeagueXlsx(pool, buffer, importedBy) {
-  const calendarSheet = rowsForSheet(buffer, ["Calendario", "Calendario completo", "CALENDARIO"]);
-  const standingsSheet = rowsForSheet(buffer, ["Classifica", "CLASSIFICA"]);
+  const calendarSheet = rowsForSheet(buffer, "calendar");
+  const standingsSheet = rowsForSheet(buffer, "standings");
   if (!calendarSheet && !standingsSheet) return null;
 
   const calendar = calendarSheet ? parseCalendar(calendarSheet.rows) : [];
@@ -106,6 +125,23 @@ export async function importLeagueXlsx(pool, buffer, importedBy) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS standings_snapshots (
+        id BIGSERIAL PRIMARY KEY,
+        season_id BIGINT NOT NULL REFERENCES seasons(id),
+        captured_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+      CREATE TABLE IF NOT EXISTS standings_rows (
+        id BIGSERIAL PRIMARY KEY,
+        snapshot_id BIGINT NOT NULL REFERENCES standings_snapshots(id) ON DELETE CASCADE,
+        team_id BIGINT NOT NULL REFERENCES teams(id),
+        position INTEGER NOT NULL,
+        points NUMERIC(10,2) NOT NULL,
+        goal_difference NUMERIC(10,2) NOT NULL DEFAULT 0,
+        UNIQUE(snapshot_id, team_id),
+        UNIQUE(snapshot_id, position)
+      );
+    `);
     const active = await client.query("SELECT id FROM seasons WHERE is_active=TRUE LIMIT 1");
     if (!active.rowCount) throw new Error("Non è configurata una stagione attiva.");
     const seasonId = active.rows[0].id;
