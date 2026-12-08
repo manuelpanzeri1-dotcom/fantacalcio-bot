@@ -20,6 +20,21 @@ export async function ensureV2Schema(pool) {
       flag TEXT PRIMARY KEY,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    CREATE TABLE IF NOT EXISTS standings_snapshots (
+      id BIGSERIAL PRIMARY KEY,
+      season_id BIGINT NOT NULL REFERENCES seasons(id),
+      captured_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE TABLE IF NOT EXISTS standings_rows (
+      id BIGSERIAL PRIMARY KEY,
+      snapshot_id BIGINT NOT NULL REFERENCES standings_snapshots(id) ON DELETE CASCADE,
+      team_id BIGINT NOT NULL REFERENCES teams(id),
+      position INTEGER NOT NULL,
+      points NUMERIC(10,2) NOT NULL,
+      goal_difference NUMERIC(10,2) NOT NULL DEFAULT 0,
+      UNIQUE(snapshot_id, team_id),
+      UNIQUE(snapshot_id, position)
+    );
   `);
   await pool.query(`
     ALTER TABLE matches
@@ -215,7 +230,28 @@ async function loadLeagueContext(pool) {
   if(!active.rowCount) return "Nessuna stagione attiva o dati di lega non importati.";
   const sid=active.rows[0].id;
   const [standings,results,rosters]=await Promise.all([
-    pool.query("WITH p AS (SELECT m.home_team_id AS team_id,m.home_score AS gf,m.away_score AS ga FROM matches m JOIN matchdays md ON md.id=m.matchday_id WHERE md.season_id=$1 AND m.status='played' UNION ALL SELECT m.away_team_id,m.away_score,m.home_score FROM matches m JOIN matchdays md ON md.id=m.matchday_id WHERE md.season_id=$1 AND m.status='played') SELECT t.name,COUNT(p.team_id)::int AS played,COALESCE(SUM(CASE WHEN p.gf>p.ga THEN 3 WHEN p.gf=p.ga THEN 1 ELSE 0 END),0)::int AS pts,COALESCE(SUM(p.gf),0)::int AS gf,COALESCE(SUM(p.ga),0)::int AS ga FROM teams t LEFT JOIN p ON p.team_id=t.id WHERE t.season_id=$1 AND t.is_active=TRUE GROUP BY t.id,t.name ORDER BY pts DESC,(COALESCE(SUM(p.gf),0)-COALESCE(SUM(p.ga),0)) DESC,COALESCE(SUM(p.gf),0) DESC,t.name",[sid]),
+    pool.query(`
+      WITH p AS (
+        SELECT m.home_team_id AS team_id,m.home_score AS gf,m.away_score AS ga FROM matches m JOIN matchdays md ON md.id=m.matchday_id WHERE md.season_id=$1 AND m.status='played'
+        UNION ALL
+        SELECT m.away_team_id,m.away_score,m.home_score FROM matches m JOIN matchdays md ON md.id=m.matchday_id WHERE md.season_id=$1 AND m.status='played'
+      ), stats AS (
+        SELECT team_id,COUNT(*)::int AS played,
+          COALESCE(SUM(CASE WHEN gf>ga THEN 3 WHEN gf=ga THEN 1 ELSE 0 END),0)::int AS calculated_points,
+          COALESCE(SUM(gf),0)::int AS gf,COALESCE(SUM(ga),0)::int AS ga
+        FROM p GROUP BY team_id
+      ), latest AS (
+        SELECT id FROM standings_snapshots WHERE season_id=$1 ORDER BY captured_at DESC,id DESC LIMIT 1
+      )
+      SELECT t.name,COALESCE(sr.position,0)::int AS official_position,
+        COALESCE(sr.points,st.calculated_points,0) AS pts,
+        COALESCE(st.played,0)::int AS played,COALESCE(st.gf,0)::int AS gf,COALESCE(st.ga,0)::int AS ga
+      FROM teams t LEFT JOIN stats st ON st.team_id=t.id
+      LEFT JOIN standings_rows sr ON sr.team_id=t.id AND sr.snapshot_id=(SELECT id FROM latest)
+      WHERE t.season_id=$1 AND t.is_active=TRUE
+      ORDER BY CASE WHEN sr.position IS NULL THEN 1 ELSE 0 END, sr.position ASC NULLS LAST,
+        COALESCE(sr.points,st.calculated_points,0) DESC,COALESCE(st.gf,0)-COALESCE(st.ga,0) DESC,COALESCE(st.gf,0) DESC,t.name
+    `,[sid]),
     pool.query("SELECT md.number,th.name AS home,ta.name AS away,m.home_score,m.away_score FROM matches m JOIN matchdays md ON md.id=m.matchday_id JOIN teams th ON th.id=m.home_team_id JOIN teams ta ON ta.id=m.away_team_id WHERE md.season_id=$1 AND m.status='played' ORDER BY md.number DESC,m.id DESC LIMIT 20",[sid]),
     pool.query("SELECT t.name AS team,p.name AS player,COALESCE(re.role_at_snapshot,p.role,'') AS role,rs.captured_at FROM teams t JOIN LATERAL(SELECT id,captured_at FROM roster_snapshots WHERE team_id=t.id ORDER BY captured_at DESC,id DESC LIMIT 1) rs ON TRUE JOIN roster_entries re ON re.snapshot_id=rs.id JOIN players p ON p.id=re.player_id WHERE t.season_id=$1 AND t.is_active=TRUE ORDER BY t.name,role,p.name",[sid])
   ]);
