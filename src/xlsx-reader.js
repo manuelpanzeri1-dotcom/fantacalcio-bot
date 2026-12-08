@@ -96,5 +96,5 @@ export function listXlsxSheetNames(buffer) {
   if (!Buffer.isBuffer(buffer) || buffer.length < 100) throw new Error("Allegato Excel vuoto o non valido.");
   const files = zipEntries(buffer), workbook = files.get("xl/workbook.xml");
   if (!workbook) throw new Error("Il file non sembra un workbook Excel valido.");
-  return [...workbook.matchAll(/<sheet\b[^>]*\\/?\s*>/g)].map(match => attributes(match[0]).name).filter(Boolean);
+  return [...workbook.matchAll(/<sheet[^>]*>/g)].map(match => attributes(match[0]).name).filter(Boolean);
 }
