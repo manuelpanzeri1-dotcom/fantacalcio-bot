@@ -34,17 +34,18 @@ function scorePair(row, homeScoreCol, awayScoreCol, resultCol) {
 }
 function rowsForSheet(buffer, kind) {
   const names = listXlsxSheetNames(buffer);
-  const patterns = kind === "calendar"
-    ? /calend|partit|fixture|match/i
-    : /classific|standing|ranking/i;
   const preferred = kind === "calendar"
     ? ["Calendario", "Calendario completo", "CALENDARIO"]
     : ["Classifica", "CLASSIFICA"];
   const ordered = [...preferred.filter(x => names.some(n => norm(n) === norm(x))),
-    ...names.filter(n => patterns.test(n) && !preferred.some(x => norm(x) === norm(n)))];
+    ...names.filter(n => !preferred.some(x => norm(x) === norm(n)))];
   for (const name of ordered) {
     const rows = readXlsxSheet(buffer, name);
-    if (rows.length) return { name, rows };
+    if (!rows.length) continue;
+    try {
+      findHeaderRow(rows, kind);
+      return { name, rows };
+    } catch {}
   }
   return null;
 }
