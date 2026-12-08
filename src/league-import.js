@@ -76,7 +76,6 @@ function parseLegheGridCalendar(rows) {
         const away = String(cell(data, start + 3)).trim();
         if (!home && !away) continue;
         if (!home || !away) throw new Error("Calendario Leghe, giornata " + round + ": partita incompleta.");
-        const resultText = String(cell(data, start + 4)).trim();
         const score = scorePair(data, -1, -1, start + 4);
         const homeFp = number(cell(data, start + 1));
         const awayFp = number(cell(data, start + 2));
