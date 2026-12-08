@@ -52,7 +52,7 @@ function rowsForSheet(buffer, kind) {
 function findHeaderRow(rows, kind) {
   const aliases = kind === "calendar"
     ? [["Giornata","N. giornata","Turno","Round","league_matchday"],["Casa","Squadra casa","In casa","Home","Squadra 1","team_a","home_team"],["Trasferta","Squadra ospite","Fuori casa","Away","Squadra 2","team_b","away_team"]]
-    : [["Squadra","Nome squadra","Team"],["Posizione","Pos","Rank","Classifica"],["Punti","Pt","P.ti","Totale punti"]];
+    : [["Squadra","Nome squadra","Team","team_name"],["Posizione","Pos","Rank","Classifica","position"],["Punti","Pt","P.ti","Totale punti","Punti totali","league_points"]];
   for (let i=0; i<Math.min(rows.length,12); i++) {
     const headers=(rows[i]||[]).map(norm);
     if (aliases.every(group => pick(headers,group)>=0)) return i;
@@ -94,10 +94,10 @@ function parseStandings(rows) {
   if (!rows.length) throw new Error("Il foglio classifica è vuoto.");
   const headerRow = findHeaderRow(rows, "standings");
   const headers = rows[headerRow].map(norm);
-  const cTeam = required(headers, ["Squadra", "Nome squadra", "Team", "Nome team"], "Squadra");
-  const cPosition = required(headers, ["Posizione", "Pos", "Rank", "Classifica", "Posizione attuale"], "Posizione");
-  const cPoints = required(headers, ["Punti", "Pt", "P.ti", "Totale punti", "Punti totali"], "Punti");
-  const cDiff = pick(headers, ["Differenza reti", "Diff reti", "DR", "Differenza", "Differenza gol"]);
+  const cTeam = required(headers, ["Squadra", "Nome squadra", "Team", "Nome team", "team_name"], "Squadra");
+  const cPosition = required(headers, ["Posizione", "Pos", "Rank", "Classifica", "Posizione attuale", "position"], "Posizione");
+  const cPoints = required(headers, ["Punti", "Pt", "P.ti", "Totale punti", "Punti totali", "league_points"], "Punti");
+  const cDiff = pick(headers, ["Differenza reti", "Diff reti", "DR", "Differenza", "Differenza gol", "goal_difference"]);
   const parsed = [];
   for (let i = headerRow + 1; i < rows.length; i++) {
     const row = rows[i] || [];
