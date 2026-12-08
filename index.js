@@ -1237,6 +1237,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           await sendMessageSafe(sock, chat, { text: "📥 File Excel ricevuto. Riconosco il contenuto e controllo i dati..." });
           const leagueResult = await importLeagueXlsx(pool, buffer, senderJid);
           if (leagueResult) {
+            await processLegendsFinalizedMatchdays(chat, sock);
             const details = [];
             if (leagueResult.calendarSheet) details.push(
               "Partite nuove: " + leagueResult.matchesInserted + "\\nPartite aggiornate: " + leagueResult.matchesUpdated
