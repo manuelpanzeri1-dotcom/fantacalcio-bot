@@ -44,6 +44,7 @@ export async function ensureTransferSchema(pool) {
   `);
   await pool.query(`
     ALTER TABLE fantasy_transfers
+      ADD COLUMN IF NOT EXISTS source_operation_id TEXT,
       ADD COLUMN IF NOT EXISTS credits_seller_paid NUMERIC(10,2) NOT NULL DEFAULT 0,
       ADD COLUMN IF NOT EXISTS credits_seller_received NUMERIC(10,2) NOT NULL DEFAULT 0;
     CREATE TABLE IF NOT EXISTS roster_baseline_snapshots (
