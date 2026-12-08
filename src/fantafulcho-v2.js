@@ -99,15 +99,28 @@ async function buildGazzetta(pool, seasonId, round, mode="full") {
       SELECT m.home_team_id AS team_id,m.home_score AS gf,m.away_score AS ga FROM matches m JOIN matchdays md ON md.id=m.matchday_id WHERE md.season_id=$1 AND m.status='played'
       UNION ALL
       SELECT m.away_team_id,m.away_score,m.home_score FROM matches m JOIN matchdays md ON md.id=m.matchday_id WHERE md.season_id=$1 AND m.status='played'
+    ), stats AS (
+      SELECT team_id,COUNT(*)::int AS played,
+        COALESCE(SUM(CASE WHEN gf>ga THEN 3 WHEN gf=ga THEN 1 ELSE 0 END),0)::int AS calculated_points,
+        COALESCE(SUM(gf),0)::int AS gf,COALESCE(SUM(ga),0)::int AS ga
+      FROM p GROUP BY team_id
+    ), latest AS (
+      SELECT id FROM standings_snapshots WHERE season_id=$1
+      ORDER BY captured_at DESC,id DESC LIMIT 1
     )
-    SELECT t.name,COUNT(p.team_id)::int AS played,
-      COALESCE(SUM(CASE WHEN p.gf>p.ga THEN 3 WHEN p.gf=p.ga THEN 1 ELSE 0 END),0)::int AS pts,
-      COALESCE(SUM(p.gf),0)::int AS gf,COALESCE(SUM(p.ga),0)::int AS ga
-    FROM teams t LEFT JOIN p ON p.team_id=t.id
-    WHERE t.season_id=$1 AND t.is_active=TRUE GROUP BY t.id,t.name
+    SELECT t.name,COALESCE(sr.position,0)::int AS official_position,
+      COALESCE(sr.points,st.calculated_points,0) AS pts,
+      COALESCE(st.played,0)::int AS played,COALESCE(st.gf,0)::int AS gf,COALESCE(st.ga,0)::int AS ga
+    FROM teams t
+    LEFT JOIN stats st ON st.team_id=t.id
+    LEFT JOIN standings_rows sr ON sr.team_id=t.id AND sr.snapshot_id=(SELECT id FROM latest)
+    WHERE t.season_id=$1 AND t.is_active=TRUE
+    ORDER BY CASE WHEN sr.position IS NULL THEN 1 ELSE 0 END,
+      sr.position ASC NULLS LAST,COALESCE(sr.points,st.calculated_points,0) DESC,
+      COALESCE(st.gf,0)-COALESCE(st.ga,0) DESC,COALESCE(st.gf,0) DESC,t.name
   `,[seasonId]);
-  const rows=standings.rows.sort((a,b)=>Number(b.pts)-Number(a.pts)||(Number(b.gf)-Number(b.ga))-(Number(a.gf)-Number(a.ga))||Number(b.gf)-Number(a.gf)||a.name.localeCompare(b.name));
-  const table=rows.map((t,i)=>(i+1)+". "+t.name+" | "+t.pts+" pt | GF "+t.gf+" GS "+t.ga).join("\n");
+  const rows=standings.rows;
+  const table=rows.map((t,i)=>(Number(t.official_position)||i+1)+". "+t.name+" | "+t.pts+" pt | GF "+t.gf+" GS "+t.ga).join("\n");
   const goals=matches.reduce((n,m)=>n+m.h+m.a,0);
   const homeWins=matches.filter(m=>m.h>m.a).length;
   const awayWins=matches.filter(m=>m.a>m.h).length;
