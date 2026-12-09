@@ -331,6 +331,54 @@ async function route(req, res) {
     const r=await pool.query("SELECT t.id AS team_id,t.name AS team_name,re.id,re.player_name,re.role,re.purchase_price FROM fantahub.teams t LEFT JOIN fantahub.roster_entries re ON re.team_id=t.id WHERE t.league_id=$1 ORDER BY t.name,CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 WHEN 'A' THEN 4 ELSE 5 END,re.player_name",[leagueId]);
     return send(res,200,{rows:r.rows});
   }
+  const standingsRead=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/standings$/i);
+  if(req.method==='GET'&&standingsRead){
+    const leagueId=standingsRead[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    const r=await pool.query("SELECT sr.position,sr.team_id,t.name AS team_name,sr.points,sr.fantasy_points,s.imported_at FROM fantahub.standings_rows sr JOIN fantahub.standings_snapshots s ON s.id=sr.snapshot_id JOIN fantahub.teams t ON t.id=sr.team_id WHERE s.league_id=$1 AND s.imported_at=(SELECT max(imported_at) FROM fantahub.standings_snapshots WHERE league_id=$1) ORDER BY sr.position",[leagueId]);
+    return send(res,200,{rows:r.rows,imported_at:r.rows[0]?.imported_at||null});
+  }
+  const calendarRead=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/calendar$/i);
+  if(req.method==='GET'&&calendarRead){
+    const leagueId=calendarRead[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    const r=await pool.query("SELECT m.id,md.number AS matchday,m.home_team_id,m.away_team_id,h.name AS home_team,a.name AS away_team,m.home_score,m.away_score,m.played FROM fantahub.matches m JOIN fantahub.matchdays md ON md.id=m.matchday_id JOIN fantahub.teams h ON h.id=m.home_team_id JOIN fantahub.teams a ON a.id=m.away_team_id WHERE md.league_id=$1 ORDER BY md.number,h.name,a.name",[leagueId]);
+    return send(res,200,{matches:r.rows});
+  }
+  const transactionsRead=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/transactions$/i);
+  if(transactionsRead){
+    const leagueId=transactionsRead[1],member=await pool.query('SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    if(req.method==='GET'){
+      const r=await pool.query("SELECT x.id,x.player_name,x.credits,x.kind,x.confirmed,x.created_at,tf.name AS team_from,tt.name AS team_to FROM fantahub.transactions x LEFT JOIN fantahub.teams tf ON tf.id=x.team_from_id LEFT JOIN fantahub.teams tt ON tt.id=x.team_to_id WHERE x.league_id=$1 ORDER BY x.created_at DESC LIMIT 200",[leagueId]);
+      return send(res,200,{transactions:r.rows});
+    }
+    if(req.method==='POST'){
+      if(!['owner','admin'].includes(member.rows[0].role))return send(res,403,{error:'Solo il proprietario o un amministratore può registrare operazioni di mercato.'});
+      const player=String(body.player||'').trim(),credits=Number(body.credits),kind=String(body.kind||'scambio'),role=String(body.role||'').toUpperCase(),from=body.teamFrom||null,to=body.teamTo||null;
+      if(!player||player.length>100||!Number.isInteger(credits)||credits<0||credits>100000||!['scambio','acquisto','svincolo','plusvalenza'].includes(kind))return send(res,400,{error:'Controlla giocatore, crediti interi e tipo di operazione.'});
+      for(const id of [from,to].filter(Boolean)){const t=await pool.query('SELECT 1 FROM fantahub.teams WHERE id=$1 AND league_id=$2',[id,leagueId]);if(!t.rowCount)return send(res,400,{error:'Una squadra selezionata non appartiene a questa lega.'});}
+      if(kind==='scambio'&&(!from||!to||from===to))return send(res,400,{error:'Per uno scambio scegli squadra cedente e ricevente.'});
+      if(kind==='svincolo'&&!from)return send(res,400,{error:'Per uno svincolo scegli la squadra da cui rimuovere il giocatore.'});
+      if(kind==='acquisto'&&(!to||!['P','D','C','A'].includes(role)))return send(res,400,{error:'Per un acquisto scegli squadra, ruolo e prezzo.'});
+      const client=await pool.connect();
+      try{
+        await client.query('BEGIN');
+        if(kind==='scambio'){
+          const moved=await client.query('UPDATE fantahub.roster_entries SET team_id=$1 WHERE team_id=$2 AND lower(player_name)=lower($3) RETURNING id',[to,from,player]);
+          if(!moved.rowCount)throw new Error('Il giocatore non risulta nella rosa della squadra cedente.');
+        }else if(kind==='svincolo'){
+          const removed=await client.query('DELETE FROM fantahub.roster_entries WHERE team_id=$1 AND lower(player_name)=lower($2) RETURNING id',[from,player]);
+          if(!removed.rowCount)throw new Error('Il giocatore non risulta nella rosa indicata.');
+        }else if(kind==='acquisto'){
+          await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4)',[to,player,role,credits]);
+        }
+        const r=await client.query('INSERT INTO fantahub.transactions(league_id,team_from_id,team_to_id,player_name,credits,kind,confirmed) VALUES($1,$2,$3,$4,$5,$6,true) RETURNING id',[leagueId,from,to,player,credits,kind]);
+        await client.query('COMMIT');return send(res,201,{ok:true,id:r.rows[0].id});
+      }catch(e){await client.query('ROLLBACK');if(e.code==='23505')return send(res,409,{error:'Il giocatore è già presente nella rosa di destinazione.'});return send(res,400,{error:e.message||'Operazione non riuscita.'});}
+      finally{client.release();}
+    }
+  }
   const teamsMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/teams$/i);
   if(teamsMatch) {
     const leagueId=teamsMatch[1];
