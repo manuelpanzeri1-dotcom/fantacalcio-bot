@@ -1102,7 +1102,7 @@ async function route(req, res) {
       VALUES(current_date,1) ON CONFLICT(usage_date)
       DO UPDATE SET request_count=fantahub.ai_global_daily_usage.request_count+1
       WHERE fantahub.ai_global_daily_usage.request_count<$1 RETURNING request_count`,[globalLimit]);
-    if(!globalQuota.rowCount){await pool.query('UPDATE fantahub.ai_daily_usage SET request_count=GREATEST(0,request_count-1) WHERE user_id=$1 AND usage_date=current_date',[user.id]);await pool.query('UPDATE fantahub.ai_global_daily_usage SET request_count=GREATEST(0,request_count-1) WHERE usage_date=current_date');return send(res,429,{error:'Il limite giornaliero globale del Coach AI è stato raggiunto. Riprova domani.'});}
+    if(!globalQuota.rowCount){await pool.query('UPDATE fantahub.ai_daily_usage SET request_count=GREATEST(0,request_count-1) WHERE user_id=$1 AND usage_date=current_date',[user.id]);return send(res,429,{error:'Il limite giornaliero globale del Coach AI è stato raggiunto. Riprova domani.'});}
     const [league,teams,rosters,standings,calendar]=await Promise.all([
       pool.query('SELECT name,season FROM fantahub.leagues WHERE id=$1',[leagueId]),
       pool.query('SELECT id,name FROM fantahub.teams WHERE league_id=$1 ORDER BY name',[leagueId]),
@@ -1117,9 +1117,9 @@ async function route(req, res) {
       {role:'system',content:'Sei il Coach di FantaHub. Rispondi in italiano, in modo concreto e sintetico, usando soltanto i dati della lega inclusi nel contesto. Non inventare giocatori, ruoli, prezzi, statistiche, infortuni, squalifiche, titolarità, probabili formazioni o dati di Serie A. Se i dati non bastano, dillo chiaramente. Distingui sempre fatti registrati da valutazioni. Non fingere di avere dati live. Per consigli di mercato spiega rischi e ipotesi.'},
       {role:'user',content:'DATI REALI DELLA LEGA:\n'+JSON.stringify(context)+'\n\nDOMANDA:\n'+question}
     ]})});
-    }catch{await pool.query('UPDATE fantahub.ai_daily_usage SET request_count=GREATEST(0,request_count-1) WHERE user_id=$1 AND usage_date=current_date',[user.id]);return send(res,502,{error:'Connessione al Coach AI non riuscita. Il tentativo non è conteggiato nel limite giornaliero.'});}
+    }catch{await pool.query('UPDATE fantahub.ai_daily_usage SET request_count=GREATEST(0,request_count-1) WHERE user_id=$1 AND usage_date=current_date',[user.id]);await pool.query('UPDATE fantahub.ai_global_daily_usage SET request_count=GREATEST(0,request_count-1) WHERE usage_date=current_date');return send(res,502,{error:'Connessione al Coach AI non riuscita. Il tentativo non è conteggiato nel limite giornaliero.'});}
     const data=await response.json().catch(()=>({}));
-    if(!response.ok){await pool.query('UPDATE fantahub.ai_daily_usage SET request_count=GREATEST(0,request_count-1) WHERE user_id=$1 AND usage_date=current_date',[user.id]);return send(res,502,{error:'Il Coach AI non è riuscito a rispondere. Il tentativo non è conteggiato nel limite giornaliero.'});}
+    if(!response.ok){await pool.query('UPDATE fantahub.ai_daily_usage SET request_count=GREATEST(0,request_count-1) WHERE user_id=$1 AND usage_date=current_date',[user.id]);await pool.query('UPDATE fantahub.ai_global_daily_usage SET request_count=GREATEST(0,request_count-1) WHERE usage_date=current_date');return send(res,502,{error:'Il Coach AI non è riuscito a rispondere. Il tentativo non è conteggiato nel limite giornaliero.'});}
     return send(res,200,{answer:data.choices?.[0]?.message?.content||'Non sono riuscito a generare una risposta.',remainingToday:Math.max(0,20-Number(quota.rows[0].request_count))});
   }
   const joinTeam=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/join-team$/i);
