@@ -34,7 +34,7 @@
   <form id="auth-form">
    <div id="name-wrap" class="field" style="display:none"><label for="auth-name">Nome</label><input id="auth-name" autocomplete="name" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:#0d1b31;color:var(--txt)"></div>
    <div class="field"><label for="auth-email">Email</label><input id="auth-email" type="email" required autocomplete="email" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:#0d1b31;color:var(--txt)"></div>
-   <div class="field"><label for="auth-password">Password</label><input id="auth-password" type="password" required minlength="8" autocomplete="current-password" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:#0d1b31;color:var(--txt)"></div>
+   <div class="field"><label for="auth-password">Password</label><input id="auth-password" type="password" required minlength="10" autocomplete="current-password" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:#0d1b31;color:var(--txt)"></div>
    <button class="btn primary" id="auth-submit" type="submit" style="width:100%;margin-top:16px">Accedi</button>
    <p id="auth-message" class="status" role="status"></p>
   </form>
@@ -98,7 +98,8 @@ document.querySelector('#new-league').onclick=async()=>{if(!currentUser){openAut
 document.querySelector('#new-team').onclick=async()=>{if(!currentUser){openAuth();return;}if(!selectedLeague){alert('Crea prima una lega.');return;}const name=prompt('Nome della squadra');if(!name)return;try{await api('/api/leagues/'+selectedLeague+'/teams',{method:'POST',body:JSON.stringify({name})});await loadTeams();}catch(e){alert(e.message);}};
 document.querySelector('#league').onchange=async e=>{selectedLeague=e.target.value;try{await loadTeams();}catch(err){alert(err.message);}};
 session();
-\n
+
+
 function safeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 const baseShowPage=showPage;
 showPage=async function(name){
@@ -114,4 +115,5 @@ showPage=async function(name){
  }
 };
 document.querySelector('#team').addEventListener('change',()=>{if(document.querySelector('[data-view="rose"].active'))showPage('rose');});
-\n</script></body></html>
+
+</script></body></html>
