@@ -89,7 +89,11 @@ function limited(key, max = 12) {
 async function route(req, res) {
   const url = new URL(req.url, 'http://localhost');
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) { try { const html=await readFile(new URL('../index.html',import.meta.url)); res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'}); return res.end(html); } catch { return send(res,500,{error:'Frontend non disponibile.'}); } }
-  if (req.method === 'GET' && url.pathname === '/api/health') return send(res, 200, { ok: true, service: 'fantahub-api' });
+  if (req.method === 'GET' && url.pathname === '/api/health') {
+    if(!pool)return send(res,503,{ok:false,service:'fantahub-api',database:'not_configured'});
+    try{await pool.query('SELECT 1');return send(res,200,{ok:true,service:'fantahub-api',database:'connected'});}
+    catch{return send(res,503,{ok:false,service:'fantahub-api',database:'unavailable'});}
+  }
   if (!pool) return send(res, 503, { error: 'Database non configurato. Imposta FANTAHUB_DATABASE_URL.' });
   // Endpoint pubblico di anteprima: non espone rose, email o dati dei partecipanti.
   const invitePreview=url.pathname.match(/^\/api\/invites\/([A-Za-z0-9_-]{32,})$/);
