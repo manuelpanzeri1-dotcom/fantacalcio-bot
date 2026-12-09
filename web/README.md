@@ -49,17 +49,12 @@ Il workflow GitHub Actions `FantaHub Web Check` controlla la sintassi del backen
 
 ## Limiti da completare prima di una beta pubblica
 
-- Test aggiuntivi con più leghe, ruoli e permessi (la suite attuale verifica già l'isolamento tra un membro e un account esterno).
-- Verifica del flusso di importazione rose su un database di prova, inclusi rollback, duplicati e storico modifiche.
-- Verifica dei permessi con account membro e amministratore su tutte le API di scrittura.
-- Configurazione e test di verifica email, recupero password e procedura di cancellazione account.
+- Test aggiuntivi su più leghe e su tutti i ruoli (la suite attuale verifica già l'isolamento tra un membro e un account esterno).
+- Verifica email, recupero password e cancellazione account con conferma sicura.
 - Backup automatici PostgreSQL e prova documentata di ripristino.
-- Informativa privacy, termini di servizio, contatti del titolare e procedure GDPR prima dell'apertura pubblica.
-- Gestione ruoli amministratore da interfaccia e storico/audit completo di ogni modifica.
-- Backup e ripristino, verifica email, recupero password, privacy policy e termini.
-- Integrazione AI solo dopo aver configurato un provider, quote e isolamento dei dati. Non mostrare consigli AI fittizi o statistiche non presenti nelle fonti.
-- Verifica completa di sicurezza e permessi prima di aprire il servizio a utenti esterni.
-- Configurazione di un provider di pagamento solo dopo avere definito prezzo, valore effettivo, rinnovi, cancellazione e rimborsi. Fino ad allora nessun acquisto deve essere possibile.
-- Pubblicazione di privacy policy e termini definitivi con i dati reali del titolare del servizio.
-
+- Informativa privacy, termini, contatti del titolare e procedure GDPR con dati reali.
+- Interfaccia per la gestione dei ruoli amministratore e revisione finale di tutte le autorizzazioni.
+- Provider AI, quote per utente, protezione dei costi e test di isolamento prima di attivare il Coach.
+- Provider di pagamento solo dopo avere definito prezzo, valore effettivo, rinnovi, cancellazione e rimborsi. Fino ad allora nessun acquisto deve essere possibile.
+- Revisione di sicurezza e test di carico prima dell'apertura pubblica.
 Non inserire credenziali Leghe.it o chiavi segrete nel repository o nelle chat.
