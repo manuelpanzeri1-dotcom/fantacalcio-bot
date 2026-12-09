@@ -74,6 +74,12 @@ try{
   const league=(await ok('/api/leagues',{method:'POST',body:{name:'Integration League',season:'2026/27'}})).league;
   const teamA=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Alpha'}})).team;
   const teamB=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Beta'}})).team;
+  const freeReport=await request('/api/leagues/'+league.id+'/report?matchday=1');
+  assert.equal(freeReport.status,403,'Free accounts must not access shared league reports');
+  const freeTrade=await request('/api/leagues/'+league.id+'/trade-simulator',{method:'POST',body:{teamFrom:teamA.id,teamTo:teamB.id,playerOut:'Player One',playerIn:'Player Two'}});
+  assert.equal(freeTrade.status,403,'Free accounts must not access the Premium trade simulator');
+  const freeCoach=await request('/api/leagues/'+league.id+'/coach',{method:'POST',body:{question:'Analizza la mia squadra'}});
+  assert.equal(freeCoach.status,403,'Free accounts must not access the Premium AI Coach');
   await ok('/api/teams/'+teamA.id,{method:'PATCH',body:{kitPattern:'vertical',primaryColor:'#123456',secondaryColor:'#abcdef'}});
   const branded=(await ok('/api/leagues/'+league.id+'/teams')).teams.find(x=>x.id===teamA.id);
   assert.equal(branded.kit_pattern,'vertical');
@@ -111,6 +117,16 @@ try{
   ]}});
   assert.equal(imported.atomic,true);
   assert.equal(imported.totalSaved,10);
+  await db.query(`INSERT INTO fantahub.subscriptions(scope,user_id,plan_code,status,starts_at,ends_at) VALUES('user',$1,'individual_premium','active',now(),now()+interval '30 days')`,[account.user.id]);
+  const tradePreview=await ok('/api/leagues/'+league.id+'/trade-simulator',{method:'POST',body:{teamFrom:teamA.id,teamTo:teamB.id,playerOut:'Player One',playerIn:'Player Two'}});
+  assert.equal(tradePreview.costDelta,-5);
+  assert.equal(tradePreview.before[teamA.id].A,1);
+  assert.equal(tradePreview.after[teamA.id].D,1);
+  await db.query(`INSERT INTO fantahub.subscriptions(scope,league_id,plan_code,status,starts_at,ends_at) VALUES('league',$1,'league_premium','active',now(),now()+interval '30 days')`,[league.id]);
+  const leagueReport=await ok('/api/leagues/'+league.id+'/report?matchday=1');
+  assert.ok(leagueReport.report.includes('REPORT GIORNATA 1'));
+  const aiNotConfigured=await request('/api/leagues/'+league.id+'/coach',{method:'POST',body:{question:'Analizza la mia squadra'}});
+  assert.equal(aiNotConfigured.status,503,'Premium Coach must clearly report when the AI provider is not configured');
 
   const before=await ok('/api/leagues/'+league.id+'/rosters');
   assert.equal(before.rows.filter(x=>x.id).length,2);
