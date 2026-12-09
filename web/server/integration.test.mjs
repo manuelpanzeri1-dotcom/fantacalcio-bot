@@ -34,7 +34,7 @@ try{
   await db.query(await readFile(new URL('./schema.sql',import.meta.url),'utf8'));
   server=spawn(process.execPath,['web/server/index.js'],{
     cwd:process.cwd(),
-    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin,STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:''},
+    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin,STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:''},
     stdio:['ignore','pipe','pipe']
   });
   let ready=false,lastError='';
@@ -47,6 +47,8 @@ try{
   assert.ok(ready,'Server did not become healthy: '+lastError);
   const health=await ok('/api/health');
   assert.equal(health.database,'connected');
+  const resetUnavailable=await request('/api/account/password-reset',{method:'POST',body:{email:testEmail}});
+  assert.equal(resetUnavailable.status,503,'Password reset must not pretend to send email without a provider');
   const billing=await ok('/api/billing/status');
   assert.equal(billing.billingConfigured,false,'Payments must remain disabled without live Stripe credentials');
   assert.equal(billing.aiConfigured,false,'AI must report unavailable without a provider key');
