@@ -133,6 +133,8 @@ CREATE TABLE IF NOT EXISTS fantahub.transactions (
   credits numeric(10,0) NOT NULL DEFAULT 0,
   kind text NOT NULL DEFAULT 'scambio' CHECK(kind IN ('scambio','acquisto','svincolo','plusvalenza')),
   confirmed boolean NOT NULL DEFAULT false,
+  purchase_price_at_sale numeric(10,0),
+  profit numeric(10,0),
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
