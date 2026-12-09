@@ -148,6 +148,12 @@ try{
   assert.equal(completeAccess.complete,true,'Complete subscription must be visible to league members');
   assert.equal(completeAccess.individual,true,'Complete must unlock Individual Premium');
   assert.equal(completeAccess.league,true,'Complete must unlock Premium Lega');
+  cookie=outsiderCookie;
+  const secondLeague=(await ok('/api/leagues',{method:'POST',body:{name:'Second Integration League',season:'2026/27'}})).league;
+  const memberCompleteAccess=await ok('/api/billing/status?leagueId='+secondLeague.id);
+  assert.equal(memberCompleteAccess.individual,true,'Complete grants Individual Premium to each member across their other leagues');
+  assert.equal(memberCompleteAccess.league,false,'Complete does not grant shared league tools to unrelated leagues');
+  cookie=ownerCookie;
   const leagueReport=await ok('/api/leagues/'+league.id+'/report?matchday=1');
   assert.ok(leagueReport.report.includes('REPORT GIORNATA 1'));
   const aiNotConfigured=await request('/api/leagues/'+league.id+'/coach',{method:'POST',body:{question:'Analizza la mia squadra'}});
