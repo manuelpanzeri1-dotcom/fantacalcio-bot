@@ -36,7 +36,7 @@ async function ensureDataSchema(){
     label text NOT NULL DEFAULT '', duration_months integer NOT NULL CHECK(duration_months BETWEEN 1 AND 24),
     max_uses integer NOT NULL CHECK(max_uses BETWEEN 1 AND 500), uses_count integer NOT NULL DEFAULT 0 CHECK(uses_count>=0),
     expires_at timestamptz, revoked_at timestamptz,
-    created_by uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE RESTRICT, created_at timestamptz NOT NULL DEFAULT now()
+    created_by uuid REFERENCES fantahub.users(id) ON DELETE SET NULL, created_at timestamptz NOT NULL DEFAULT now()
   )`);
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.premium_code_redemptions (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code_id uuid NOT NULL REFERENCES fantahub.premium_codes(id) ON DELETE CASCADE,
@@ -469,7 +469,7 @@ async function route(req, res) {
     if(encoded.startsWith('scrypt:')){const [,saltHex,keyHex]=encoded.split(':');const actual=await new Promise((resolve,reject)=>crypto.scrypt(currentPassword,Buffer.from(saltHex,'hex'),64,(err,key)=>err?reject(err):resolve(key)));const expected=Buffer.from(keyHex,'hex');valid=expected.length===actual.length&&crypto.timingSafeEqual(expected,actual);}
     if(!valid)return send(res,401,{error:'La password attuale non è corretta.'});
     const active=await pool.query(`SELECT s.provider,s.provider_subscription_id,s.status FROM fantahub.subscriptions s
-      WHERE s.status IN ('active','past_due') AND ((s.scope='user' AND s.user_id=$1) OR (s.scope='league' AND s.league_id IN (SELECT id FROM fantahub.leagues WHERE owner_id=$1)))`,[user.id]);
+      WHERE s.status IN ('active','past_due') AND s.provider IS DISTINCT FROM 'promo_code' AND ((s.scope='user' AND s.user_id=$1) OR (s.scope='league' AND s.league_id IN (SELECT id FROM fantahub.leagues WHERE owner_id=$1)))`,[user.id]);
     for(const sub of active.rows){
       if(sub.provider!=='stripe'||!sub.provider_subscription_id||!stripeSecret())return send(res,409,{error:'Prima di eliminare l’account devi cancellare o risolvere tutti gli abbonamenti attivi.'});
       const cancel=await fetch('https://api.stripe.com/v1/subscriptions/'+encodeURIComponent(sub.provider_subscription_id),{method:'DELETE',headers:{authorization:'Bearer '+stripeSecret()}});
