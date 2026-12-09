@@ -397,9 +397,9 @@ async function route(req, res) {
         if(row.kind==='scambio'){
           const moved=await client.query('UPDATE fantahub.roster_entries SET team_id=$1 WHERE team_id=$2 AND lower(player_name)=lower($3) RETURNING id,player_name,role,purchase_price',[row.to,row.from,row.player]);
           if(!moved.rowCount)throw new Error('Operazione '+row.index+': '+row.player+' non risulta nella rosa cedente.');
-          const snapshot=JSON.stringify(moved.rows[0]);
-          await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'delete',$5::jsonb,NULL,$6)",[leagueId,row.from,moved.rows[0].id,row.player,snapshot,user.id]);
-          await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,row.to,moved.rows[0].id,row.player,snapshot,user.id]);
+          const beforeSnapshot=JSON.stringify({...moved.rows[0],team_id:row.from}),afterSnapshot=JSON.stringify({...moved.rows[0],team_id:row.to});
+          await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'delete',$5::jsonb,NULL,$6)",[leagueId,row.from,moved.rows[0].id,row.player,beforeSnapshot,user.id]);
+          await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,row.to,moved.rows[0].id,row.player,afterSnapshot,user.id]);
         }else if(row.kind==='svincolo'){
           const removed=await client.query('DELETE FROM fantahub.roster_entries WHERE team_id=$1 AND lower(player_name)=lower($2) RETURNING id,player_name,role,purchase_price',[row.from,row.player]);
           if(!removed.rowCount)throw new Error('Operazione '+row.index+': '+row.player+' non risulta nella squadra indicata.');
@@ -440,9 +440,9 @@ async function route(req, res) {
         if(kind==='scambio'){
           const moved=await client.query('UPDATE fantahub.roster_entries SET team_id=$1 WHERE team_id=$2 AND lower(player_name)=lower($3) RETURNING id,player_name,role,purchase_price',[to,from,player]);
           if(!moved.rowCount)throw new Error('Il giocatore non risulta nella rosa della squadra cedente.');
-          const snapshot=JSON.stringify(moved.rows[0]);
-          await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'delete',$5::jsonb,NULL,$6)",[leagueId,from,moved.rows[0].id,player,snapshot,user.id]);
-          await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,to,moved.rows[0].id,player,snapshot,user.id]);
+          const beforeSnapshot=JSON.stringify({...moved.rows[0],team_id:from}),afterSnapshot=JSON.stringify({...moved.rows[0],team_id:to});
+          await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'delete',$5::jsonb,NULL,$6)",[leagueId,from,moved.rows[0].id,player,beforeSnapshot,user.id]);
+          await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,to,moved.rows[0].id,player,afterSnapshot,user.id]);
         }else if(kind==='svincolo'){
           const removed=await client.query('DELETE FROM fantahub.roster_entries WHERE team_id=$1 AND lower(player_name)=lower($2) RETURNING id,player_name,role,purchase_price',[from,player]);
           if(!removed.rowCount)throw new Error('Il giocatore non risulta nella rosa indicata.');
