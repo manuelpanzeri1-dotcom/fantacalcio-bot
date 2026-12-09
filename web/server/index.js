@@ -122,6 +122,8 @@ async function refreshLegendsForLeague(leagueId){
     const premiumResult=await client.query("SELECT 1 FROM fantahub.subscriptions WHERE scope='league' AND league_id=$1 AND plan_code IN ('league_premium','complete_premium') AND status='active' AND (ends_at IS NULL OR ends_at>now()) LIMIT 1",[leagueId]);
     const leaguePremium=premiumResult.rowCount>0;
     const launchUsers=new Set(memberships.rows.filter(x=>x.launch_access_until&&new Date(x.launch_access_until)>new Date()).map(x=>x.user_id));
+    const giftedUsers=await client.query(`SELECT DISTINCT s.user_id FROM fantahub.subscriptions s WHERE s.scope='user' AND s.plan_code='complete_premium' AND s.status='active' AND (s.ends_at IS NULL OR s.ends_at>now()) AND s.user_id=ANY($1::uuid[])`,[memberships.rows.map(x=>x.user_id)]);
+    for(const gifted of giftedUsers.rows)launchUsers.add(gifted.user_id);
     const award=async(teamId,code,sourceKey,points,title,detail,premiumOnly=false)=>{
       for(const userId of usersByTeam.get(teamId)||[]){
         if(premiumOnly&&!leaguePremium&&!launchUsers.has(userId))continue;
