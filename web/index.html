@@ -132,6 +132,157 @@ body{background:radial-gradient(ellipse at 12% -8%,#23476a55,transparent 34%),ra
 /* Mobile usability pass */
 @media(max-width:700px){html,body{max-width:100%;overflow-x:hidden}.shell{width:100%;max-width:100%;padding-left:12px;padding-right:12px}.topbar{align-items:flex-start}.brand{min-width:0}.account{max-width:44vw;overflow:hidden;text-overflow:ellipsis}.page-head,.page-head>div,.card,.grid,.grid>*{min-width:0;max-width:100%}.page-head h1{font-size:clamp(25px,7vw,34px);overflow-wrap:anywhere}.page-head p{overflow-wrap:anywhere}.head-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));width:100%}.head-actions .btn{min-width:0;white-space:normal}.toolbar{align-items:stretch}.toolbar>*{max-width:100%;min-width:0!important}.toolbar .control{flex:1 1 100%;width:100%}.form-grid,.form-grid.three{grid-template-columns:minmax(0,1fr)}.form-grid .span2{grid-column:auto}.form-actions{align-items:stretch}.form-actions .btn{width:100%}.role-grid{grid-template-columns:minmax(0,1fr)}.player-row{align-items:flex-start}.player-row>div:first-child{min-width:0;overflow-wrap:anywhere}.player-actions{flex-shrink:0}.grid.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi-value{font-size:clamp(20px,6vw,27px);overflow-wrap:anywhere}.tool-grid,.grid.three{grid-template-columns:repeat(2,minmax(0,1fr))}.tool{min-width:0;overflow-wrap:anywhere}.table-wrap{max-width:100%;overscroll-behavior-x:contain}.table{min-width:620px}.standings-table{min-width:1060px}.match-row{grid-template-columns:28px minmax(0,1fr) 68px minmax(0,1fr);gap:5px}.match-team{overflow-wrap:anywhere;white-space:normal}.match-score input{width:27px}.mobile-nav{justify-content:flex-start;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;gap:4px;padding-left:7px;padding-right:7px}.mobile-nav::-webkit-scrollbar{display:none}.mobile-nav button{flex:0 0 66px;min-width:66px;white-space:normal;line-height:1.15;font-size:9px}.mobile-nav button span{font-size:16px}.modal-backdrop{padding:8px}.modal{max-height:calc(100dvh - 16px);width:100%;padding:14px}.field input,.field select,.field textarea,.control{font-size:16px}}
 @media(min-width:701px) and (max-width:1100px){.tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* FANTAHUB REWORK · unified visual system */
+:root{--bg:#080f1c;--surface:#111e31;--surface2:#172b43;--surface3:#203b57;--line:#344e69;--green:#c2f77f;--green2:#8fe06a;--blue:#77d9f3;--purple:#bca5ff;--amber:#ffd27b;--red:#ff8297}
+body{background:radial-gradient(ellipse at 4% 0%,#1b4964 0,transparent 34%),radial-gradient(ellipse at 95% 12%,#354e2d55 0,transparent 27%),linear-gradient(180deg,#080f1c,#091321 55%,#080f1c);background-attachment:fixed}
+.shell{max-width:1760px}
+.topbar{display:grid;grid-template-columns:auto minmax(180px,260px) minmax(0,1fr) auto;align-items:center;gap:15px;min-height:88px}
+.brand{font-size:26px}.brand-mark{background:linear-gradient(140deg,#d9ff9d,#6bd5a0);box-shadow:0 0 0 6px #b7f27e12,0 10px 30px #b7f27e30}
+.top-select{min-width:0;margin:0}.top-select select{max-width:none;min-width:0;flex:1}
+.nav{min-width:0;gap:3px}.nav button{padding:10px 10px;font-size:11px;white-space:nowrap}
+.account{justify-self:end}
+.page-head{padding:4px 0 17px;border-bottom:1px solid #ffffff0d}
+.page-head h1{font-size:clamp(30px,3.8vw,48px);letter-spacing:-2px}
+.page-head p{max-width:760px;font-size:14px;line-height:1.6}
+.card{background:linear-gradient(150deg,#192d46f5,#101c2df5 76%);border-color:#b7d4ee20;box-shadow:0 16px 38px #0003;transition:border-color .2s,transform .2s}
+.card:hover{border-color:#b7f27e36}
+.grid{gap:16px}.grid.kpis{gap:13px}
+.kpi{background:linear-gradient(145deg,#1d3651,#111f32);min-height:130px;border-radius:19px}
+.kpi:after{width:125px;height:125px;background:radial-gradient(circle,#b7f27e1b,transparent 70%)}
+.kpi:nth-child(2):after{background:radial-gradient(circle,#77d9f31d,transparent 70%)}
+.kpi:nth-child(3):after{background:radial-gradient(circle,#bca5ff20,transparent 70%)}
+.kpi:nth-child(4):after{background:radial-gradient(circle,#ffd27b1c,transparent 70%)}
+.kpi-value{font-size:clamp(27px,2.4vw,37px)}
+.btn{min-height:44px;border-radius:13px;font-size:12px}
+.btn:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--green);outline-offset:3px}
+.tool{background:linear-gradient(145deg,#1a304a,#122238);border-color:#b6d2eb20;min-height:112px;text-align:left;transition:transform .18s,border-color .18s,background .18s}
+button.tool{cursor:pointer;color:inherit;width:100%;font:inherit}
+.tool:hover{transform:translateY(-3px);border-color:#b7f27e70;background:linear-gradient(145deg,#24435d,#152940)}
+.role-grid{gap:16px}
+.role-card{background:linear-gradient(155deg,#172d45,#101d2e);border:1px solid #b6d2eb24;box-shadow:0 12px 30px #0002}
+.role-title{font-size:12px;padding:14px 16px}
+.role-title.P{background:linear-gradient(100deg,#66512b,#463c2b);color:#ffe7aa}
+.role-title.D{background:linear-gradient(100deg,#286047,#1d4638);color:#c9f8b4}
+.role-title.C{background:linear-gradient(100deg,#205b78,#1b405d);color:#c2efff}
+.role-title.A{background:linear-gradient(100deg,#77384a,#4b293d);color:#ffd0d8}
+.player-row{gap:10px;padding:10px 0}
+.player-identity{display:flex;align-items:center;gap:10px;min-width:0}
+.player-avatar{width:38px;height:42px;flex:0 0 38px;display:grid;place-items:center;border-radius:12px 12px 10px 10px;font-size:11px;font-weight:950;letter-spacing:-.3px;border:1px solid #ffffff20;background:linear-gradient(145deg,#334b62,#1c3048);color:#f5f8fc;box-shadow:inset 0 -7px 0 #0002}
+.player-avatar.P{background:linear-gradient(145deg,#a9894b,#57452b)}
+.player-avatar.D{background:linear-gradient(145deg,#4c9a6b,#24583f)}
+.player-avatar.C{background:linear-gradient(145deg,#4b9fc0,#205b78)}
+.player-avatar.A{background:linear-gradient(145deg,#bc6578,#71394c)}
+.player-name{overflow-wrap:anywhere}
+.player-price{margin-top:3px}
+.player-actions .btn{min-width:34px}
+.podium-card{box-shadow:0 14px 30px #0002}
+.calendar-day{border:1px solid #b5d0e51f}
+.day-head{background:linear-gradient(100deg,#254560,#182e47)}
+.match-row:hover{background:#ffffff06}
+.table-wrap{box-shadow:0 10px 25px #0002}
+.badge{white-space:normal}
+.dashboard-hero{position:relative;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(260px,.8fr);gap:20px;overflow:hidden;padding:clamp(22px,3vw,38px);margin:0 0 17px;border:1px solid #b7f27e38;border-radius:24px;background:radial-gradient(circle at 75% 20%,#b7f27e23,transparent 30%),radial-gradient(circle at 95% 95%,#77d9f31b,transparent 32%),linear-gradient(125deg,#203f4b,#142b40 55%,#17223a);box-shadow:0 22px 50px #0004}
+.dashboard-hero:before{content:'';position:absolute;width:310px;height:310px;border:1px solid #ffffff0b;border-radius:50%;right:15%;top:-180px;box-shadow:0 0 0 32px #ffffff05,0 0 0 64px #ffffff03;pointer-events:none}
+.dashboard-hero-copy{position:relative;z-index:1;align-self:center}
+.hero-tag{display:inline-flex;padding:6px 10px;border:1px solid #c5f49a44;border-radius:30px;background:#b7f27e15;color:#d4ffad;font-size:10px;font-weight:950;letter-spacing:.13em}
+.dashboard-hero h2{font-size:clamp(29px,4vw,48px);line-height:1.05;letter-spacing:-1.8px;margin:17px 0 9px}
+.dashboard-hero p{max-width:580px;color:#c3d4e5;font-size:14px;line-height:1.7;margin:0}
+.hero-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:22px}
+.hero-cta{background:linear-gradient(135deg,#d2ff9f,#92e36a);color:#14240d}
+.hero-secondary{background:#ffffff0b;border-color:#ffffff30;color:#f0f7ff}
+.hero-side{position:relative;z-index:1;display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:center}
+.hero-orbit{grid-column:1/-1;justify-self:center;width:104px;height:104px;border-radius:50%;display:grid;place-items:center;font-size:49px;background:radial-gradient(circle at 35% 25%,#ffffff38,#ffffff05 68%);border:1px solid #ffffff24;box-shadow:0 0 0 13px #ffffff05,0 0 50px #b7f27e20}
+.hero-mini{min-width:0;padding:13px;border:1px solid #ffffff1b;border-radius:14px;background:#08182772;backdrop-filter:blur(8px)}
+.hero-mini span,.hero-mini small{display:block;color:#a9c1d5;font-size:9px;line-height:1.5}
+.hero-mini b{display:block;font-size:16px;margin:5px 0;overflow-wrap:anywhere}
+.hero-mini small{font-size:10px;overflow-wrap:anywhere}
+.footer{color:#8197ad}
+@media(max-width:1100px){.topbar{grid-template-columns:auto minmax(180px,1fr) auto}.nav{grid-column:1/-1;grid-row:2}.account{grid-column:3;grid-row:1}}
+@media(max-width:700px){
+ body{background-attachment:scroll}
+ .shell{padding:0 12px 94px}
+ .topbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:12px 0}
+ .brand{font-size:22px}.brand-mark{width:37px;height:37px}
+ .top-select{grid-column:1/-1;grid-row:2;width:100%;display:flex;gap:8px}
+ .top-select label{white-space:nowrap}.top-select select{width:100%;max-width:none}
+ .account{grid-column:2;grid-row:1;max-width:43vw;overflow:hidden;text-overflow:ellipsis}
+ .nav{display:none}
+ .layout{padding-top:15px}
+ .page-head{padding-bottom:13px;margin:0 0 15px;gap:9px}
+ .page-head h1{font-size:clamp(28px,8vw,37px);letter-spacing:-1.2px;overflow-wrap:anywhere}
+ .page-head p{font-size:12px;line-height:1.55}
+ .head-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;width:100%}
+ .head-actions .btn{width:100%;min-width:0;padding:9px 8px;white-space:normal;line-height:1.25}
+ .dashboard-hero{grid-template-columns:minmax(0,1fr);gap:17px;padding:20px 17px;border-radius:19px}
+ .dashboard-hero h2{font-size:32px;margin:13px 0 8px}
+ .dashboard-hero p{font-size:12px}
+ .hero-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:17px}
+ .hero-actions .btn{min-width:0;padding:10px 8px;white-space:normal;font-size:10px}
+ .hero-side{grid-template-columns:1fr 1fr}
+ .hero-orbit{width:70px;height:70px;font-size:34px}
+ .hero-mini{padding:10px}.hero-mini b{font-size:13px}
+ .grid{gap:10px}
+ .grid.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .kpi{min-height:106px;padding:12px 11px;border-radius:15px}
+ .kpi-label{font-size:9px;letter-spacing:.04em}
+ .kpi-value{font-size:clamp(21px,6.8vw,28px);margin-top:8px;overflow-wrap:anywhere}
+ .kpi-foot{font-size:9px;overflow-wrap:anywhere}
+ .grid.two,.grid.three{grid-template-columns:minmax(0,1fr)}
+ .card{padding:14px;border-radius:16px}
+ .card-head{align-items:flex-start;gap:8px}
+ .card-head h2{font-size:15px}
+ .card-head .sub{font-size:9px;text-align:right}
+ .role-grid{grid-template-columns:minmax(0,1fr);gap:10px}
+ .role-title{padding:12px 14px}
+ .role-body{padding:5px 13px 10px}
+ .player-row{padding:9px 0}
+ .player-avatar{width:35px;height:38px;flex-basis:35px}
+ .player-name{font-size:12px}
+ .player-price{font-size:10px}
+ .player-actions{gap:4px}
+ .player-actions .btn{padding:6px 8px;min-height:32px}
+ .toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+ .toolbar>*{width:100%;min-width:0!important;max-width:100%}
+ .toolbar .search{grid-column:1/-1;min-width:0}
+ .toolbar .badge{justify-content:center}
+ .form-grid,.form-grid.three{grid-template-columns:minmax(0,1fr)}
+ .form-grid .span2{grid-column:auto}
+ .form-actions{display:grid;grid-template-columns:1fr;width:100%}
+ .form-actions .btn{width:100%}
+ .tool-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .tool{padding:12px;min-height:105px;border-radius:13px}
+ .tool strong{font-size:11px;line-height:1.4}
+ .tool p{font-size:9px}
+ .team-list{grid-template-columns:minmax(0,1fr)}
+ .podium-grid{grid-template-columns:minmax(0,1fr);gap:8px}
+ .podium-card{padding:13px 14px}
+ .podium-team{margin:9px 0 6px}
+ .podium-points{font-size:25px}
+ .fixture{grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr);gap:5px;padding:10px 5px}
+ .fixture-team{font-size:10px;overflow-wrap:anywhere;white-space:normal}
+ .match-row{grid-template-columns:25px minmax(0,1fr) 64px minmax(0,1fr);gap:4px;padding:10px 7px}
+ .match-team{font-size:9px;overflow-wrap:anywhere;white-space:normal}
+ .match-score input{width:25px;height:30px}
+ .match-actions{grid-column:2/-1;justify-content:flex-end}
+ .day-head{padding:13px 43px 13px 13px}
+ .day-head strong{font-size:12px}
+ .day-head span{font-size:9px}
+ .table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+ .table{min-width:620px}
+ .standings-table{min-width:1000px}
+ .mobile-nav{position:fixed;z-index:100;bottom:0;left:0;right:0;display:flex;justify-content:flex-start;gap:3px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:7px 7px calc(7px + env(safe-area-inset-bottom));background:#091625f5;border-top:1px solid #ffffff1e;backdrop-filter:blur(18px);overscroll-behavior-x:contain}
+ .mobile-nav::-webkit-scrollbar{display:none}
+ .mobile-nav button{flex:0 0 67px;min-width:67px;min-height:54px;border:0;background:transparent;color:#9eb0c5;padding:6px 3px;border-radius:10px;font-size:9px;font-weight:850;white-space:normal;line-height:1.15}
+ .mobile-nav button span{display:block;font-size:17px;margin-bottom:3px}
+ .mobile-nav button.active{background:linear-gradient(145deg,#b7f27e22,#77d9f310);color:#d2ff9f}
+ .modal-backdrop{padding:8px}
+ .modal{width:100%;max-height:calc(100dvh - 16px);padding:15px;border-radius:17px}
+ .field input,.field select,.field textarea,.control{font-size:16px;min-height:44px}
+ .btn{min-height:42px}
+ .empty{padding:25px 12px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -150,7 +301,7 @@ body{background:radial-gradient(ellipse at 12% -8%,#23476a55,transparent 34%),ra
 <footer class="footer">FantaHub · La tua lega, tutti i dati sotto controllo · Dati gestiti dai partecipanti e dagli amministratori</footer>
 </div>
 <nav class="mobile-nav" aria-label="Navigazione mobile">
-<button class="active" data-page="dashboard"><span>⌂</span>Home</button><button data-page="rose"><span>♟</span>Rose</button><button data-page="standings"><span>🏆</span>Classifica</button><button data-page="calendar"><span>▦</span>Calendario</button><button data-page="market"><span>⇄</span>Mercato</button><button data-page="analysis"><span>✦</span>Analisi</button><button data-page="legends"><span>✧</span>Legends</button>
+<button class="active" data-page="dashboard"><span>⌂</span>Home</button><button data-page="rose"><span>♟</span>Rose</button><button data-page="standings"><span>🏆</span>Classifica</button><button data-page="calendar"><span>▦</span>Calendario</button><button data-page="market"><span>⇄</span>Mercato</button><button data-page="analysis"><span>✦</span>Analisi</button><button data-page="legends"><span>✧</span>Legends</button><button data-page="league"><span>⚙</span>Lega</button>
 </nav>
 <div class="modal-backdrop" id="auth-modal"><section class="modal">
 <div class="modal-head"><h2 id="auth-title">Accedi a FantaHub</h2><button class="btn ghost small" id="auth-close">✕</button></div>
@@ -387,8 +538,9 @@ function fixtureRows(matches,limit=8){return matches.slice(0,limit).map(m=>'<div
 async function loadDashboard(){
  try{
   const d=await fetchLeagueData(),stats=d.stats,played=d.matches.filter(x=>x.played),upcoming=d.matches.filter(x=>!x.played),mine=stats.find(x=>x.team_id===linkedTeamId),top=[...stats].sort((a,b)=>b.points-a.points).slice(0,5),nextDay=upcoming[0]?.matchday;
-  const goals=stats.reduce((n,x)=>n+Number(x.gf||0),0),teamGames=stats.reduce((n,x)=>n+Number(x.played||0),0),avg=teamGames?(goals/teamGames).toFixed(2):'—';
-  $('#page-content').innerHTML=head('CENTRO DI CONTROLLO','Bentornato nella tua lega','Tutto quello che succede nel campionato, aggiornato dagli stessi dati condivisi.', '<button class="btn secondary" data-page="league">Gestisci lega</button>')+
+  const goals=stats.reduce((n,x)=>n+Number(x.gf||0),0),teamGames=stats.reduce((n,x)=>n+Number(x.played||0),0),avg=teamGames?(goals/teamGames).toFixed(2):'—',nextMatch=upcoming[0],leader=stats[0];
+  $('#page-content').innerHTML=head('FANTAHUB · LA TUA LEGA','Il campionato prende vita','Rose, rivalità e risultati. Tutto quello che conta nella tua lega, in un unico posto.', '<button class="btn secondary" data-page="league">Gestisci lega</button>')+
+  '<section class="dashboard-hero"><div class="dashboard-hero-copy"><span class="hero-tag">⚡ CENTRO DI CONTROLLO</span><h2>'+safeText(mine?.team_name||'La tua lega')+'</h2><p>'+(mine&&mine.position!==999?'Sei al <b>#'+mine.position+' posto</b> con <b>'+fmt(mine.points)+' punti</b>. Continua la corsa!':'Collega la tua squadra per seguire posizione, andamento e prossime sfide.')+'</p><div class="hero-actions"><button class="btn hero-cta" data-page="rose">Apri la tua rosa</button><button class="btn hero-secondary" data-page="calendar">Guarda il calendario</button></div></div><div class="hero-side"><div class="hero-orbit">⚽</div><div class="hero-mini"><span>PROSSIMA GIORNATA</span><b>'+(nextDay?nextDay+'ª':'Da definire')+'</b><small>'+(nextMatch?safeText(nextMatch.home_team)+' · '+safeText(nextMatch.away_team):'Nessuna partita in programma')+'</small></div><div class="hero-mini"><span>CAPOLISTA</span><b>'+(leader?safeText(leader.team_name):'—')+'</b><small>'+(leader?fmt(leader.points)+' punti':'Classifica non disponibile')+'</small></div></div></section>'+
   '<div class="grid kpis">'+kpi('La tua posizione',mine&&mine.position!==999?'#'+mine.position:'—',mine?mine.team_name:'Collega una squadra')+kpi('Punti in classifica',mine?fmt(mine.points):'—','Punti campionato')+kpi('Fantapunti',mine?fmt(mine.fantasy):'—','Totale importato')+kpi('Prossima giornata',nextDay?nextDay+'ª':'—',upcoming.length+' partite da giocare')+'</div>'+
   '<div class="grid two">'+card('🏆 Classifica','<div class="tiny muted" style="margin:-6px 0 12px">Prime cinque posizioni · punti e fantapunti</div>'+statsTable(top,5),'<button class="btn ghost small" data-page="standings">Classifica completa →</button>')+
   card('▦ Prossime partite','<div class="tiny muted" style="margin:-6px 0 8px">Le prossime sfide in calendario</div>'+fixtureRows(upcoming,5),'<button class="btn ghost small" data-page="calendar">Apri calendario →</button>')+'</div>'+
@@ -427,7 +579,7 @@ async function loadRoster(){
   if(selected){const d=await api('/api/teams/'+selected+'/roster');players=d.players||[];}
   const search=$('#roster-search')?.value||'';
   const filtered=players.filter(p=>p.player_name.toLowerCase().includes(search.toLowerCase()));
-  const roleCards=['P','D','C','A'].map(role=>'<section class="role-card"><div class="role-title '+role+'"><span>'+roleLabel[role]+'</span><span>'+filtered.filter(p=>p.role===role).length+'</span></div><div class="role-body">'+(filtered.filter(p=>p.role===role).map(p=>'<div class="player-row"><div><div class="player-name">'+safeText(p.player_name)+'</div><div class="player-price">'+(p.purchase_price==null?'Prezzo non indicato':money(p.purchase_price)+' crediti')+'</div></div>'+(isAdmin()?'<div class="player-actions"><button class="btn ghost small" data-edit-player="'+p.id+'" data-team="'+selected+'">Modifica</button><button class="btn danger small" data-delete-player="'+p.id+'" data-team="'+selected+'">×</button></div>':'')+'</div>').join('')||'<div class="empty">Nessun giocatore</div>')+'</div></section>').join('');
+  const roleCards=['P','D','C','A'].map(role=>'<section class="role-card"><div class="role-title '+role+'"><span>'+roleLabel[role]+'</span><span>'+filtered.filter(p=>p.role===role).length+'</span></div><div class="role-body">'+(filtered.filter(p=>p.role===role).map(p=>'<div class="player-row"><div class="player-identity"><span class="player-avatar '+role+'">'+safeText(String(p.player_name||'?').trim().split(/\\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase())+'</span><div><div class="player-name">'+safeText(p.player_name)+'</div><div class="player-price">'+(p.purchase_price==null?'Prezzo non indicato':money(p.purchase_price)+' crediti')+'</div></div></div>'+(isAdmin()?'<div class="player-actions"><button class="btn ghost small" data-edit-player="'+p.id+'" data-team="'+selected+'">Modifica</button><button class="btn danger small" data-delete-player="'+p.id+'" data-team="'+selected+'">×</button></div>':'')+'</div>').join('')||'<div class="empty">Nessun giocatore</div>')+'</div></section>').join('');
   $('#page-content').innerHTML=head('GESTIONE SQUADRE','Le rose','Controlla ogni rosa, i ruoli e i prezzi d’acquisto. Gli amministratori possono aggiungere, modificare o rimuovere giocatori.')+
   '<div class="toolbar"><select id="roster-team" class="control">'+options+'</select><input id="roster-search" class="control search" placeholder="Cerca un calciatore…" value="'+safeText(search)+'"><span class="badge">'+players.length+' giocatori</span></div>'+
   (selected?'<div class="grid kpis">'+kpi('Portieri',players.filter(p=>p.role==='P').length,'P')+kpi('Difensori',players.filter(p=>p.role==='D').length,'D')+kpi('Centrocampisti',players.filter(p=>p.role==='C').length,'C')+kpi('Attaccanti',players.filter(p=>p.role==='A').length,'A')+'</div><div class="role-grid">'+roleCards+'</div>':'<div class="card">'+empty('Nessuna squadra disponibile','Crea o importa le squadre dalla sezione Gestione lega.')+'</div>')+
