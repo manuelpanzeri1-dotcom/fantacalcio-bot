@@ -2,19 +2,25 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
   const q = selector => document.querySelector(selector);
   const qa = selector => [...document.querySelectorAll(selector)];
   function openPlayerEditor(player) {
+    const ownerTeamId = player.owner_team_id || player.team_id;
+    const loanOptions = '<option value="">Nessun prestito</option>' + teams
+      .filter(team => team.id !== ownerTeamId)
+      .map(team => '<option value="' + team.id + '" ' + (player.loan_to_team_id === team.id ? "selected" : "") + '>' + safeText(team.name) + '</option>').join("");
     q("#edit-title").textContent = "Modifica calciatore";
     q("#edit-content").innerHTML = '<form id="command-edit-player" class="grid"><div class="field"><label>Nome</label><input name="player" required value="' + safeText(player.player_name) + '"></div>' +
       '<div class="form-grid"><div class="field"><label>Ruolo</label><select name="role">' +
       ["P","D","C","A"].map(role => '<option value="' + role + '" ' + (player.role === role ? "selected" : "") + '>' + ({P:"Portiere",D:"Difensore",C:"Centrocampista",A:"Attaccante"}[role]) + '</option>').join("") +
       '</select></div><div class="field"><label>Prezzo</label><input name="price" type="number" min="0" step="1" required value="' + Number(player.purchase_price ?? 0) + '"></div></div>' +
+      '<div class="field"><label>Prestato a</label><select name="loanToTeamId" class="control">' + loanOptions + '</select><small class="muted">Il giocatore resta di proprietà della squadra originale ma viene conteggiato nella rosa che lo riceve.</small></div>' +
       '<button class="btn primary">Salva modifiche</button><div class="status" id="command-edit-status"></div></form>';
     modalOpen("edit-modal");
     q("#command-edit-player").onsubmit = async event => {
       event.preventDefault();
       const fields = new FormData(event.currentTarget), status = q("#command-edit-status");
       try {
-        await api("/api/teams/" + player.team_id + "/roster/" + player.id, methodBody("PUT", {
-          player: fields.get("player"), role: fields.get("role"), price: Number(fields.get("price"))
+        await api("/api/teams/" + ownerTeamId + "/roster/" + player.id, methodBody("PUT", {
+          player: fields.get("player"), role: fields.get("role"), price: Number(fields.get("price")),
+          loanToTeamId: fields.get("loanToTeamId") || null
         }));
         modalClose("edit-modal");
         await loadRoster();
@@ -36,7 +42,7 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
       let credits = 0, priced = 0;
       rows.forEach(row => {
         if (counts[row.role] !== undefined) counts[row.role]++;
-        if (row.purchase_price !== null && row.purchase_price !== undefined) { credits += Number(row.purchase_price) || 0; priced++; }
+        if (!row.on_loan && row.purchase_price !== null && row.purchase_price !== undefined) { credits += Number(row.purchase_price) || 0; priced++; }
       });
       const teamOptions = '<option value="all" ' + (selected === "all" ? "selected" : "") + '>Tutte le squadre</option>' +
         teams.map(team => '<option value="' + team.id + '" ' + (selected === team.id ? "selected" : "") + '>' + safeText(team.name) + '</option>').join("");
@@ -44,10 +50,12 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
         const players = rows.filter(row => row.role === role).sort((a,b) => a.player_name.localeCompare(b.player_name,"it"));
         const list = players.map(player => {
           const team = teams.find(item => item.id === player.team_id);
-          return '<article class="roster-player" data-player-row data-search="' + safeText(player.player_name + " " + (team?.name || "")) + '">' +
+          const loanLabel = player.on_loan ? 'In prestito da ' + (player.owner_team_name || 'altra squadra') : '';
+          return '<article class="roster-player" data-player-row data-search="' + safeText(player.player_name + " " + (team?.name || "") + " " + (player.owner_team_name || "")) + '">' +
             '<div class="roster-player-main"><strong>' + safeText(player.player_name) + '</strong>' +
-            (selected === "all" ? '<small>' + safeText(team?.name || "Squadra") + '</small>' : "") + '</div>' +
+            (selected === "all" ? '<small>' + safeText(team?.name || "Squadra") + (loanLabel ? ' · ' + safeText(loanLabel) : '') + '</small>' : (loanLabel ? '<small>' + safeText(loanLabel) + '</small>' : "")) + '</div>' +
             '<div class="roster-player-side"><span class="roster-price">' + (player.purchase_price == null ? "Prezzo n.d." : money(player.purchase_price) + " CR") + '</span>' +
+            (player.on_loan ? '<span class="loan-badge">PRESTITO</span>' : '') +
             (isAdmin() ? '<button class="btn secondary small" data-edit-player="' + safeText(player.id) + '">Modifica</button>' : "") + '</div></article>';
         }).join("");
         return '<section class="roster-role-card" data-roster-role-card="' + role + '"><header class="roster-role-head role-' + role + '"><strong>' + label + '</strong><span>' + players.length + '</span></header><div class="roster-role-body">' +
