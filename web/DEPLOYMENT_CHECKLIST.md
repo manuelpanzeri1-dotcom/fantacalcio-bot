@@ -6,7 +6,7 @@ Questa checklist è il passaggio finale di configurazione. Il codice non contien
 1. PostgreSQL di produzione: database dedicato e backup automatici con prova di ripristino.
 2. Resend: dominio mittente verificato, API key e mittente FantaHub.
 3. OpenAI API: API key con budget/limite di spesa configurato. Il Coach usa solo i dati della lega selezionata.
-4. Stripe: account del titolare, modalità test prima di live, prezzi mensili, customer portal abilitato, termini/URL informativa e webhook su `/api/webhooks/stripe`.
+4. Stripe: account del titolare, modalità test prima di live, prezzi mensili, customer portal abilitato, termini/URL informativa e webhook su `/api/webhooks/stripe`. Se il titolare ha meno di 18 anni, Stripe richiede un genitore/tutore legale come titolare dell'account prima di accettare pagamenti; in Italia richiede inoltre codice fiscale, indirizzo fisico, documento valido e coordinate bancarie ([età](https://support.stripe.com/questions/age-requirement-to-create-a-stripe-account?locale=it-IT), [requisiti Italia](https://support.stripe.com/questions/stripe-in-italy?locale=it-IT)).
 5. Render: variabili da `.env.example`, `NODE_ENV=production`, `PGSSL=require` e `FANTAHUB_APP_ORIGIN` corretto.
 
 ## Webhook Stripe
