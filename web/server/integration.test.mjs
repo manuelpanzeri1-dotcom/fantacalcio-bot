@@ -105,8 +105,10 @@ try{
   cookie=ownerCookie;
   const members=(await ok('/api/leagues/'+league.id+'/members')).members;
   assert.equal(members.length,2);
+  cookie=outsiderCookie;
   const legacyBilling=await ok('/api/billing/status?leagueId='+league.id);
   assert.equal(legacyBilling.launchAccess,false,'Accounts created before launch must not receive the 12-month promotion');
+  cookie=ownerCookie;
   const participantBilling=await ok('/api/billing/status?leagueId='+league.id);
   assert.equal(participantBilling.participantCount,2,'Complete must count actual league members, including the owner');
   assert.equal(participantBilling.prices.completeTotalCents,298,'Complete total must scale by the participant count');
