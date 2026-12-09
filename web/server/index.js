@@ -433,6 +433,16 @@ async function route(req, res) {
     const r=await pool.query("SELECT t.id AS team_id,t.name AS team_name,re.id,re.player_name,re.role,re.purchase_price FROM fantahub.teams t LEFT JOIN fantahub.roster_entries re ON re.team_id=t.id WHERE t.league_id=$1 ORDER BY t.name,CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 WHEN 'A' THEN 4 ELSE 5 END,re.player_name",[leagueId]);
     return send(res,200,{rows:r.rows});
   }
+  const rosterHistory=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/roster-history$/i);
+  if(rosterHistory&&req.method==='GET'){
+    const leagueId=rosterHistory[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    const limit=Math.min(200,Math.max(1,Number(url.searchParams.get('limit'))||100));
+    const r=await pool.query(`SELECT rc.id,rc.player_name,rc.action,rc.before_data,rc.after_data,rc.created_at,t.name AS team_name,u.display_name AS changed_by
+      FROM fantahub.roster_changes rc JOIN fantahub.teams t ON t.id=rc.team_id JOIN fantahub.users u ON u.id=rc.changed_by
+      WHERE rc.league_id=$1 ORDER BY rc.created_at DESC LIMIT $2`,[leagueId,limit]);
+    return send(res,200,{changes:r.rows});
+  }
   const standingsRead=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/standings$/i);
   if(req.method==='GET'&&standingsRead){
     const leagueId=standingsRead[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
