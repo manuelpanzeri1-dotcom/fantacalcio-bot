@@ -221,6 +221,8 @@ try{
   const oldLogin=await request('/api/login',{method:'POST',body:{email:testEmail,password:'test-password-123'}});
   assert.equal(oldLogin.status,401,'The old password must stop working after a change');
   await ok('/api/login',{method:'POST',body:{email:testEmail,password:'new-test-password-456'}});
+  const restoredSession=await ok('/api/me');
+  assert.equal(restoredSession.user.id,account.user.id,'A successful login must persist its session cookie for the next authenticated request');
   await db.query('DELETE FROM fantahub.subscriptions WHERE user_id=$1 OR league_id=$2',[account.user.id,league.id]);
   const deleted=await ok('/api/account/delete',{method:'POST',body:{currentPassword:'new-test-password-456',confirmation:'ELIMINA'}});
   assert.equal(deleted.ok,true);
