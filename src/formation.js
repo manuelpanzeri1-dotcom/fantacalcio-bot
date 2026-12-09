@@ -3,20 +3,31 @@ function norm(v) {
     .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
 }
 
-async function searchNews(query, key) {
+async function searchNews(query, key, depth = "basic") {
+  const payload = {
+    query,
+    search_depth: depth,
+    topic: "general",
+    max_results: depth === "advanced" ? 7 : 6,
+    include_raw_content: false,
+    include_answer: false,
+    country: "italy",
+    time_range: "week"
+  };
+  if (depth === "advanced") payload.chunks_per_source = 3;
   const r = await fetch("https://api.tavily.com/search", {
     method: "POST",
     headers: { "Authorization": "Bearer " + key, "Content-Type": "application/json" },
-    body: JSON.stringify({
-      query, search_depth: "basic", topic: "news", max_results: 5,
-      chunks_per_source: 3, time_range: "week", include_published_date: true,
-      include_raw_content: false, country: "italy", language: "it"
-    }),
-    signal: AbortSignal.timeout(20000)
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(25000)
   });
   const d = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(d?.detail?.error || "Ricerca web non disponibile (" + r.status + ")");
   return Array.isArray(d.results) ? d.results : [];
+}
+
+function cleanText(value, max = 500) {
+  return String(value || "").replace(/\s+/g, " ").trim().slice(0, max);
 }
 
 export async function buildFormation({ pool, mittente, testo, mittentiPossibili = [], askAI, normalizeRole }) {
@@ -49,7 +60,7 @@ export async function buildFormation({ pool, mittente, testo, mittentiPossibili 
   const dr = await pool.query(
     "SELECT md.id,md.number FROM matchdays md JOIN seasons s ON s.id=md.season_id WHERE s.is_active=TRUE AND EXISTS(SELECT 1 FROM matches m WHERE m.matchday_id=md.id AND m.status='scheduled') ORDER BY md.number LIMIT 1"
   );
-  if (!dr.rowCount) return "Non trovo una prossima giornata programmata.";
+  if (!dr.rowCount) return "Non trovo una prossima giornata programmata nel calendario Fantafulcho.";
   const round = dr.rows[0];
   const op = await pool.query(
     "SELECT th.name AS home,ta.name AS away FROM matches m JOIN teams th ON th.id=m.home_team_id JOIN teams ta ON ta.id=m.away_team_id WHERE m.matchday_id=$1 AND (m.home_team_id=$2 OR m.away_team_id=$2) LIMIT 1",
@@ -58,82 +69,143 @@ export async function buildFormation({ pool, mittente, testo, mittentiPossibili 
   const opponent = op.rows[0] ? (op.rows[0].home === team.rows[0].name ? op.rows[0].away : op.rows[0].home) : "non disponibile";
 
   const tk = (process.env.TAVILY_API_KEY || "").trim();
-  if (!tk) return "Per controllare infortuni, squalifiche e probabili formazioni serve TAVILY_API_KEY nelle variabili di ReverHost. Tavily offre 1.000 ricerche gratuite al mese senza carta. Non ti mando una formazione basata su dati vecchi.";
+  if (!tk) return "Per controllare infortuni, squalifiche e probabili formazioni serve TAVILY_API_KEY nelle variabili di ReverHost. Non ti mando una formazione basata su dati vecchi.";
   if (!(process.env.AI_API_KEY || process.env.GROQ_API_KEY || "").trim()) return "Manca AI_API_KEY (oppure GROQ_API_KEY) nelle variabili di ReverHost.";
 
-  let lists;
-  try {
-    lists = await Promise.all(["P","D","C","A"].map(role => {
-      const names = roster.filter(p => p.role === role).map(p => p.name);
-      return names.length ? searchNews(
-        "Serie A 2026/27 giornata " + round.number + " probabili formazioni titolari infortunati squalificati indisponibili: " + names.join(", "),
-        tk
-      ) : [];
-    }));
-  } catch (e) {
-    console.error("Ricerca formazione:",e?.message || e);
-    return "Non riesco a recuperare notizie aggiornate. Nessuna formazione inviata, riprova più tardi.";
-  }
+  // Il numero della giornata Fantafulcho non coincide necessariamente con quello
+  // della Serie A: la ricerca usa quindi la prossima giornata reale, senza forzare numeri.
+  const date = new Date().toLocaleDateString("it-IT", { timeZone: "Europe/Rome" });
+  const roleNames = ["P","D","C","A"].map(role => {
+    const names = roster.filter(p => p.role === role).map(p => p.name);
+    return { role, names };
+  }).filter(x => x.names.length);
+  const queries = [
+    {
+      label: "Calendario e probabili formazioni",
+      query: "Serie A prossima giornata " + date + " calendario partite probabili formazioni titolari indisponibili infortunati squalificati ballottaggi"
+    },
+    ...roleNames.map(group => ({
+      label: "Giocatori ruolo " + group.role,
+      query: "Serie A prossima giornata probabili formazioni titolari indisponibili infortunati squalificati ballottaggi. Verifica squadra attuale, avversario e disponibilità di questi calciatori: " +
+        group.names.map(name => '"' + name + '"').join(", ")
+    }))
+  ];
 
+  const settled = await Promise.allSettled(queries.map((q,i) =>
+    searchNews(q.query, tk, i === 0 ? "advanced" : "basic")
+  ));
+  const failures = settled.filter(x => x.status === "rejected");
   const map = new Map();
-  for (const list of lists) for (const x of list) if (x.url && !map.has(x.url)) {
-    map.set(x.url,{title:String(x.title || "Fonte").slice(0,150),url:String(x.url),date:x.published_date || "",content:String(x.content || "").slice(0,1200)});
+  for (let i=0;i<settled.length;i++) {
+    const result = settled[i];
+    if (result.status !== "fulfilled") {
+      console.error("Ricerca formazione (" + queries[i].label + "):", result.reason?.message || result.reason);
+      continue;
+    }
+    for (const x of result.value) {
+      if (!x.url) continue;
+      const key = String(x.url).split("#")[0];
+      const existing = map.get(key);
+      const entry = {
+        title: cleanText(x.title || "Fonte", 160),
+        url: key,
+        date: cleanText(x.published_date || "", 40),
+        content: cleanText(x.content || "", 1800),
+        queries: [queries[i].label]
+      };
+      if (existing) {
+        if (entry.content.length > existing.content.length) existing.content = entry.content;
+        if (!existing.queries.includes(queries[i].label)) existing.queries.push(queries[i].label);
+      } else {
+        map.set(key, entry);
+      }
+    }
   }
-  const sources = [...map.values()].slice(0,16);
-  if (!sources.length) return "Non ho trovato fonti aggiornate sufficienti. Non preparo una formazione alla cieca.";
+  const sources = [...map.values()].sort((a,b) => b.content.length-a.content.length).slice(0,24);
+  if (!sources.length) {
+    return failures.length === queries.length
+      ? "Non riesco a completare le ricerche web (controlla la chiave Tavily o i crediti disponibili). Nessuna formazione inviata."
+      : "Non ho trovato fonti aggiornate sufficienti. Nessuna formazione inviata.";
+  }
 
-  const sourceText = sources.map((s,i) => "["+(i+1)+"] "+s.title+" "+s.date+"\n"+s.url+"\n"+s.content).join("\n\n");
+  const sourceText = sources.map((s,i) =>
+    "["+(i+1)+"] "+s.title+(s.date?" | "+s.date:"")+"\nURL: "+s.url+
+    "\nRicerche: "+s.queries.join(", ")+"\n"+s.content
+  ).join("\n\n");
   const playerText = roster.map(p => p.name+" ("+p.role+")").join("\n");
   const snapshot = rr.rows[0].captured_at ? new Date(rr.rows[0].captured_at).toLocaleDateString("it-IT") : "non disponibile";
-  const context = "Squadra: "+team.rows[0].name+"\nGiornata: "+round.number+" | Avversario Fantafulcho: "+opponent+
-    "\nRosa aggiornata: "+snapshot+"\nROSA ESATTA:\n"+playerText+"\n\nFONTI WEB RECENTI:\n"+sourceText;
+  const context = "Squadra Fantafulcho: "+team.rows[0].name+
+    "\nGiornata Fantafulcho: "+round.number+" | Avversario nella lega: "+opponent+
+    "\nATTENZIONE: la giornata Fantafulcho non va confusa con la giornata di Serie A."+
+    "\nData ricerca: "+date+"\nRosa aggiornata: "+snapshot+
+    "\nROSA ESATTA (ruoli Classic):\n"+playerText+
+    "\n\nFONTI WEB RECENTI, DA USARE PER IDENTIFICARE CLUB, CALENDARIO E DISPONIBILITÀ:\n"+sourceText;
   const prompt = [
-    "Scegli la migliore formazione Classic per la prossima giornata di Serie A.",
-    "Usa solo nomi e ruoli della rosa. Non inventare club, avversari, titolarità, infortuni, forma fisica o statistiche.",
-    "Non schierare giocatori indicati dalle fonti come infortunati, squalificati, non convocati o indisponibili.",
-    "Ogni titolare deve essere un titolare probabile supportato da una fonte numerata; non inserire titolari solo da verificare. Se non trovi 11 probabili titolari, imposta insufficient_data=true e spiega cosa manca.",
-    "Confronta 3-4-3, 3-5-2, 4-3-3, 4-4-2, 4-5-1, 5-3-2, 5-4-1. Considera il modificatore difesa, senza scegliere 4+ difensori se non conviene.",
-    "Valuta avversario, forma recente della squadra, probabilità di minutaggio e notizie. Non confondere forma della squadra e condizione fisica del singolo.",
-    "Rispondi SOLO JSON valido, senza markdown, struttura: {\"insufficient_data\":false,\"module\":\"4-3-3\",\"starters\":[{\"name\":\"nome esatto\",\"role\":\"P\",\"status\":\"titolare probabile\",\"reason\":\"motivo\",\"sources\":[1]}],\"bench\":[{\"name\":\"nome esatto\",\"role\":\"D\",\"reason\":\"motivo\"}],\"defence_modifier\":\"valutazione\",\"notes\":[\"nota\"],\"source_ids\":[1]}.",
-    "Gli 11 titolari devono essere esattamente 1 P e i numeri D/C/A del modulo. Se dati insufficienti: {\"insufficient_data\":true,\"reason\":\"...\",\"missing\":[\"...\"]}."
+    "Costruisci la migliore formazione Fantacalcio Classic per la prossima giornata REALE di Serie A, usando le fonti web fornite.",
+    "Prima identifica per ogni calciatore il club attuale e la partita di Serie A che deve giocare. Non usare l'avversario Fantafulcho come avversario reale del calciatore.",
+    "Usa esclusivamente calciatori e ruoli presenti nella rosa esatta. Non inventare club, partite, titolarità, infortuni, squalifiche, forma fisica o statistiche.",
+    "Per ogni titolare controlla esplicitamente le fonti: deve risultare titolare probabile o avere indicazioni concrete di impiego. Se una fonte lo indica infortunato, squalificato, non convocato, indisponibile o in forte ballottaggio, non schierarlo titolare.",
+    "Non confondere un giocatore nominato in un articolo con un titolare probabile. Se le fonti non permettono di verificare almeno 11 giocatori, restituisci insufficient_data=true: non inventare conferme.",
+    "Distingui forma recente del club, condizione fisica individuale e probabilità di minutaggio. Considera qualità dell'avversario, difficoltà della partita e possibile bonus, ma solo quando le fonti lo supportano.",
+    "Confronta i moduli Classic 3-4-3, 3-5-2, 4-3-3, 4-4-2, 4-5-1, 5-3-2 e 5-4-1. Valuta il modificatore difesa e scegli il modulo con miglior equilibrio, non automaticamente quello più offensivo.",
+    "Ogni titolare deve avere club, avversario reale, motivazione e almeno una fonte numerata pertinente. Le fonti devono supportare proprio quel giocatore, non soltanto parlare genericamente di Serie A.",
+    "Rispondi SOLO JSON valido, senza markdown, struttura: {\"insufficient_data\":false,\"module\":\"4-3-3\",\"starters\":[{\"name\":\"nome esatto\",\"role\":\"P\",\"club\":\"club attuale\",\"opponent\":\"avversario reale\",\"status\":\"titolare probabile\",\"reason\":\"motivo verificato\",\"sources\":[1]}],\"bench\":[{\"name\":\"nome esatto\",\"role\":\"D\",\"status\":\"alternativa/ballottaggio\",\"reason\":\"motivo\"}],\"defence_modifier\":\"valutazione\",\"notes\":[\"nota\"],\"source_ids\":[1]}.",
+    "Gli 11 titolari devono essere esattamente 1 P e i numeri D/C/A del modulo. I reparti devono sommare a 10 giocatori di movimento. Se dati insufficienti: {\"insufficient_data\":true,\"reason\":\"...\",\"missing\":[\"...\"],\"source_ids\":[1]}."
   ].join("\n");
-  const ai = await askAI(pool,mittente,prompt,context,1800);
+  const ai = await askAI(pool,mittente,prompt,context,2400);
   const raw = String(ai).replace(/^🤖 FANTAFULCHO AI\s*/i,"").trim();
   const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
   if (a < 0 || b <= a) return "L'AI non ha prodotto una formazione verificabile. Nessuna formazione inviata.";
   let out;
   try { out = JSON.parse(raw.slice(a,b+1)); } catch { return "La risposta AI non ha superato i controlli. Nessuna formazione inviata."; }
-  if (out.insufficient_data) return "⚠️ DATI INSUFFICIENTI\n\n"+String(out.reason || "Le fonti non verificano abbastanza titolari.")+
-    (Array.isArray(out.missing) ? "\n\nDa verificare:\n• "+out.missing.slice(0,8).join("\n• ") : "")+
-    "\n\nPreferisco non consigliarti giocatori potenzialmente indisponibili.";
+  if (out.insufficient_data) {
+    const missing = Array.isArray(out.missing) ? out.missing.slice(0,8).map(x=>cleanText(x,120)) : [];
+    return "⚠️ DATI INSUFFICIENTI\n\n"+cleanText(out.reason || "Le fonti non verificano abbastanza titolari.",500)+
+      (missing.length ? "\n\nDa verificare:\n• "+missing.join("\n• ") : "")+
+      "\n\nNon schiero giocatori senza indicazioni attendibili sulla disponibilità.";
+  }
 
   const mod = String(out.module || "").match(/^([345])-([3456])-([123])$/);
   const byName = new Map(roster.map(p => [norm(p.name),p]));
   const starters = Array.isArray(out.starters) ? out.starters : [];
-  if (!mod || starters.length !== 11) return "Formazione bloccata: modulo o numero titolari non valido.";
-  const counts = {P:0,D:0,C:0,A:0}, used = new Set();
+  if (!mod || Number(mod[1])+Number(mod[2])+Number(mod[3])!==10 || starters.length !== 11) {
+    return "Formazione bloccata: modulo o numero titolari non valido.";
+  }
+  const counts = {P:0,D:0,C:0,A:0}, used = new Set(), cited = new Set();
   for (const p of starters) {
     const k=norm(p.name), found=byName.get(k), status=String(p.status || "").toLowerCase();
     if (!found || used.has(k) || found.role !== p.role) return "Formazione bloccata: nome duplicato, giocatore fuori rosa o ruolo errato.";
-    if (!status.includes("probabile") || /infortun|squalificat|indispon|non convocat|out\b/i.test(status)) return "Formazione bloccata: stato di disponibilità non valido.";
-    if (!Array.isArray(p.sources) || !p.sources.some(n => Number.isInteger(n) && n>=1 && n<=sources.length)) return "Formazione bloccata: manca una fonte per un titolare.";
+    if (!status.includes("probabile") || /infortun|squalificat|indispon|non convocat|out\b|ballottaggio/i.test(status)) {
+      return "Formazione bloccata: un titolare non risulta sufficientemente affidabile.";
+    }
+    if (!cleanText(p.club,80) || !cleanText(p.opponent,80)) return "Formazione bloccata: manca la verifica della partita reale di un titolare.";
+    if (!Array.isArray(p.sources) || !p.sources.some(n => Number.isInteger(n) && n>=1 && n<=sources.length)) {
+      return "Formazione bloccata: manca una fonte pertinente per un titolare.";
+    }
+    for (const n of p.sources) if (Number.isInteger(n) && n>=1 && n<=sources.length) cited.add(n);
     used.add(k); counts[found.role]++;
   }
-  if (counts.P!==1 || counts.D!==Number(mod[1]) || counts.C!==Number(mod[2]) || counts.A!==Number(mod[3])) return "Formazione bloccata: ruoli non coerenti con il modulo.";
+  if (counts.P!==1 || counts.D!==Number(mod[1]) || counts.C!==Number(mod[2]) || counts.A!==Number(mod[3])) {
+    return "Formazione bloccata: ruoli non coerenti con il modulo.";
+  }
 
   const labels={P:"PORTIERE",D:"DIFENSORI",C:"CENTROCAMPISTI",A:"ATTACCANTI"};
   const groups=["P","D","C","A"].map(role=>labels[role]+"\n"+starters.filter(p=>p.role===role).map(p=>
-    "• "+p.name+" ["+p.status+"]\n  "+String(p.reason || "Scelta tecnica")+" (fonte "+p.sources.map(n=>"["+n+"]").join(" ")+")"
+    "• "+p.name+" ("+p.club+" vs "+p.opponent+") ["+p.status+"]\n  "+cleanText(p.reason || "Scelta tecnica",220)+
+    " (fonte "+p.sources.map(n=>"["+n+"]").join(" ")+")"
   ).join("\n")).join("\n\n");
   const bench=(Array.isArray(out.bench)?out.bench:[]).slice(0,7).map(p=>{
-    const f=byName.get(norm(p.name)); return f && !used.has(norm(p.name)) ? "• "+f.name+" ("+f.role+") - "+String(p.reason || "alternativa") : null;
+    const f=byName.get(norm(p.name));
+    return f && !used.has(norm(p.name)) ? "• "+f.name+" ("+f.role+") - "+cleanText(p.status || "alternativa",80)+": "+cleanText(p.reason || "alternativa",180) : null;
   }).filter(Boolean).join("\n");
-  const refs=(Array.isArray(out.source_ids)?[...new Set(out.source_ids)]:[]).filter(n=>Number.isInteger(n)&&n>=1&&n<=sources.length).slice(0,8)
+  if (Array.isArray(out.source_ids)) for (const n of out.source_ids) if (Number.isInteger(n)&&n>=1&&n<=sources.length) cited.add(n);
+  const refs=[...cited].sort((a,b)=>a-b).slice(0,12)
     .map(n=>"["+n+"] "+sources[n-1].title+"\n"+sources[n-1].url).join("\n");
-  return "⚽ FORMAZIONE CONSIGLIATA | "+team.rows[0].name+"\nGiornata "+round.number+" | Avversario Fantafulcho: "+opponent+
+  return "⚽ FORMAZIONE CONSIGLIATA | "+team.rows[0].name+
+    "\nGiornata Fantafulcho "+round.number+" | Avversario nella lega: "+opponent+
     "\nModulo: "+out.module+"\n\n"+groups+(bench?"\n\n🪑 PANCHINA\n"+bench:"")+
-    "\n\n🛡️ MODIFICATORE DIFESA\n"+String(out.defence_modifier || "Valutazione non disponibile")+
-    (Array.isArray(out.notes)&&out.notes.length?"\n\n📌 NOTE\n• "+out.notes.slice(0,4).join("\n• "):"")+
+    "\n\n🛡️ MODIFICATORE DIFESA\n"+cleanText(out.defence_modifier || "Valutazione non disponibile",350)+
+    (Array.isArray(out.notes)&&out.notes.length?"\n\n📌 NOTE\n• "+out.notes.slice(0,4).map(x=>cleanText(x,200)).join("\n• "):"")+
     "\n\n🔎 FONTI CONSULTATE\n"+(refs || "Fonti consultate.")+
     "\n\n⚠️ Le probabili formazioni non sono ufficiali: controlla le formazioni ufficiali prima del calcio d'inizio.";
 }
