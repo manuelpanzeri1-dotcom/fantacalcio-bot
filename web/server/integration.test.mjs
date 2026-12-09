@@ -167,8 +167,16 @@ try{
   const oldLogin=await request('/api/login',{method:'POST',body:{email:testEmail,password:'test-password-123'}});
   assert.equal(oldLogin.status,401,'The old password must stop working after a change');
   await ok('/api/login',{method:'POST',body:{email:testEmail,password:'new-test-password-456'}});
+  await db.query('DELETE FROM fantahub.subscriptions WHERE user_id=$1 OR league_id=$2',[account.user.id,league.id]);
+  const deleted=await ok('/api/account/delete',{method:'POST',body:{currentPassword:'new-test-password-456',confirmation:'ELIMINA'}});
+  assert.equal(deleted.ok,true);
+  const oldSession=await request('/api/me');
+  assert.equal(oldSession.status,401,'Deleted accounts must lose all active sessions');
+  cookie=outsiderCookie;
+  const transferred=await ok('/api/leagues/'+league.id+'/members');
+  assert.equal(transferred.members.find(x=>x.user_id===outsider.id).role,'owner','League ownership must transfer before account deletion');
 
-  console.log('FantaHub integration tests passed: auth, CSRF, password rotation, atomic imports/rollback, market plusvalenza, audit history, Legends XP/idempotence and profile.');
+  console.log('FantaHub integration tests passed: auth, email recovery safeguards, password rotation, account deletion/ownership transfer, billing safeguards, atomic imports/rollback, market plusvalenza, Premium tools, audit history and Legends.'); auth, CSRF, password rotation, atomic imports/rollback, market plusvalenza, audit history, Legends XP/idempotence and profile.');
 }catch(error){
   console.error(error);
   process.exitCode=1;
