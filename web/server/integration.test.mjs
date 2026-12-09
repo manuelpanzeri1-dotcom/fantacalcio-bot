@@ -57,10 +57,23 @@ try{
   const teamA=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Alpha'}})).team;
   const teamB=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Beta'}})).team;
   const ownerCookie=cookie;
-  await ok('/api/register',{method:'POST',body:{email:'outsider-'+Date.now()+'@example.test',displayName:'Outside User',password:'outside-password-123'}});
+  const outsider=(await ok('/api/register',{method:'POST',body:{email:'outsider-'+Date.now()+'@example.test',displayName:'Outside User',password:'outside-password-123'}})).user;
+  const outsiderCookie=cookie;
   const isolation=await request('/api/leagues/'+league.id+'/rosters');
   assert.equal(isolation.status,404,'Users outside a league must not read its rosters');
   cookie=ownerCookie;
+  const invite=(await ok('/api/leagues/'+league.id+'/invites',{method:'POST',body:{days:14,maxUses:2}})).invite;
+  cookie=outsiderCookie;
+  await ok('/api/invites/'+invite.token+'/accept',{method:'POST',body:{}});
+  const forbiddenRole=await request('/api/leagues/'+league.id+'/members/'+account.user.id,{method:'PATCH',body:{role:'admin'}});
+  assert.equal(forbiddenRole.status,403,'Members cannot grant themselves administrative permissions');
+  cookie=ownerCookie;
+  const members=(await ok('/api/leagues/'+league.id+'/members')).members;
+  assert.equal(members.length,2);
+  await ok('/api/leagues/'+league.id+'/members/'+outsider.id,{method:'PATCH',body:{role:'admin'}});
+  await ok('/api/leagues/'+league.id+'/members/'+outsider.id,{method:'PATCH',body:{role:'member'}});
+  const ownerChange=await request('/api/leagues/'+league.id+'/members/'+account.user.id,{method:'PATCH',body:{role:'member'}});
+  assert.equal(ownerChange.status,400,'The owner cannot change their own owner role');
   await ok('/api/leagues/'+league.id+'/join-team',{method:'POST',body:{teamId:teamA.id}});
 
   const imported=await ok('/api/leagues/'+league.id+'/import/batch',{method:'POST',body:{imports:[
