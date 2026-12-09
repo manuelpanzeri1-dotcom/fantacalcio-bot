@@ -260,7 +260,7 @@ function fixtureRows(matches,limit=8){return matches.slice(0,limit).map(m=>'<div
 async function loadDashboard(){
  try{
   const d=await fetchLeagueData(),stats=d.stats,played=d.matches.filter(x=>x.played),upcoming=d.matches.filter(x=>!x.played),mine=stats.find(x=>x.team_id===linkedTeamId),top=[...stats].sort((a,b)=>b.points-a.points).slice(0,5),nextDay=upcoming[0]?.matchday;
-  const goals=played.reduce((n,m)=>n+Number(m.home_score||0)+Number(m.away_score||0),0),avg=played.length?(goals/(played.length*2)).toFixed(2):'—';
+  const goals=stats.reduce((n,x)=>n+Number(x.gf||0),0),teamGames=stats.reduce((n,x)=>n+Number(x.played||0),0),avg=teamGames?(goals/teamGames).toFixed(2):'—';
   $('#page-content').innerHTML=head('CENTRO DI CONTROLLO','Bentornato nella tua lega','Tutto quello che succede nel campionato, aggiornato dagli stessi dati condivisi.', '<button class="btn secondary" data-page="league">Gestisci lega</button>')+
   '<div class="grid kpis">'+kpi('La tua posizione',mine&&mine.position!==999?'#'+mine.position:'—',mine?mine.team_name:'Collega una squadra')+kpi('Punti in classifica',mine?fmt(mine.points):'—','Punti campionato')+kpi('Fantapunti',mine?fmt(mine.fantasy):'—','Totale importato')+kpi('Prossima giornata',nextDay?nextDay+'ª':'—',upcoming.length+' partite da giocare')+'</div>'+
   '<div class="grid two">'+card('🏆 Classifica','<div class="tiny muted" style="margin:-6px 0 12px">Prime cinque posizioni · punti e fantapunti</div>'+statsTable(top,5),'<button class="btn ghost small" data-page="standings">Classifica completa →</button>')+
