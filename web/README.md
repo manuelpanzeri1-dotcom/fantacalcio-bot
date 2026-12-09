@@ -35,7 +35,7 @@ Verifica email e recupero password sono implementati ma richiedono `RESEND_API_K
 
 ## Premium, AI Coach e pagamenti
 
-Il Coach AI usa esclusivamente rose, classifica e risultati registrati nella lega selezionata. Non fornisce infortuni, titolarità o probabili formazioni live. È riservato agli abbonati Individual Premium o Lega Premium, con un limite globale di 20 richieste al giorno per account. Richiede `OPENAI_API_KEY`; senza la chiave il servizio risponde in modo esplicito che non è configurato.
+Il Coach AI usa esclusivamente rose, classifica e risultati registrati nella lega selezionata. Non fornisce infortuni, titolarità o probabili formazioni live. È riservato agli abbonati Individual Premium o Lega Premium, con un limite di 20 richieste al giorno per account e un tetto globale configurabile (default 100 richieste/giorno) per controllare i costi. Richiede `OPENAI_API_KEY`; senza la chiave il servizio risponde in modo esplicito che non è configurato.
 
 Stripe è integrato lato server: checkout ricorrente mensile, portale di gestione e webhook firmati con protezione dagli eventi duplicati. I piani proposti sono €2,99/mese Individuale e €5,99/mese Lega; possono essere modificati tramite `FANTAHUB_INDIVIDUAL_PRICE_CENTS` e `FANTAHUB_LEAGUE_PRICE_CENTS`. Individual Premium include Coach AI e simulatore scambi; Lega Premium aggiunge missioni Legends avanzate e report giornata su richiesta. Gli incassi restano disattivati finché Stripe, webhook e dati legali obbligatori non sono configurati. Configurare il webhook Stripe su `/api/webhooks/stripe` per gli eventi indicati in `.env.example`.
 
