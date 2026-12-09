@@ -30,7 +30,6 @@ async function ensureDataSchema(){
   await pool.query(`ALTER TABLE fantahub.roster_entries
     ALTER COLUMN purchase_price TYPE numeric(10,0)
     USING CASE WHEN purchase_price IS NULL THEN NULL ELSE round(purchase_price) END`);
-  await pool.query(`DELETE FROM fantahub.roster_entries WHERE purchase_price=0`);
   await pool.query(`ALTER TABLE fantahub.transactions ALTER COLUMN credits TYPE numeric(10,0) USING round(credits)`);
   await pool.query(`ALTER TABLE fantahub.standings_rows ADD COLUMN IF NOT EXISTS games_played integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS wins integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS draws integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS losses integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS goals_for integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS goals_against integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS goal_difference integer NOT NULL DEFAULT 0`);
   await pool.query('CREATE INDEX IF NOT EXISTS roster_entries_team_role_idx ON fantahub.roster_entries(team_id,role)');
@@ -180,11 +179,10 @@ async function route(req, res) {
           const rawPrice=row.price===''||row.price==null?null:Number(row.price);
           if(!team||!player||!['P','D','C','A'].includes(role)||player.toLowerCase()==='totale')continue;
           if(rawPrice!==null&&(!Number.isFinite(rawPrice)||rawPrice<0||rawPrice>100000))continue;
-          if(rawPrice===0){excludedZero++;continue;}
           const price=rawPrice===null?null:Math.round(rawPrice);
           clean.push({team,player,role,price});
         }
-        if(!clean.length)throw new Error('Non ci sono giocatori validi da importare. I giocatori a 0 crediti vengono esclusi.');
+        if(!clean.length)throw new Error('Non ci sono giocatori validi da importare.');
         await client.query('DELETE FROM fantahub.roster_entries re USING fantahub.teams t WHERE re.team_id=t.id AND t.league_id=$1',[leagueId]);
         for(const row of clean){
           const tr=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,row.team]);
@@ -235,13 +233,13 @@ async function route(req, res) {
     if(!access.rowCount)return send(res,404,{error:'Squadra non trovata.'});
     const leagueId=access.rows[0].league_id,admin=['owner','admin'].includes(access.rows[0].role);
     if(req.method==='GET'){
-      const r=await pool.query("SELECT id,player_name,role,purchase_price FROM fantahub.roster_entries WHERE team_id=$1 AND (purchase_price IS NULL OR purchase_price<>0) ORDER BY CASE role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 ELSE 4 END,player_name",[teamId]);
+      const r=await pool.query("SELECT id,player_name,role,purchase_price FROM fantahub.roster_entries WHERE team_id=$1 ORDER BY CASE role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 ELSE 4 END,player_name",[teamId]);
       return send(res,200,{players:r.rows});
     }
     if(!admin)return send(res,403,{error:'Solo il proprietario o un amministratore può modificare le rose.'});
     if(req.method==='POST'||req.method==='PUT'){
       const player=String(body.player||body.player_name||'').trim(),role=String(body.role||'').toUpperCase(),price=Number(body.price??body.purchase_price);
-      if(!player||player.length>100||!['P','D','C','A'].includes(role)||!Number.isInteger(price)||price<1||price>100000)return send(res,400,{error:'Inserisci nome, ruolo e prezzo intero valido (almeno 1 credito).'});
+      if(!player||player.length>100||!['P','D','C','A'].includes(role)||!Number.isInteger(price)||price<0||price>100000)return send(res,400,{error:'Inserisci nome, ruolo e prezzo intero valido (da 0 a 100.000 crediti).'});
       try{
         let r;
         if(req.method==='POST'){
