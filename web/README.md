@@ -85,3 +85,7 @@ Il workflow GitHub Actions `FantaHub Web Check` controlla la sintassi del backen
 - Configurazione dell'account Stripe e del portale clienti; validazione dei prezzi, rinnovi, cancellazione, IVA e rimborsi da parte del titolare.
 - Revisione di sicurezza e test di carico prima dell'apertura pubblica.
 Non inserire credenziali Leghe.it o chiavi segrete nel repository o nelle chat.
+
+
+### Codici regalo Premium
+Impostare `FANTAHUB_ADMIN_EMAILS` con l'indirizzo email dell'account amministratore FantaHub (più indirizzi separati da virgola, se necessario). Nella pagina Premium l'amministratore può creare codici regalo da 1 a 24 mesi, con limite di utilizzi e scadenza del codice configurabili. Il codice sblocca tutte le funzioni Premium per l'account che lo riscatta; è utilizzabile una sola volta per account. Il token completo viene mostrato solo al momento della creazione, nel database viene conservato esclusivamente il suo hash. I codici possono essere disattivati dall'amministratore. Il riscatto non crea pagamenti né abbonamenti Stripe.
