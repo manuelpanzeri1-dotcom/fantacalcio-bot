@@ -121,20 +121,20 @@ export async function buildFormation({ pool, mittente, testo, mittentiPossibili 
       }
     }
   }
-  const sources = [...map.values()].sort((a,b) => b.content.length-a.content.length).slice(0,14);
+  let sources = [...map.values()].sort((a,b) => b.content.length-a.content.length).slice(0,14);
   if (!sources.length) {
     return failures.length === queries.length
       ? "Non riesco a completare le ricerche web (controlla la chiave Tavily o i crediti disponibili). Nessuna formazione inviata."
       : "Non ho trovato fonti aggiornate sufficienti. Nessuna formazione inviata.";
   }
 
-  const sourceText = sources.map((s,i) =>
+  let sourceText = sources.map((s,i) =>
     "["+(i+1)+"] "+s.title+(s.date?" | "+s.date:"")+"\nURL: "+s.url+
     "\nRicerche: "+s.queries.join(", ")+"\n"+s.content
   ).join("\n\n");
   const playerText = roster.map(p => p.name+" ("+p.role+")").join("\n");
   const snapshot = rr.rows[0].captured_at ? new Date(rr.rows[0].captured_at).toLocaleDateString("it-IT") : "non disponibile";
-  const context = "Squadra Fantafulcho: "+team.rows[0].name+
+  let context = "Squadra Fantafulcho: "+team.rows[0].name+
     "\nGiornata Fantafulcho: "+round.number+" | Avversario nella lega: "+opponent+
     "\nATTENZIONE: la giornata Fantafulcho non va confusa con la giornata di Serie A."+
     "\nData ricerca: "+date+"\nRosa aggiornata: "+snapshot+
@@ -161,10 +161,51 @@ export async function buildFormation({ pool, mittente, testo, mittentiPossibili 
   let out;
   try { out = JSON.parse(raw.slice(a,b+1)); } catch { return "La risposta AI non ha superato i controlli. Nessuna formazione inviata."; }
   if (out.insufficient_data) {
-    const missing = Array.isArray(out.missing) ? out.missing.slice(0,8).map(x=>cleanText(x,120)) : [];
-    return "⚠️ DATI INSUFFICIENTI\n\n"+cleanText(out.reason || "Le fonti non verificano abbastanza titolari.",500)+
-      (missing.length ? "\n\nDa verificare:\n• "+missing.join("\n• ") : "")+
-      "\n\nNon schiero giocatori senza indicazioni attendibili sulla disponibilità.";
+    const missing = Array.isArray(out.missing) ? [...new Set(out.missing.map(x=>cleanText(x,100)).filter(Boolean))].slice(0,8) : [];
+    if (missing.length) {
+      // Secondo passaggio mirato: una ricerca per ciascun giocatore rimasto senza prove.
+      const targeted = await Promise.allSettled(missing.map(name =>
+        searchNews('"'+name+'" Serie A prossima partita probabile titolare convocati allenamento infortunio squalifica indisponibile news', tk, "basic")
+      ));
+      for (let i=0;i<targeted.length;i++) {
+        const result=targeted[i];
+        if (result.status!=="fulfilled") continue;
+        for (const item of (result.value || [])) {
+          if (!item.url) continue;
+          const key=item.url;
+          const prev=map.get(key);
+          if (prev) {
+            if (item.content && !prev.content.includes(item.content)) prev.content=(prev.content+" "+item.content).slice(0,1600);
+            prev.queries=[...new Set([...(prev.queries||[]), "Verifica mirata: "+missing[i]])];
+          } else {
+            map.set(key,{title:cleanText(item.title||"Fonte web",180),url:key,date:item.published_date||"",content:cleanText(item.content||"",1100),queries:["Verifica mirata: "+missing[i]]});
+          }
+        }
+      }
+      sources=[...map.values()].sort((a,b)=>b.content.length-a.content.length).slice(0,22);
+      sourceText=sources.map((s,i)=>
+        "["+(i+1)+"] "+s.title+(s.date?" | "+s.date:"")+"\nURL: "+s.url+
+        "\nRicerche: "+s.queries.join(", ")+"\n"+s.content
+      ).join("\n\n").slice(0,22000);
+      context="Squadra Fantafulcho: "+team.rows[0].name+
+        "\nGiornata Fantafulcho: "+round.number+" | Avversario nella lega: "+opponent+
+        "\nATTENZIONE: la giornata Fantafulcho non va confusa con quella di Serie A."+
+        "\nData ricerca: "+date+"\nRosa aggiornata: "+snapshot+
+        "\nROSA ESATTA (ruoli Classic):\n"+playerText+
+        "\n\nFONTI WEB RECENTI, INCLUSE RICERCHE MIRATE PER I GIOCATORI ANCORA DA VERIFICARE:\n"+sourceText;
+      const retry=await askAI(pool,mittente,prompt,context,3600);
+      const retryText=String(retry||"").trim().replace(/^🤖 FANTAFULCHO AI\s*/i,"");
+      const ra=retryText.indexOf("{"), rb=retryText.lastIndexOf("}");
+      if (ra>=0 && rb>ra) {
+        try { out=JSON.parse(retryText.slice(ra,rb+1)); } catch {}
+      }
+    }
+    if (out.insufficient_data) {
+      const stillMissing=Array.isArray(out.missing)?out.missing.slice(0,8).map(x=>cleanText(x,120)):[];
+      return "⚠️ DATI INSUFFICIENTI\n\n"+cleanText(out.reason || "Anche la ricerca mirata non ha trovato prove sufficienti per almeno 11 titolari.",500)+
+        (stillMissing.length ? "\n\nDa verificare:\n• "+stillMissing.join("\n• ") : "")+
+        "\n\nHo effettuato anche ricerche specifiche sui giocatori mancanti, ma non schiero nomi senza indicazioni attendibili.";
+    }
   }
 
   const mod = String(out.module || "").match(/^([345])-([3456])-([123])$/);
