@@ -26,6 +26,14 @@ async function ensureInviteTable(){
   )`);
   await pool.query('CREATE INDEX IF NOT EXISTS league_invites_league_idx ON fantahub.league_invites(league_id)');
 }
+async function ensureDataSchema(){
+  await pool.query(`ALTER TABLE fantahub.roster_entries
+    ALTER COLUMN purchase_price TYPE numeric(10,0)
+    USING CASE WHEN purchase_price IS NULL THEN NULL ELSE round(purchase_price) END`);
+  await pool.query(`UPDATE fantahub.roster_entries SET purchase_price=NULL WHERE purchase_price=0`);
+  await pool.query('CREATE INDEX IF NOT EXISTS roster_entries_team_role_idx ON fantahub.roster_entries(team_id,role)');
+  await pool.query('CREATE INDEX IF NOT EXISTS matches_matchday_idx ON fantahub.matches(matchday_id)');
+}
 async function ensureSubscriptionTables(){
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.subscriptions (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -281,5 +289,5 @@ async function route(req, res) {
   return send(res,404,{error:'Endpoint non trovato.'});
 }
 const server=http.createServer((req,res)=>{route(req,res).catch(err=>{console.error('FantaHub API error',err);send(res,500,{error:'Errore interno del server.'});});});
-if(pool){Promise.all([ensureInviteTable(),ensureSubscriptionTables()]).then(()=>server.listen(PORT,()=>console.log(`FantaHub API in ascolto sulla porta ${PORT}`))).catch(err=>{console.error('Inizializzazione database non riuscita',err);process.exit(1);});}else{server.listen(PORT,()=>console.log(`FantaHub API in ascolto sulla porta ${PORT}`));}
+if(pool){Promise.all([ensureInviteTable(),ensureSubscriptionTables(),ensureDataSchema()]).then(()=>server.listen(PORT,()=>console.log(`FantaHub API in ascolto sulla porta ${PORT}`))).catch(err=>{console.error('Inizializzazione database non riuscita',err);process.exit(1);});}else{server.listen(PORT,()=>console.log(`FantaHub API in ascolto sulla porta ${PORT}`));}
 process.on('SIGTERM',async()=>{server.close();if(pool)await pool.end();});
