@@ -612,7 +612,7 @@ function parseImportWorkbook(workbook,kind){
   rows.forEach(row=>{const key=norm(row.player);if(!duplicateGroups.has(key))duplicateGroups.set(key,[]);duplicateGroups.get(key).push(row);});
   for(const [playerKey,group] of duplicateGroups){
    if(group.length!==2||group.some(row=>row.loanTo))continue;
-   const owners=group.filter(row=>Number(row.price)>0),borrowers=group.filter(row=>Number(row.price)===0);
+   const owners=group.filter(row=>row.price!==null&&Number(row.price)>0),borrowers=group.filter(row=>row.price!==null&&Number(row.price)===0);
    if(owners.length===1&&borrowers.length===1&&owners[0].role===borrowers[0].role&&norm(owners[0].team)!==norm(borrowers[0].team)){
     owners[0].loanTo=borrowers[0].team;
     autoLoansCount++;
