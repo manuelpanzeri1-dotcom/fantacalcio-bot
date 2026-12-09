@@ -116,6 +116,7 @@ function parseImportWorkbook(workbook,kind){
    position:['posizione','pos','rank','classifica','posto','position','posizionefinale'],
    points:['punti','pt','punticlassifica','points','puntitotali','puntilega','punticampionato'],
    fantasy:['fantapunti','fantascore','puntifatti','fp','fpt','pttotali','puntitotali','totaleff','fantasypoints'],
+   gamesPlayed:['g','partitegiocate','garegiocate','played'],wins:['v','vittorie','wins'],draws:['n','pareggi','draws'],losses:['p','sconfitte','losses'],goalsFor:['gf','golafavore','golfatti','goalsfor'],goalsAgainst:['gs','golsubiti','golcontrari','goalsagainst'],goalDifference:['dr','differenzareti','goaldifference'],
    matchday:['giornata','giorn','matchday','turno','numgiornata','ngiornata'],
    home:['squadracasa','squadradicasa','squadraincasa','casa','incasa','hometeam','home','squadra1','teamcasa','squadrahome','squadraospitante'],
    away:['squadraospite','squadrafuori','squadratrasferta','squadraditrasferta','trasferta','fuoricasa','awayteam','away','squadra2','teamtrasferta'],
@@ -157,7 +158,8 @@ function parseImportWorkbook(workbook,kind){
      if(kind==='standings'){
       const ti=findCol(header,'team'),pi=findCol(header,'position'),pt=findCol(header,'points'),fi=findCol(header,'fantasy');
       if(ti<0||pi<0||pt<0)continue;
-      const candidate=matrix.slice(hr+1).map(r=>({team:asText(r[ti]),position:parseNum(r[pi]),points:parseNum(r[pt]),fantasyPoints:fi>=0?(parseNum(r[fi])??0):0}))
+      const gi=findCol(header,'gamesPlayed'),wi=findCol(header,'wins'),ni=findCol(header,'draws'),li=findCol(header,'losses'),gfi=findCol(header,'goalsFor'),gsi=findCol(header,'goalsAgainst'),dri=findCol(header,'goalDifference');
+      const candidate=matrix.slice(hr+1).map(r=>({team:asText(r[ti]),position:parseNum(r[pi]),points:parseNum(r[pt]),fantasyPoints:fi>=0?(parseNum(r[fi])??0):0,gamesPlayed:gi>=0?(parseNum(r[gi])??0):0,wins:wi>=0?(parseNum(r[wi])??0):0,draws:ni>=0?(parseNum(r[ni])??0):0,losses:li>=0?(parseNum(r[li])??0):0,goalsFor:gfi>=0?(parseNum(r[gfi])??0):0,goalsAgainst:gsi>=0?(parseNum(r[gsi])??0):0,goalDifference:dri>=0?(parseNum(r[dri])??0):0}))
        .filter(r=>r.team&&r.team.toLowerCase()!=='totale'&&Number.isInteger(r.position)&&r.position>0&&r.points!==null);
       if(candidate.length){rows=candidate;sheetUsed=sh.name;break;}
      }else{
@@ -224,15 +226,14 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if
 function computeStats(standings,matches,teamList=[]){
  const map=new Map();
  (teamList||[]).forEach(t=>map.set(t.id,{team_id:t.id,team_name:t.name,position:999,points:0,fantasy:0,played:0,w:0,d:0,l:0,gf:0,ga:0,form:[]}));
- (standings||[]).forEach(r=>map.set(r.team_id,{team_id:r.team_id,team_name:r.team_name,position:Number(r.position),points:Number(r.points||0),fantasy:Number(r.fantasy_points||0),played:0,w:0,d:0,l:0,gf:0,ga:0,form:[]}));
+ (standings||[]).forEach(r=>map.set(r.team_id,{team_id:r.team_id,team_name:r.team_name,position:Number(r.position),points:Number(r.points||0),fantasy:Number(r.fantasy_points||0),played:Number(r.games_played||0),w:Number(r.wins||0),d:Number(r.draws||0),l:Number(r.losses||0),gf:Number(r.goals_for||0),ga:Number(r.goals_against||0),form:[]}));
  (matches||[]).filter(m=>m.played&&m.home_score!=null&&m.away_score!=null).forEach(m=>{
   for(const [id,name] of [[m.home_team_id,m.home_team],[m.away_team_id,m.away_team]])if(!map.has(id))map.set(id,{team_id:id,team_name:name,position:999,points:0,fantasy:0,played:0,w:0,d:0,l:0,gf:0,ga:0,form:[]});
   const h=map.get(m.home_team_id),a=map.get(m.away_team_id),hs=Number(m.home_score),as=Number(m.away_score);
-  h.played++;a.played++;h.gf+=hs;h.ga+=as;a.gf+=as;a.ga+=hs;
   const hw=hs>as,aw=as>hs;
-  if(hw){h.w++;a.l++;h.form.push('W');a.form.push('L');}
-  else if(aw){a.w++;h.l++;a.form.push('W');h.form.push('L');}
-  else{h.d++;a.d++;h.form.push('D');a.form.push('D');}
+  if(hw){h.form.push('W');a.form.push('L');if(!h.played&&!h.w&&!h.d&&!h.l&&!a.played&&!a.w&&!a.d&&!a.l){h.played++;a.played++;h.w++;a.l++;}}
+  else if(aw){a.form.push('W');h.form.push('L');if(!h.played&&!h.w&&!h.d&&!h.l&&!a.played&&!a.w&&!a.d&&!a.l){a.played++;h.played++;a.w++;h.l++;}}
+  else{h.form.push('D');a.form.push('D');if(!h.played&&!h.w&&!h.d&&!h.l&&!a.played&&!a.w&&!a.d&&!a.l){h.played++;a.played++;h.d++;a.d++;}}
  });
  return [...map.values()].map(x=>({...x,gd:x.gf-x.ga,form:x.form.slice(-5)})).sort((a,b)=>a.position-b.position||b.points-a.points);
 }
