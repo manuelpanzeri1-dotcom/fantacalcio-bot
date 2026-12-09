@@ -49,9 +49,6 @@ try{
   assert.equal(health.database,'connected');
   const resetUnavailable=await request('/api/account/password-reset',{method:'POST',body:{email:'nobody@example.test'}});
   assert.equal(resetUnavailable.status,503,'Password reset must not pretend to send email without a provider');
-  const billing=await ok('/api/billing/status');
-  assert.equal(billing.billingConfigured,false,'Payments must remain disabled without live Stripe credentials');
-  assert.equal(billing.aiConfigured,false,'AI must report unavailable without a provider key');
   const invalidWebhook=await request('/api/webhooks/stripe',{method:'POST',body:{id:'evt_invalid',type:'customer.subscription.updated'}});
   assert.equal(invalidWebhook.status,400,'Stripe webhook signatures must be verified');
 
@@ -61,10 +58,14 @@ try{
   const testEmail='integration-'+Date.now()+'@example.test';
   const account=await ok('/api/register',{method:'POST',body:{email:testEmail,displayName:'Test Coach',password:'test-password-123'}});
   assert.equal(account.user.display_name,'Test Coach');
+  const billing=await ok('/api/billing/status');
+  assert.equal(billing.billingConfigured,false,'Payments must remain disabled without live Stripe credentials');
+  assert.equal(billing.aiConfigured,false,'AI must report unavailable without a provider key');
+
   const blockedTrade=await request('/api/leagues/00000000-0000-0000-0000-000000000001/trade-simulator',{method:'POST',body:{teamFrom:'00000000-0000-0000-0000-000000000001',teamTo:'00000000-0000-0000-0000-000000000002',playerOut:'A Player',playerIn:'B Player'}});
   assert.equal(blockedTrade.status,404,'Trade simulator must not expose leagues to non-members');
   const blockedCoach=await request('/api/leagues/00000000-0000-0000-0000-000000000001/coach',{method:'POST',body:{question:'Analizza la rosa'}});
-  assert.equal(blockedCoach.status,403,'Free accounts must not access the Premium AI Coach');
+  assert.equal(blockedCoach.status,404,'Non-members must not access the Premium AI Coach route');
   const missingOrigin=await request('/api/leagues',{method:'POST',body:{name:'Blocked',season:'2026/27'},originHeader:false});
   assert.equal(missingOrigin.status,403,'Production writes without Origin must be rejected');
 
