@@ -13,7 +13,7 @@ Piattaforma web multi-lega per gestire un campionato di fantacalcio. Il bot What
 - Mercato con acquisti, scambi, svincoli e plusvalenze; ogni operazione che modifica una rosa aggiorna anche lo storico audit. La plusvalenza registra la cessione, rimuove il calciatore dalla rosa e calcola utile/perdita confrontando incasso e prezzo d'acquisto storico, quando disponibile. Lo storico distingue incasso, costo storico e risultato netto.
 - Centro analisi con strumenti equivalenti alle funzioni statistiche del bot: classifica, rose, calendario, ultimi risultati, attacco, difesa, forma, confronto, giornata e stato della lega.
 - Gestione squadre, rinomina, stemma emoji, colori e stile maglia (tinta unita, righe verticali/orizzontali o diagonale) salvati nel database, inviti e importazione di file XLSX/XLS/CSV.
-- Legends Beta con missioni automatiche basate sui risultati e sul mercato, XP, livelli, trofei, classifica e soprannome personale. Missioni attive: prima vittoria, tre vittorie consecutive e prima plusvalenza positiva.
+- Legends con missioni automatiche basate su risultati, sequenze, classifica e mercato, XP, livelli, trofei e classifica personale. Missioni attive: prima vittoria, tre vittorie consecutive, tre giornate imbattute, cinque vittorie, successo in trasferta, zona podio, miglior attacco, miglior difesa, primo scambio e prima plusvalenza positiva.
 - Analisi comparativa delle rose con conteggio per ruolo, crediti investiti e calciatori a costo zero, usando esclusivamente i dati caricati.
 - Interfaccia responsive, con navigazione ottimizzata per telefono.
 - Sicurezza account: cambio password autenticato con verifica della password attuale, rotazione della sessione e chiusura delle altre sessioni attive.
@@ -70,7 +70,7 @@ Il workflow GitHub Actions `FantaHub Web Check` controlla la sintassi del backen
 ## Funzioni e limiti prima della pubblicazione
 
 - La personalizzazione salva simbolo, colori e motivo della maglia con anteprima casa/trasferta; non è ancora disponibile l'upload di stemmi o immagini kit personalizzate.
-- Legends Beta include le tre missioni indicate sopra. Report automatici avanzati, rivalità, eventi speciali e Coach AI non sono ancora attivi. Le missioni non usano infortuni, titolarità o statistiche esterne.
+- Legends Beta include le tre missioni indicate sopra. Report di giornata generati su richiesta dai risultati registrati sono inclusi in Premium Lega. Rivalità ed eventi speciali non sono ancora attivi. Le missioni non usano infortuni, titolarità o statistiche esterne.
 - Premium e pagamenti sono disattivati. Non esistono prezzi, prove gratuite o rinnovi attivi. Il piano individuale potrà essere proposto solo con Coach AI reale, analisi e simulazioni verificate; il piano lega solo con Legends automatica completa. Le funzioni gratuite principali resteranno utilizzabili.
 - L'importazione delle rose valida tutte le righe prima della sostituzione, rifiuta duplicati e registra le righe rimosse/aggiunte nello storico delle modifiche.
 
