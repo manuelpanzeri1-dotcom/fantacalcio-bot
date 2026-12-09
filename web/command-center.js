@@ -232,7 +232,7 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
       }).join("");
       const ranking=teams.map(team=>({team,metrics:metricsFor(team.id,matches)})).sort((a,b)=>b.metrics.projection-a.metrics.projection);
       const rankingHtml=ranking.map((item,index)=>'<div class="radar-power-row"><span class="radar-power-rank">'+(index+1)+'</span><div class="radar-power-team">'+teamAvatar(item.team.name)+'<div><strong>'+safeText(item.team.name)+'</strong><small>'+item.metrics.count+' gare · '+formMarkup(item.metrics.form)+'</small></div></div><strong class="radar-power-score">'+(item.metrics.count?fmt(item.metrics.projection):"—")+'</strong><span class="radar-power-trend '+(item.metrics.trend>=0?"up":"down")+'">'+(item.metrics.count?(item.metrics.trend>=0?"▲ ":"▼ ")+fmt(Math.abs(item.metrics.trend)):"—")+'</span></div>').join("");
-      const scouting=teams.map(team=>{const list=rosters.filter(row=>row.team_id===team.id),counts={P:0,D:0,C:0,A:0};let spent=0;list.forEach(row=>{if(counts[row.role]!==undefined)counts[row.role]++;spent+=Number(row.purchase_price||0);});return{team,counts,total:list.length,spent};});
+      const scouting=teams.map(team=>{const list=rosters.filter(row=>row.team_id===team.id),counts={P:0,D:0,C:0,A:0};let spent=0;list.forEach(row=>{if(counts[row.role]!==undefined)counts[row.role]++;if(!row.on_loan)spent+=Number(row.purchase_price||0);});return{team,counts,total:list.length,spent};});
       const scoutingHtml=scouting.map(item=>'<div class="radar-scout-row"><strong>'+teamAvatar(item.team.name)+' '+safeText(item.team.name)+'</strong><span>P '+item.counts.P+'</span><span>D '+item.counts.D+'</span><span>C '+item.counts.C+'</span><span>A '+item.counts.A+'</span><b>'+item.total+'</b><small>'+money(item.spent)+' CR investiti</small></div>').join("");
       const teamOptions=teams.map(team=>'<option value="'+team.id+'">'+safeText(team.name)+'</option>').join("");
       const first=teams[0]?.id||"",second=(teams[1]||teams[0])?.id||"";
@@ -251,7 +251,7 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
       const roundSelect=q("#radar-round");if(roundSelect&&future.length)roundSelect.onchange=()=>loadRadarPage();
       const deal=q("#radar-deal-form");
       if(deal){
-        const fill=(teamId,target)=>{const select=q("#"+target),players=rosters.filter(row=>row.team_id===teamId).sort((a,b)=>a.player_name.localeCompare(b.player_name,"it"));select.innerHTML=players.map(player=>'<option value="'+safeText(player.player_name)+'">'+safeText(player.player_name)+' · '+safeText(player.role)+'</option>').join("")||'<option value="">Nessun giocatore</option>';};
+        const fill=(teamId,target)=>{const select=q("#"+target),players=rosters.filter(row=>row.team_id===teamId&&!row.on_loan).sort((a,b)=>a.player_name.localeCompare(b.player_name,"it"));select.innerHTML=players.map(player=>'<option value="'+safeText(player.player_name)+'">'+safeText(player.player_name)+' · '+safeText(player.role)+'</option>').join("")||'<option value="">Nessun giocatore di proprietà disponibile</option>';};
         q("#deal-team-a").value=first;q("#deal-team-b").value=second;fill(first,"deal-player-a");fill(second,"deal-player-b");
         q("#deal-team-a").onchange=()=>fill(q("#deal-team-a").value,"deal-player-a");q("#deal-team-b").onchange=()=>fill(q("#deal-team-b").value,"deal-player-b");
         deal.onsubmit=async event=>{
