@@ -35,7 +35,7 @@ try{
   await db.query(await readFile(new URL('./schema.sql',import.meta.url),'utf8'));
   server=spawn(process.execPath,['web/server/index.js'],{
     cwd:process.cwd(),
-    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin,STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:''},
+    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin,FANTAHUB_FREE_LAUNCH:'true',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:''},
     stdio:['ignore','pipe','pipe']
   });
   let ready=false,lastError='';
@@ -59,8 +59,13 @@ try{
   const testEmail='integration-'+Date.now()+'@example.test';
   const account=await ok('/api/register',{method:'POST',body:{email:testEmail,displayName:'Test Coach',password:'test-password-123'}});
   assert.equal(account.user.display_name,'Test Coach');
+  assert.ok(account.user.launch_access_until&&new Date(account.user.launch_access_until)>new Date(),'New launch registrations must receive 12 months of access');
   const billing=await ok('/api/billing/status');
-  assert.equal(billing.billingConfigured,false,'Payments must remain disabled without live Stripe credentials');
+  assert.equal(billing.billingConfigured,false,'Payments must remain disabled during the free launch');
+  assert.equal(billing.freeLaunchOpen,true,'The launch cohort must be open');
+  assert.equal(billing.launchAccess,true,'The new account must receive launch access');
+  const blockedCheckout=await request('/api/billing/checkout',{method:'POST',body:{plan:'individual_premium'}});
+  assert.equal(blockedCheckout.status,403,'Checkout must be blocked throughout the free launch');
   assert.equal(billing.aiConfigured,false,'AI must report unavailable without a provider key');
   assert.equal(billing.prices.completePerParticipant,149,'Complete default price must be 149 cents per participant');
 
@@ -77,17 +82,18 @@ try{
   const teamA=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Alpha'}})).team;
   const teamB=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Beta'}})).team;
   const freeReport=await request('/api/leagues/'+league.id+'/report?matchday=1');
-  assert.equal(freeReport.status,403,'Free accounts must not access shared league reports');
+  assert.equal(freeReport.status,404,'The report should only be unavailable because no match results exist yet, not because of Premium gating');
   const freeTrade=await request('/api/leagues/'+league.id+'/trade-simulator',{method:'POST',body:{teamFrom:teamA.id,teamTo:teamB.id,playerOut:'Player One',playerIn:'Player Two'}});
-  assert.equal(freeTrade.status,403,'Free accounts must not access the Premium trade simulator');
+  assert.equal(freeTrade.status,404,'The trade simulator should only be unavailable because the test rosters are still empty');
   const freeCoach=await request('/api/leagues/'+league.id+'/coach',{method:'POST',body:{question:'Analizza la mia squadra'}});
-  assert.equal(freeCoach.status,403,'Free accounts must not access the Premium AI Coach');
+  assert.equal(freeCoach.status,503,'The launch account passes the Premium gate; the Coach is unavailable only because no AI provider key is configured');
   await ok('/api/teams/'+teamA.id,{method:'PATCH',body:{kitPattern:'vertical',primaryColor:'#123456',secondaryColor:'#abcdef'}});
   const branded=(await ok('/api/leagues/'+league.id+'/teams')).teams.find(x=>x.id===teamA.id);
   assert.equal(branded.kit_pattern,'vertical');
   const ownerCookie=cookie;
   const outsider=(await ok('/api/register',{method:'POST',body:{email:'outsider-'+Date.now()+'@example.test',displayName:'Outside User',password:'outside-password-123'}})).user;
   const outsiderCookie=cookie;
+  await db.query('UPDATE fantahub.users SET launch_access_until=NULL WHERE id=$1',[outsider.id]);
   const isolation=await request('/api/leagues/'+league.id+'/rosters');
   assert.equal(isolation.status,404,'Users outside a league must not read its rosters');
   cookie=ownerCookie;
@@ -99,6 +105,8 @@ try{
   cookie=ownerCookie;
   const members=(await ok('/api/leagues/'+league.id+'/members')).members;
   assert.equal(members.length,2);
+  const legacyBilling=await ok('/api/billing/status?leagueId='+league.id);
+  assert.equal(legacyBilling.launchAccess,false,'Accounts created before launch must not receive the 12-month promotion');
   const participantBilling=await ok('/api/billing/status?leagueId='+league.id);
   assert.equal(participantBilling.participantCount,2,'Complete must count actual league members, including the owner');
   assert.equal(participantBilling.prices.completeTotalCents,298,'Complete total must scale by the participant count');
@@ -122,6 +130,8 @@ try{
   ]}});
   assert.equal(imported.atomic,true);
   assert.equal(imported.totalSaved,10);
+  const launchReport=await ok('/api/leagues/'+league.id+'/report?matchday=1');
+  assert.ok(launchReport.report.includes('REPORT GIORNATA 1'),'Launch users must access shared league reports without a subscription');
   const nowSeconds=Math.floor(Date.now()/1000);
   const stripeEvent={id:'evt_integration_'+Date.now(),type:'customer.subscription.created',data:{object:{
     id:'sub_integration_'+Date.now(),customer:'cus_integration',status:'active',current_period_start:nowSeconds,current_period_end:nowSeconds+30*86400,
