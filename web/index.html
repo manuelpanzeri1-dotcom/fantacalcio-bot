@@ -66,8 +66,12 @@ function showPage(name){
  document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));
  if(name==='rose') loadRoster();
 }
-document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
-document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.view)));
+document.addEventListener('click',e=>{
+ const nav=e.target.closest('[data-page],[data-view]');
+ if(!nav)return;
+ const page=nav.dataset.page||nav.dataset.view;
+ if(page)showPage(page);
+});
 function openAuth(){modal.style.display='grid';}
 function authTab(mode){
  authMode=mode;
