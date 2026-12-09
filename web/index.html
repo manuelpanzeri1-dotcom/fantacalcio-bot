@@ -112,7 +112,8 @@ async function session(){
   const d=await api('/api/me');currentUser=d.user;
   $('#account-btn').textContent=d.user.display_name+' · Esci';
   $('#account-status').textContent='Account collegato. Dati salvati online.';
-  await loadLeagues();\n  showPage('dashboard');
+  await loadLeagues();
+  showPage('dashboard');
  }catch(e){
   currentUser=null;selectedLeague='';currentRole='member';linkedTeamId='';pendingTeamId='';
   $('#account-btn').textContent='Accedi / Registrati';
