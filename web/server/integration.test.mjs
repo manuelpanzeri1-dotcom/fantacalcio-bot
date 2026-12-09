@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { Pool } from 'pg';
@@ -117,7 +118,20 @@ try{
   ]}});
   assert.equal(imported.atomic,true);
   assert.equal(imported.totalSaved,10);
-  await db.query(`INSERT INTO fantahub.subscriptions(scope,user_id,plan_code,status,starts_at,ends_at) VALUES('user',$1,'individual_premium','active',now(),now()+interval '30 days')`,[account.user.id]);
+  const nowSeconds=Math.floor(Date.now()/1000);
+  const stripeEvent={id:'evt_integration_'+Date.now(),type:'customer.subscription.created',data:{object:{
+    id:'sub_integration_'+Date.now(),customer:'cus_integration',status:'active',current_period_start:nowSeconds,current_period_end:nowSeconds+30*86400,
+    cancel_at_period_end:false,metadata:{scope:'user',plan_code:'individual_premium',user_id:account.user.id,league_id:''},
+    items:{data:[{price:{id:'price_integration'}}]}
+  }}};
+  const rawStripeEvent=JSON.stringify(stripeEvent),signature=crypto.createHmac('sha256','whsec_integration').update(nowSeconds+'.').update(rawStripeEvent).digest('hex');
+  const webhookResponse=await fetch(origin+'/api/webhooks/stripe',{method:'POST',headers:{'content-type':'application/json','stripe-signature':'t='+nowSeconds+',v1='+signature},body:rawStripeEvent});
+  assert.equal(webhookResponse.status,200,'Valid Stripe subscription webhooks must be accepted');
+  const webhookResult=await webhookResponse.json();
+  assert.equal(webhookResult.duplicate,false);
+  const duplicateWebhook=await fetch(origin+'/api/webhooks/stripe',{method:'POST',headers:{'content-type':'application/json','stripe-signature':'t='+nowSeconds+',v1='+signature},body:rawStripeEvent});
+  assert.equal((await duplicateWebhook.json()).duplicate,true,'Stripe webhook events must be idempotent');
+
   const tradePreview=await ok('/api/leagues/'+league.id+'/trade-simulator',{method:'POST',body:{teamFrom:teamA.id,teamTo:teamB.id,playerOut:'Player One',playerIn:'Player Two'}});
   assert.equal(tradePreview.costDelta,-5);
   assert.equal(tradePreview.before[teamA.id].A,1);
