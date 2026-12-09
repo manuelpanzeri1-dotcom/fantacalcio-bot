@@ -1,21 +1,50 @@
-# FantaHub Web - prima anteprima
+# FantaHub Web
 
-Questa cartella contiene la prima interfaccia web esplorativa del progetto FantaHub.
+Piattaforma web multi-lega per gestire un campionato di fantacalcio. Il bot WhatsApp resta separato e non viene modificato da questo progetto.
 
-## Stato attuale
-- Landing page e dashboard responsive in italiano.
-- Viste dimostrative: panoramica, rosa, classifica e calendario.
-- Importazione locale di file XLSX/XLS/CSV nel browser per verificare la leggibilità.
-- I dati demo sono segnaposto e sono marcati come tali.
-- Nessun account, database multi-utente, sincronizzazione o pagamento è ancora attivo.
-- I file selezionati non vengono caricati su un server da questa anteprima.
+## Funzioni presenti
 
-## Prossime fasi
-1. Definire schema multi-lega e multi-utente con isolamento rigoroso dei dati.
-2. Implementare autenticazione, sessioni e database.
-3. Normalizzare import di rose, classifica, calendario e risultati, con anteprima e validazione prima del salvataggio.
-4. Collegare le funzioni AI già presenti nel progetto, separando i dati per lega.
-5. Aggiungere ruoli, quote gratuite e premium solo dopo aver verificato costi e sostenibilità.
-6. Pubblicare su hosting gratuito con dominio temporaneo e testare sicurezza, backup e limiti.
+- Dashboard con posizione, punti, fantapunti, prossima giornata, risultati e riepiloghi.
+- Gestione rose per squadra, con ruoli P/D/C/A e prezzi in crediti interi.
+- Modifica manuale delle rose: aggiunta, modifica e rimozione dei calciatori.
+- Classifica con posizione, punti, fantapunti, partite giocate, vittorie, pareggi, sconfitte, gol fatti/subiti, differenza reti e forma recente.
+- Modifica manuale di posizione, punti e fantapunti con creazione di uno snapshot storico.
+- Calendario diviso per giornata, filtro giornata, inserimento partite, modifica risultati e cancellazione.
+- Mercato con acquisti, scambi, svincoli e plusvalenze; le operazioni che modificano la rosa aggiornano i dati condivisi.
+- Centro analisi con strumenti equivalenti alle funzioni statistiche del bot: classifica, rose, calendario, ultimi risultati, attacco, difesa, forma, confronto, giornata e stato della lega.
+- Gestione squadre, rinomina, inviti e importazione di file XLSX/XLS/CSV.
+- Interfaccia responsive, con navigazione ottimizzata per telefono.
 
-Non inserire credenziali Leghe.it: al momento non esiste un'integrazione ufficiale autorizzata disponibile per il progetto.
+## Dati e permessi
+
+- I dati sono separati per lega e ogni lettura richiede un account membro della lega.
+- Solo proprietario e amministratori possono importare dati o modificare rose, calendario, classifica e mercato.
+- Le modifiche manuali alle rose generano un registro di audit in `fantahub.roster_changes`.
+- Le modifiche manuali alla classifica creano nuovi snapshot, senza sovrascrivere quelli precedenti.
+- Prezzi di acquisto e crediti sono gestiti come numeri interi.
+- Non è prevista alcuna integrazione automatizzata con Leghe Fantacalcio: il servizio ha negato l'autorizzazione. I dati vanno importati da file o aggiornati manualmente.
+
+## Avvio
+
+1. Configura un database PostgreSQL dedicato.
+2. Applica `web/server/schema.sql`.
+3. Imposta `FANTAHUB_DATABASE_URL`.
+4. Avvia `node web/server/index.js`.
+5. Apri la porta HTTP configurata (default 3100).
+
+Variabili opzionali: `PORT`, `FANTAHUB_PORT`, `FANTAHUB_APP_ORIGIN`, `NODE_ENV=production`, `PGSSL=require`.
+
+## Verifiche
+
+Il workflow GitHub Actions `FantaHub Web Check` controlla la sintassi JavaScript del backend e del frontend e la presenza dello schema.
+
+## Limiti da completare prima di una beta pubblica
+
+- Test end-to-end con database PostgreSQL reale e account di più leghe.
+- Importazione batch realmente atomica per più file in un'unica operazione.
+- Gestione ruoli amministratore da interfaccia e storico/audit completo di ogni modifica.
+- Backup e ripristino, verifica email, recupero password, privacy policy e termini.
+- Integrazione AI solo dopo aver configurato un provider, quote e isolamento dei dati.
+- Verifica completa di sicurezza e permessi prima di aprire il servizio a utenti esterni.
+
+Non inserire credenziali Leghe.it o chiavi segrete nel repository o nelle chat.
