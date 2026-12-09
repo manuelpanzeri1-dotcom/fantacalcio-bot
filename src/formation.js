@@ -110,7 +110,7 @@ export async function buildFormation({ pool, mittente, testo, mittentiPossibili 
         title: cleanText(x.title || "Fonte", 160),
         url: key,
         date: cleanText(x.published_date || "", 40),
-        content: cleanText(x.content || "", 1800),
+        content: cleanText(x.content || "", 1100),
         queries: [queries[i].label]
       };
       if (existing) {
@@ -121,7 +121,7 @@ export async function buildFormation({ pool, mittente, testo, mittentiPossibili 
       }
     }
   }
-  const sources = [...map.values()].sort((a,b) => b.content.length-a.content.length).slice(0,24);
+  const sources = [...map.values()].sort((a,b) => b.content.length-a.content.length).slice(0,14);
   if (!sources.length) {
     return failures.length === queries.length
       ? "Non riesco a completare le ricerche web (controlla la chiave Tavily o i crediti disponibili). Nessuna formazione inviata."
@@ -152,7 +152,7 @@ export async function buildFormation({ pool, mittente, testo, mittentiPossibili 
     "Rispondi SOLO JSON valido, senza markdown, struttura: {\"insufficient_data\":false,\"module\":\"4-3-3\",\"starters\":[{\"name\":\"nome esatto\",\"role\":\"P\",\"club\":\"club attuale\",\"opponent\":\"avversario reale\",\"status\":\"titolare probabile\",\"reason\":\"motivo verificato\",\"sources\":[1]}],\"bench\":[{\"name\":\"nome esatto\",\"role\":\"D\",\"status\":\"alternativa/ballottaggio\",\"reason\":\"motivo\"}],\"defence_modifier\":\"valutazione\",\"notes\":[\"nota\"],\"source_ids\":[1]}.",
     "Gli 11 titolari devono essere esattamente 1 P e i numeri D/C/A del modulo. I reparti devono sommare a 10 giocatori di movimento. Se dati insufficienti: {\"insufficient_data\":true,\"reason\":\"...\",\"missing\":[\"...\"],\"source_ids\":[1]}."
   ].join("\n");
-  const ai = await askAI(pool,mittente,prompt,context,2400);
+  const ai = await askAI(pool,mittente,prompt,context,3600);
   const raw = String(ai).replace(/^🤖 FANTAFULCHO AI\s*/i,"").trim();
   const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
   if (a < 0 || b <= a) return "L'AI non ha prodotto una formazione verificabile. Nessuna formazione inviata.";
