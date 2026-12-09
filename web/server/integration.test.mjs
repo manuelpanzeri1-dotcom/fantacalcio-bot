@@ -56,6 +56,8 @@ try{
   assert.ok(pageHtml.includes('id="fantahub-contrast-fix"'),'Frontend must load the final high-contrast theme overrides');
   assert.ok(pageHtml.includes('#team-cell b')||pageHtml.includes('.team-cell b'),'Theme must explicitly style team names for contrast');
   assert.ok(pageHtml.includes('.roster-player-main strong')&&pageHtml.includes('.calendar-team strong'),'Theme must explicitly style roster and calendar player/team names');
+  assert.ok(pageHtml.includes('id="fantahub-theme-final"'),'Final dark palette overrides must load after legacy inline styles');
+  assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
   const commandResponse=await fetch(origin+'/command-center.js');
   assert.equal(commandResponse.status,200,'Command Center JavaScript asset must be served');
   const commandSource=await commandResponse.text();
@@ -204,6 +206,14 @@ try{
 
   const before=await ok('/api/leagues/'+league.id+'/rosters');
   assert.equal(before.rows.filter(x=>x.id).length,2);
+  const loanPlayer=(await ok('/api/teams/'+teamA.id+'/roster',{method:'POST',body:{player:'Player Loaned',role:'A',price:7}})).player;
+  await ok('/api/teams/'+teamA.id+'/roster/'+loanPlayer.id,{method:'PUT',body:{player:'Player Loaned',role:'A',price:7,loanToTeamId:teamB.id}});
+  const loanAware=await ok('/api/leagues/'+league.id+'/rosters');
+  const borrowed=loanAware.rows.find(x=>x.id===loanPlayer.id);
+  assert.equal(borrowed.team_id,teamB.id,'A loaned player must be counted in the receiving squad');
+  assert.equal(borrowed.owner_team_id,teamA.id,'A loaned player must retain the original owner');
+  assert.equal(borrowed.on_loan,true,'The API must mark loaned players explicitly');
+  assert.equal(loanAware.rows.filter(x=>x.id===loanPlayer.id).length,1,'A loaned player must appear exactly once across all squads');
   const rollback=await request('/api/leagues/'+league.id+'/import/batch',{method:'POST',body:{imports:[
     {kind:'rosters',rows:[{team:'Team Alpha',player:'Must Roll Back',role:'A',price:1}]},
     {kind:'standings',rows:[{team:'',position:0,points:-1}]}
