@@ -41,7 +41,7 @@ Il workflow GitHub Actions `FantaHub Web Check` controlla la sintassi JavaScript
 ## Funzioni e limiti prima della pubblicazione
 
 - La personalizzazione delle squadre salva simbolo e due colori nel database; non è ancora un sistema di upload di stemmi o kit grafici.
-- Legends, missioni, XP, trofei, report automatici e Coach AI non sono ancora attivi. La pagina è solo una presentazione e non deve essere venduta come funzione disponibile.
+- Legends, report automatici avanzati, rivalità, eventi speciali e Coach AI non sono ancora attivi. La pagina è solo una presentazione e non deve essere venduta come funzione disponibile.
 - Premium e pagamenti sono disattivati. Non esistono prezzi, prove gratuite o rinnovi attivi. Il piano individuale potrà essere proposto solo con Coach AI reale, analisi e simulazioni verificate; il piano lega solo con Legends automatica completa. Le funzioni gratuite principali resteranno utilizzabili.
 - L'importazione delle rose valida tutte le righe prima della sostituzione, rifiuta duplicati e registra le righe rimosse/aggiunte nello storico delle modifiche.
 
