@@ -224,19 +224,30 @@ async function renderPage(page){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b){e.preventDefault();showPage(b.dataset.page);}});
 function computeStats(standings,matches,teamList=[]){
- const hasImportedStats=(standings||[]).some(r=>Number(r.games_played||0)>0);
  const map=new Map();
- (teamList||[]).forEach(t=>map.set(t.id,{team_id:t.id,team_name:t.name,position:999,points:0,fantasy:0,played:0,w:0,d:0,l:0,gf:0,ga:0,form:[]}));
- (standings||[]).forEach(r=>map.set(r.team_id,{team_id:r.team_id,team_name:r.team_name,position:Number(r.position),points:Number(r.points||0),fantasy:Number(r.fantasy_points||0),played:Number(r.games_played||0),w:Number(r.wins||0),d:Number(r.draws||0),l:Number(r.losses||0),gf:Number(r.goals_for||0),ga:Number(r.goals_against||0),form:[]}));
- (matches||[]).filter(m=>m.played&&m.home_score!=null&&m.away_score!=null).forEach(m=>{
-  for(const [id,name] of [[m.home_team_id,m.home_team],[m.away_team_id,m.away_team]])if(!map.has(id))map.set(id,{team_id:id,team_name:name,position:999,points:0,fantasy:0,played:0,w:0,d:0,l:0,gf:0,ga:0,form:[]});
-  const h=map.get(m.home_team_id),a=map.get(m.away_team_id),hs=Number(m.home_score),as=Number(m.away_score);
-  const hw=hs>as,aw=as>hs;
-  if(hw){h.form.push('W');a.form.push('L');if(!hasImportedStats){h.played++;a.played++;h.w++;a.l++;}}
-  else if(aw){a.form.push('W');h.form.push('L');if(!hasImportedStats){a.played++;h.played++;a.w++;h.l++;}}
-  else{h.form.push('D');a.form.push('D');if(!hasImportedStats){h.played++;a.played++;h.d++;a.d++;}}
+ const make=(id,name)=>({team_id:id,team_name:name,position:999,points:0,fantasy:0,officialPlayed:0,officialWins:0,officialDraws:0,officialLosses:0,officialGF:0,officialGA:0,officialGD:0,derivedPlayed:0,derivedWins:0,derivedDraws:0,derivedLosses:0,derivedGF:0,derivedGA:0,form:[]});
+ (teamList||[]).forEach(t=>map.set(t.id,make(t.id,t.name)));
+ (standings||[]).forEach(r=>{
+  const x=map.get(r.team_id)||make(r.team_id,r.team_name);
+  x.team_name=r.team_name;x.position=Number(r.position);x.points=Number(r.points||0);x.fantasy=Number(r.fantasy_points||0);
+  x.officialPlayed=Number(r.games_played||0);x.officialWins=Number(r.wins||0);x.officialDraws=Number(r.draws||0);x.officialLosses=Number(r.losses||0);
+  x.officialGF=Number(r.goals_for||0);x.officialGA=Number(r.goals_against||0);x.officialGD=Number(r.goal_difference||0);
+  map.set(r.team_id,x);
  });
- return [...map.values()].map(x=>({...x,gd:x.gf-x.ga,form:x.form.slice(-5)})).sort((a,b)=>a.position-b.position||b.points-a.points);
+ (matches||[]).filter(m=>m.played&&m.home_score!=null&&m.away_score!=null).forEach(m=>{
+  if(!map.has(m.home_team_id))map.set(m.home_team_id,make(m.home_team_id,m.home_team));
+  if(!map.has(m.away_team_id))map.set(m.away_team_id,make(m.away_team_id,m.away_team));
+  const h=map.get(m.home_team_id),a=map.get(m.away_team_id),hs=Number(m.home_score),as=Number(m.away_score);
+  h.derivedPlayed++;a.derivedPlayed++;h.derivedGF+=hs;h.derivedGA+=as;a.derivedGF+=as;a.derivedGA+=hs;
+  if(hs>as){h.derivedWins++;a.derivedLosses++;h.form.push('W');a.form.push('L');}
+  else if(as>hs){a.derivedWins++;h.derivedLosses++;a.form.push('W');h.form.push('L');}
+  else{h.derivedDraws++;a.derivedDraws++;h.form.push('D');a.form.push('D');}
+ });
+ return [...map.values()].map(x=>{
+  const official=x.officialPlayed>0||x.officialWins>0||x.officialDraws>0||x.officialLosses>0||x.officialGF>0||x.officialGA>0;
+  const gf=official?x.officialGF:x.derivedGF,ga=official?x.officialGA:x.derivedGA;
+  return {...x,played:official?x.officialPlayed:x.derivedPlayed,w:official?x.officialWins:x.derivedWins,d:official?x.officialDraws:x.derivedDraws,l:official?x.officialLosses:x.derivedLosses,gf,ga,gd:official?x.officialGD:gf-ga,form:x.form.slice(-5)};
+ }).sort((a,b)=>a.position-b.position||b.points-a.points);
 }
 async function fetchLeagueData(){
  const [s,c,t,x]=await Promise.all([api('/api/leagues/'+selectedLeague+'/standings'),api('/api/leagues/'+selectedLeague+'/calendar'),api('/api/leagues/'+selectedLeague+'/teams'),api('/api/leagues/'+selectedLeague+'/transactions')]);
@@ -263,15 +274,15 @@ async function loadStandings(){
   const d=await fetchLeagueData(),stats=d.stats;
   let body=statsTable(stats);
   if(isAdmin()){
-   body+='<div class="notice" style="margin-top:12px">G, V, N, P, GF, GS e DR sono importati dalla classifica ufficiale o modificabili qui. La forma recente è calcolata dai risultati registrati.</div>';
+   body+='<div class="notice" style="margin-top:12px">Puoi correggere tutti i valori della classifica. Le statistiche ufficiali importate vengono mantenute; se mancano, vengono calcolate dai risultati disponibili.</div>';
    body+='<div style="margin-top:12px"><button class="btn secondary" id="toggle-standings-edit">'+(standingsEditing?'Annulla modifica':'✎ Modifica classifica')+'</button></div>';
    if(standingsEditing){
-    body='<div class="table-wrap"><table class="table"><thead><tr><th>Squadra</th><th>Pos.</th><th>G</th><th>V</th><th>N</th><th>P</th><th>GF</th><th>GS</th><th>DR</th><th>Pt.</th><th>Fantapunti</th></tr></thead><tbody>'+stats.map((x,i)=>'<tr><td>'+safeText(x.team_name)+'</td><td><input class="control" style="width:58px" type="number" min="1" data-pos="'+x.team_id+'" value="'+(x.position===999?i+1:x.position)+'"></td><td><input class="control" style="width:55px" type="number" min="0" data-games="'+x.team_id+'" value="'+x.played+'"></td><td><input class="control" style="width:55px" type="number" min="0" data-wins="'+x.team_id+'" value="'+x.w+'"></td><td><input class="control" style="width:55px" type="number" min="0" data-draws="'+x.team_id+'" value="'+x.d+'"></td><td><input class="control" style="width:55px" type="number" min="0" data-losses="'+x.team_id+'" value="'+x.l+'"></td><td><input class="control" style="width:58px" type="number" min="0" data-gf="'+x.team_id+'" value="'+x.gf+'"></td><td><input class="control" style="width:58px" type="number" min="0" data-ga="'+x.team_id+'" value="'+x.ga+'"></td><td><input class="control" style="width:58px" type="number" data-gd="'+x.team_id+'" value="'+x.gd+'"></td><td><input class="control" style="width:65px" type="number" min="0" step="1" data-points="'+x.team_id+'" value="'+x.points+'"></td><td><input class="control" style="width:82px" type="number" min="0" step="0.1" data-fantasy="'+x.team_id+'" value="'+x.fantasy+'"></td></tr>').join('')+'</tbody></table></div><div class="form-actions" style="margin-top:12px"><button class="btn primary" id="save-standings">Salva classifica</button><button class="btn ghost" id="cancel-standings">Annulla</button></div>';
+    body='<div class="table-wrap"><table class="table"><thead><tr><th>Squadra</th><th>Pos.</th><th>PG</th><th>V</th><th>N</th><th>P</th><th>GF</th><th>GS</th><th>DR</th><th>Punti</th><th>Fantapunti</th></tr></thead><tbody>'+stats.map((x,i)=>'<tr><td>'+safeText(x.team_name)+'</td><td><input class="control" style="width:60px" type="number" min="1" data-pos="'+x.team_id+'" value="'+(x.position===999?i+1:x.position)+'"></td><td><input class="control" style="width:58px" type="number" min="0" data-pg="'+x.team_id+'" value="'+x.played+'"></td><td><input class="control" style="width:58px" type="number" min="0" data-v="'+x.team_id+'" value="'+x.w+'"></td><td><input class="control" style="width:58px" type="number" min="0" data-n="'+x.team_id+'" value="'+x.d+'"></td><td><input class="control" style="width:58px" type="number" min="0" data-l="'+x.team_id+'" value="'+x.l+'"></td><td><input class="control" style="width:58px" type="number" min="0" data-gf="'+x.team_id+'" value="'+x.gf+'"></td><td><input class="control" style="width:58px" type="number" min="0" data-ga="'+x.team_id+'" value="'+x.ga+'"></td><td><input class="control" style="width:58px" type="number" data-gd="'+x.team_id+'" value="'+x.gd+'"></td><td><input class="control" style="width:75px" type="number" min="0" step="1" data-points="'+x.team_id+'" value="'+x.points+'"></td><td><input class="control" style="width:85px" type="number" min="0" step="0.1" data-fantasy="'+x.team_id+'" value="'+x.fantasy+'"></td></tr>').join('')+'</tbody></table></div><div class="form-actions" style="margin-top:12px"><button class="btn primary" id="save-standings">Salva classifica</button><button class="btn ghost" id="cancel-standings">Annulla</button></div>';
    }
   }
   $('#page-content').innerHTML=head('CAMPIONATO','Classifica generale','Una vista completa della stagione: rendimento, gol fatti e subiti, differenza reti e ultime cinque partite.')+
-  '<div class="grid kpis">'+kpi('Squadre',stats.length,'Squadre presenti nei dati')+kpi('Partite giocate',d.matches.filter(x=>x.played).length,'Su '+d.matches.length+' partite caricate')+kpi('Gol fatti',stats.reduce((a,x)=>a+x.gf,0),'Dati della classifica')+kpi('Leader',stats[0]?.team_name||'—','Prima posizione importata')+'</div>'+card('🏆 Classifica · '+safeText(leagueInfo?.name||''),body,'Ultimo aggiornamento: '+(lastData.standings[0]?.imported_at?new Date(lastData.standings[0].imported_at).toLocaleString('it-IT'):'dati correnti'));
-  if(isAdmin()&&standingsEditing){$('#save-standings').onclick=async()=>{const rows=stats.map(x=>({teamId:x.team_id,position:Number($('[data-pos="'+x.team_id+'"]').value),gamesPlayed:Number($('[data-games="'+x.team_id+'"]').value),wins:Number($('[data-wins="'+x.team_id+'"]').value),draws:Number($('[data-draws="'+x.team_id+'"]').value),losses:Number($('[data-losses="'+x.team_id+'"]').value),goalsFor:Number($('[data-gf="'+x.team_id+'"]').value),goalsAgainst:Number($('[data-ga="'+x.team_id+'"]').value),goalDifference:Number($('[data-gd="'+x.team_id+'"]').value),points:Number($('[data-points="'+x.team_id+'"]').value),fantasyPoints:Number($('[data-fantasy="'+x.team_id+'"]').value)}));try{await api('/api/leagues/'+selectedLeague+'/standings',methodBody('PUT',{rows}));standingsEditing=false;await loadStandings();}catch(e){alert(e.message);}};$('#cancel-standings').onclick=()=>{standingsEditing=false;loadStandings();};}
+  '<div class="grid kpis">'+kpi('Squadre',stats.length,'Squadre presenti nei dati')+kpi('Partite giocate',d.matches.filter(x=>x.played).length,'Su '+d.matches.length+' partite caricate')+kpi('Gol totali',d.matches.filter(x=>x.played).reduce((a,m)=>a+Number(m.home_score||0)+Number(m.away_score||0),0),'Risultati registrati')+kpi('Leader',stats[0]?.team_name||'—','Prima posizione importata')+'</div>'+card('🏆 Classifica · '+safeText(leagueInfo?.name||''),body,'Ultimo aggiornamento: '+(lastData.standings[0]?.imported_at?new Date(lastData.standings[0].imported_at).toLocaleString('it-IT'):'dati correnti'));
+  if(isAdmin()&&standingsEditing){$('#save-standings').onclick=async()=>{const rows=stats.map((x,i)=>({teamId:x.team_id,position:Number($('[data-pos="'+x.team_id+'"]').value),gamesPlayed:Number($('[data-pg="'+x.team_id+'"]').value),wins:Number($('[data-v="'+x.team_id+'"]').value),draws:Number($('[data-n="'+x.team_id+'"]').value),losses:Number($('[data-l="'+x.team_id+'"]').value),goalsFor:Number($('[data-gf="'+x.team_id+'"]').value),goalsAgainst:Number($('[data-ga="'+x.team_id+'"]').value),goalDifference:Number($('[data-gd="'+x.team_id+'"]').value),points:Number($('[data-points="'+x.team_id+'"]').value),fantasyPoints:Number($('[data-fantasy="'+x.team_id+'"]').value)}));try{await api('/api/leagues/'+selectedLeague+'/standings',methodBody('PUT',{rows}));standingsEditing=false;await loadStandings();}catch(e){alert(e.message);}};$('#cancel-standings').onclick=()=>{standingsEditing=false;loadStandings();};}
   if(isAdmin()&&!standingsEditing)$('#toggle-standings-edit').onclick=()=>{standingsEditing=true;loadStandings();};
  }catch(e){pageError('Classifica',e);}
 }
