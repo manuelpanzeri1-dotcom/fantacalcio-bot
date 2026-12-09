@@ -62,7 +62,7 @@ try{
   const billing=await ok('/api/billing/status');
   assert.equal(billing.billingConfigured,false,'Payments must remain disabled without live Stripe credentials');
   assert.equal(billing.aiConfigured,false,'AI must report unavailable without a provider key');
-  assert.equal(billing.prices.completePerParticipant,149,'Complete default price must be 79 cents per participant');
+  assert.equal(billing.prices.completePerParticipant,149,'Complete default price must be 149 cents per participant');
 
   const blockedReport=await request('/api/leagues/00000000-0000-0000-0000-000000000001/report?matchday=1');
   assert.equal(blockedReport.status,404,'League reports must not expose leagues to non-members');
