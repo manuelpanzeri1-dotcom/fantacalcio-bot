@@ -331,13 +331,6 @@ async function route(req, res) {
     const r=await pool.query("SELECT t.id AS team_id,t.name AS team_name,re.id,re.player_name,re.role,re.purchase_price FROM fantahub.teams t LEFT JOIN fantahub.roster_entries re ON re.team_id=t.id WHERE t.league_id=$1 ORDER BY t.name,CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 WHEN 'A' THEN 4 ELSE 5 END,re.player_name",[leagueId]);
     return send(res,200,{rows:r.rows});
   }
-  const allRosters=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/rosters$/i);
-  if(req.method==='GET'&&allRosters){
-    const leagueId=allRosters[1],m=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
-    if(!m.rowCount)return send(res,404,{error:'Lega non trovata.'});
-    const r=await pool.query("SELECT t.id AS team_id,t.name AS team_name,re.id,re.player_name,re.role,re.purchase_price FROM fantahub.teams t LEFT JOIN fantahub.roster_entries re ON re.team_id=t.id WHERE t.league_id=$1 ORDER BY t.name,CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 WHEN 'A' THEN 4 ELSE 5 END,re.player_name",[leagueId]);
-    return send(res,200,{rows:r.rows});
-  }
   const teamsMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/teams$/i);
   if(teamsMatch) {
     const leagueId=teamsMatch[1];
