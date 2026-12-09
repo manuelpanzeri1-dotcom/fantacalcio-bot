@@ -35,7 +35,7 @@ try{
   await db.query(await readFile(new URL('./schema.sql',import.meta.url),'utf8'));
   server=spawn(process.execPath,['web/server/index.js'],{
     cwd:process.cwd(),
-    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin,FANTAHUB_FREE_LAUNCH:'true',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:''},
+    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin,FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_ADMIN_EMAILS:'promo-admin@example.test',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:''},
     stdio:['ignore','pipe','pipe']
   });
   let ready=false,lastError='';
@@ -56,7 +56,7 @@ try{
 
   const unauthenticatedVerify=await request('/api/account/verification',{method:'POST',body:{}});
   assert.equal(unauthenticatedVerify.status,401,'Email verification resend must require an authenticated account');
-  const testEmail='integration-'+Date.now()+'@example.test';
+  const testEmail='promo-admin@example.test';
   const account=await ok('/api/register',{method:'POST',body:{email:testEmail,displayName:'Test Coach',password:'test-password-123'}});
   assert.equal(account.user.display_name,'Test Coach');
   assert.ok(account.user.launch_access_until&&new Date(account.user.launch_access_until)>new Date(),'New launch registrations must receive 12 months of access');
@@ -64,6 +64,9 @@ try{
   assert.equal(billing.billingConfigured,false,'Payments must remain disabled during the free launch');
   assert.equal(billing.freeLaunchOpen,true,'The launch cohort must be open');
   assert.equal(billing.launchAccess,true,'The new account must receive launch access');
+  assert.equal(billing.promoAdmin,true,'Configured FantaHub admin must manage gift codes');
+  const giftCode=(await ok('/api/premium-codes',{method:'POST',body:{label:'Integration group',months:12,maxUses:2,expiryDays:30}})).code;
+  assert.match(giftCode.token,/^FH-[A-F0-9]{10}-[A-F0-9]{6}$/,'Generated gift code must have a strong random format');
   const blockedCheckout=await request('/api/billing/checkout',{method:'POST',body:{plan:'individual_premium'}});
   assert.equal(blockedCheckout.status,403,'Checkout must be blocked throughout the free launch');
   assert.equal(billing.aiConfigured,false,'AI must report unavailable without a provider key');
@@ -108,6 +111,14 @@ try{
   cookie=outsiderCookie;
   const legacyBilling=await ok('/api/billing/status?leagueId='+league.id);
   assert.equal(legacyBilling.launchAccess,false,'Accounts created before launch must not receive the 12-month promotion');
+  const giftAccess=await ok('/api/premium-codes/redeem',{method:'POST',body:{code:giftCode.token}});
+  assert.equal(giftAccess.premium,true,'Redeeming a gift code must grant Premium');
+  assert.ok(new Date(giftAccess.endsAt)>new Date(),'Gift code must set a Premium expiry');
+  const redeemedBilling=await ok('/api/billing/status?leagueId='+league.id);
+  assert.equal(redeemedBilling.individual,true,'Gift code must grant Individual Premium');
+  assert.equal(redeemedBilling.league,true,'Gift code must grant shared Premium features');
+  const duplicateRedeem=await request('/api/premium-codes/redeem',{method:'POST',body:{code:giftCode.token}});
+  assert.equal(duplicateRedeem.status,409,'A user cannot redeem the same code twice');
   cookie=ownerCookie;
   const participantBilling=await ok('/api/billing/status?leagueId='+league.id);
   assert.equal(participantBilling.participantCount,2,'Complete must count actual league members, including the owner');
