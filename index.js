@@ -335,6 +335,7 @@ function comandoRiconosciuto(comando) {
     "!67",
     "!bot",
     "!help",
+    "!formazione",
     "!classifica",
     "!rose",
     "!calendario",
@@ -374,6 +375,7 @@ function comandoRiconosciuto(comando) {
     /^!soprannome\s+.+/.test(comando) ||
     /^!legends\s+(?:attiva|disattiva|aggiorna)$/.test(comando) ||
     /^!(?:andamento|scontri|domanda)\s+.+/.test(comando) ||
+    /^!formazione\s+.+$/.test(comando) ||
     /^!analisirosa(?:\s+.+)?$/.test(comando) ||
     /^!valutascambio\s+.+$/.test(comando) ||
     /^!consigliascambio(?:\s+.+)?$/.test(comando);
@@ -1535,6 +1537,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       }
 
       let risposta;
+      const rispostaPrivata = comando === "!formazione" || comando.startsWith("!formazione ");
       const mittenteCooldown = mittentiPossibili.find(jid => jid.endsWith("@s.whatsapp.net")) || mittente;
       let easterEggBloccato = false;
       if (EASTER_EGG_COMMANDS.has(comando) || /^!zitto(?:\s+.+)?$/.test(comando)) {
@@ -1548,7 +1551,7 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
       }
       const v2Response = easterEggBloccato
         ? null
-        : await handleV2Command({ pool, mittente, testo, comando });
+        : await handleV2Command({ pool, mittente, testo, comando, mittentiPossibili });
 
       if (easterEggBloccato) {
         // La risposta di cooldown è già stata preparata.
@@ -1609,7 +1612,8 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
           "!record  Record statistici\n" +
           "!trash / !processo  Sfottò e processo alla giornata\n\n" +
           "🤖 ASSISTENTE AI\n" +
-          "!domanda <testo>  Fai una domanda (max 20 richieste al giorno)\n\n" +
+          "!domanda <testo>  Fai una domanda (max 20 richieste al giorno)\n" +
+          "!formazione [squadra]  Migliore formazione, inviata in privato\n\n" +
           "🏅 FANTAFULCHO LEGENDS\n" +
           "!legends  Guida Legends\n" +
           "!collega <squadra>  Richiedi il collegamento\n" +
@@ -2518,8 +2522,25 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
         payloadRisposta.mentions = [menzioni[0]];
       }
       try {
-        const invio = await sendMessageSafe(sock, chat, payloadRisposta);
-        console.log("MESSAGGIO INVIATO:", invio?.key?.id || "ID non disponibile");
+        if (rispostaPrivata) {
+          const linkedJid = await pool.query(
+            "SELECT whatsapp_jid FROM legends_profiles WHERE whatsapp_jid=ANY($1::text[]) LIMIT 1",
+            [[...new Set([mittente, ...mittentiPossibili].filter(Boolean))]]
+          );
+          const destinatario = linkedJid.rows[0]?.whatsapp_jid ||
+            mittentiPossibili.find(jid => jid.endsWith("@s.whatsapp.net")) || mittente;
+          try {
+            const invio = await sock.sendMessage(destinatario, payloadRisposta);
+            if (!invio) throw new Error("WhatsApp non ha confermato l'invio privato.");
+            console.log("FORMAZIONE INVIATA IN PRIVATO:", invio?.key?.id || "ID non disponibile");
+          } catch (privateError) {
+            console.error("Invio formazione privata fallito:", privateError?.message || privateError);
+            await sendMessageSafe(sock, chat, { text: "⚠️ Non riesco a consegnare la formazione in privato. Apri prima una chat privata con il bot e scrivigli un messaggio, poi riprova." });
+          }
+        } else {
+          const invio = await sendMessageSafe(sock, chat, payloadRisposta);
+          console.log("MESSAGGIO INVIATO:", invio?.key?.id || "ID non disponibile");
+        }
       } catch (sendError) {
         console.error("INVIO RISPOSTA FALLITO:", sendError?.message || sendError);
         throw sendError;
