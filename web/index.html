@@ -85,4 +85,20 @@ document.querySelector('#new-league').onclick=async()=>{if(!currentUser){openAut
 document.querySelector('#new-team').onclick=async()=>{if(!currentUser){openAuth();return;}if(!selectedLeague){alert('Crea prima una lega.');return;}const name=prompt('Nome della squadra');if(!name)return;try{await api('/api/leagues/'+selectedLeague+'/teams',{method:'POST',body:JSON.stringify({name})});await loadTeams();}catch(e){alert(e.message);}};
 document.querySelector('#league').onchange=async e=>{selectedLeague=e.target.value;try{await loadTeams();}catch(err){alert(err.message);}};
 session();
+\n
+function safeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+const baseShowPage=showPage;
+showPage=async function(name){
+ baseShowPage(name);
+ if(name==='rose'){
+  const teamId=document.querySelector('#team').value;
+  if(!currentUser||!teamId){pageContent.innerHTML='<section class="panel"><h2>👥 La tua rosa</h2><div class="empty">Accedi, importa un file rose e seleziona una squadra per vedere i giocatori.</div></section>';return;}
+  try{
+   const d=await api('/api/teams/'+teamId+'/roster');
+   const rows=d.players.map(p=>'<tr><td>'+safeText(p.player_name)+'</td><td>'+safeText(p.role)+'</td><td>'+safeText(p.purchase_price??'')+'</td></tr>').join('');
+   pageContent.innerHTML='<section class="panel"><div class="head"><h2>👥 Rosa · '+safeText(d.players[0]?.team_name||'Squadra')+'</h2><span class="muted">'+d.players.length+' giocatori</span></div><table class="table"><thead><tr><th>Giocatore</th><th>Ruolo</th><th>Prezzo</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
+  }catch(e){pageContent.innerHTML='<section class="panel"><h2>👥 La tua rosa</h2><div class="empty">'+safeText(e.message)+'</div></section>';}
+ }
+};
+document.querySelector('#team').addEventListener('change',()=>{if(document.querySelector('[data-view="rose"].active'))showPage('rose');});
 \n</script></body></html>
