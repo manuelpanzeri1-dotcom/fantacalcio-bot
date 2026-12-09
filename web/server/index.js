@@ -102,6 +102,8 @@ async function refreshLegendsForLeague(leagueId){
       add(m.home_team_id,{id:m.id,matchday:Number(m.matchday),won:hs>as,lost:hs<as,awayWin:false,opponent:m.away_team});
       add(m.away_team_id,{id:m.id,matchday:Number(m.matchday),won:as>hs,lost:as<hs,awayWin:as>hs,opponent:m.home_team});
     }
+    const premiumResult=await client.query("SELECT 1 FROM fantahub.subscriptions WHERE scope='league' AND league_id=$1 AND plan_code='league_premium' AND status='active' AND (ends_at IS NULL OR ends_at>now()) LIMIT 1",[leagueId]);
+    const leaguePremium=premiumResult.rowCount>0;
     const award=async(teamId,code,sourceKey,points,title,detail)=>{
       for(const userId of usersByTeam.get(teamId)||[]){
         const inserted=await client.query(`INSERT INTO fantahub.legends_xp_events(league_id,user_id,team_id,source_key,mission_code,points,title,detail)
@@ -121,14 +123,17 @@ async function refreshLegendsForLeague(leagueId){
         lastDay=result.matchday;
         if(streak===3){await award(teamId,'win_streak_3','win_streak_3:'+teamId+':'+result.id,60,'Tre vittorie consecutive','Tre vittorie consecutive completate alla giornata '+result.matchday+'.');streak=0;}
       }
+      if(leaguePremium){
       if(ordered.filter(x=>x.won).length>=5)await award(teamId,'five_wins','five_wins:'+teamId,30,'Cinque vittorie','Hai raggiunto cinque vittorie nella stagione.');
       if(ordered.some(x=>x.awayWin))await award(teamId,'away_win','away_win:'+teamId,20,'Colpo in trasferta','Hai vinto almeno una partita fuori casa.');
       for(let i=0;i<=ordered.length-3;i++){const trio=ordered.slice(i,i+3);if(trio[2].matchday===trio[0].matchday+2&&trio.every(x=>!x.lost)){await award(teamId,'unbeaten_three','unbeaten_three:'+teamId+':'+trio[2].id,35,'Tre giornate senza sconfitte','Tre giornate consecutive senza sconfitte.');break;}}
     }
+      }
     const latestStandings=await client.query(`SELECT sr.team_id,sr.position,sr.goals_for,sr.goals_against,t.name
       FROM fantahub.standings_rows sr JOIN fantahub.standings_snapshots ss ON ss.id=sr.snapshot_id
       JOIN fantahub.teams t ON t.id=sr.team_id
       WHERE ss.league_id=$1 AND ss.imported_at=(SELECT max(imported_at) FROM fantahub.standings_snapshots WHERE league_id=$1)`,[leagueId]);
+    if(leaguePremium){
     for(const row of latestStandings.rows){if(Number(row.position)<=3)await award(row.team_id,'podium_finish','podium_finish:'+row.team_id,25,'Zona podio','La squadra occupa una posizione sul podio nella classifica registrata.');}
     if(latestStandings.rowCount){
       const maxAttack=Math.max(...latestStandings.rows.map(x=>Number(x.goals_for||0)));
@@ -140,6 +145,8 @@ async function refreshLegendsForLeague(leagueId){
     const trades=await client.query(`SELECT id,team_from_id,team_to_id,player_name FROM fantahub.transactions
       WHERE league_id=$1 AND kind='scambio' AND team_from_id IS NOT NULL AND team_to_id IS NOT NULL ORDER BY created_at,id`,[leagueId]);
     for(const trade of trades.rows){await award(trade.team_from_id,'first_trade','first_trade:'+trade.team_from_id,15,'Primo scambio','Hai concluso uno scambio registrato con '+trade.player_name+'.');await award(trade.team_to_id,'first_trade','first_trade:'+trade.team_to_id,15,'Primo scambio','Hai concluso uno scambio registrato con '+trade.player_name+'.');}
+    }
+
     const profits=await client.query(`SELECT DISTINCT ON (team_from_id) team_from_id,player_name,profit,id
       FROM fantahub.transactions WHERE league_id=$1 AND kind='plusvalenza' AND profit>0 AND team_from_id IS NOT NULL
       ORDER BY team_from_id,created_at,id`,[leagueId]);
@@ -999,16 +1006,17 @@ async function route(req, res) {
       const trophies=await pool.query(`SELECT code,title,description,earned_at FROM fantahub.legends_trophies
         WHERE league_id=$1 AND user_id=$2 ORDER BY earned_at DESC`,[leagueId,user.id]);
       const profile=await pool.query('SELECT nickname FROM fantahub.legends_profiles WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
-      return send(res,200,{leaderboard:leaderboard.rows,events:events.rows,trophies:trophies.rows,profile:profile.rows[0]||null,missions:[
+      const planAccess=await hasPremium(user.id,leagueId);
+      return send(res,200,{leaguePremium:planAccess.league,leaderboard:leaderboard.rows,events:events.rows,trophies:trophies.rows,profile:profile.rows[0]||null,missions:[
         {code:'first_win',title:'Prima vittoria',description:'Vinci la tua prima partita registrata.',points:40},
         {code:'win_streak_3',title:'Tre vittorie consecutive',description:'Vinci tre giornate consecutive.',points:60},
-        {code:'unbeaten_three',title:'Tre giornate senza sconfitte',description:'Resta imbattuto per tre giornate consecutive.',points:35},
-        {code:'five_wins',title:'Cinque vittorie',description:'Raggiungi cinque vittorie nella stagione.',points:30},
-        {code:'away_win',title:'Colpo in trasferta',description:'Vinci almeno una partita fuori casa.',points:20},
-        {code:'podium_finish',title:'Zona podio',description:'Entra nelle prime tre posizioni della classifica importata.',points:25},
-        {code:'best_attack',title:'Miglior attacco',description:'Registra il miglior numero di gol segnati.',points:20},
-        {code:'best_defense',title:'Miglior difesa',description:'Registra il minor numero di gol subiti tra le squadre con dati.',points:20},
-        {code:'first_trade',title:'Primo scambio',description:'Concludi uno scambio registrato nel mercato.',points:15},
+        {code:'unbeaten_three',title:'Tre giornate senza sconfitte',description:'Resta imbattuto per tre giornate consecutive.',points:35,premium:true},
+        {code:'five_wins',title:'Cinque vittorie',description:'Raggiungi cinque vittorie nella stagione.',points:30,premium:true},
+        {code:'away_win',title:'Colpo in trasferta',description:'Vinci almeno una partita fuori casa.',points:20,premium:true},
+        {code:'podium_finish',title:'Zona podio',description:'Entra nelle prime tre posizioni della classifica importata.',points:25,premium:true},
+        {code:'best_attack',title:'Miglior attacco',description:'Registra il miglior numero di gol segnati.',points:20,premium:true},
+        {code:'best_defense',title:'Miglior difesa',description:'Registra il minor numero di gol subiti tra le squadre con dati.',points:20,premium:true},
+        {code:'first_trade',title:'Primo scambio',description:'Concludi uno scambio registrato nel mercato.',points:15,premium:true},
         {code:'first_profit',title:'Prima plusvalenza positiva',description:'Registra una cessione con utile netto positivo.',points:20}
       ]});
     }
