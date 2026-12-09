@@ -29,7 +29,7 @@ Piattaforma web multi-lega per gestire un campionato di fantacalcio. Il bot What
 
 ## Account e sicurezza
 
-L'endpoint `POST /api/account/password` richiede la sessione autenticata, la password attuale e una nuova password di almeno 10 caratteri. Il cambio aggiorna l'hash scrypt, ruota il cookie della sessione corrente e revoca le altre sessioni dell'account. Il flusso è coperto dai test d'integrazione.
+L'endpoint `POST /api/account/delete` richiede password attuale e conferma esplicita. Prima di eliminare l'account cancella gli abbonamenti attivi; trasferisce le leghe ai membri rimasti oppure elimina le leghe senza altri partecipanti, quindi rimuove i dati personali e revoca le sessioni. L'endpoint `POST /api/account/password` richiede la sessione autenticata, la password attuale e una nuova password di almeno 10 caratteri. Il cambio aggiorna l'hash scrypt, ruota il cookie della sessione corrente e revoca le altre sessioni dell'account. Il flusso è coperto dai test d'integrazione.
 
 Il recupero password via email e la verifica dell'indirizzo non sono attivi: richiedono un provider email configurato e non vengono simulati.
 
