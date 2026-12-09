@@ -27,6 +27,17 @@ async function ensureInviteTable(){
   await pool.query('CREATE INDEX IF NOT EXISTS league_invites_league_idx ON fantahub.league_invites(league_id)');
 }
 async function ensureDataSchema(){
+  await pool.query('ALTER TABLE fantahub.users ADD COLUMN IF NOT EXISTS email_verified_at timestamptz');
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.account_tokens (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    token_hash text NOT NULL UNIQUE,
+    purpose text NOT NULL CHECK(purpose IN ('verify_email','password_reset')),
+    expires_at timestamptz NOT NULL,
+    used_at timestamptz,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`);
+  await pool.query('CREATE INDEX IF NOT EXISTS account_tokens_user_purpose_idx ON fantahub.account_tokens(user_id,purpose,expires_at)');
   await pool.query(`ALTER TABLE fantahub.roster_entries
     ALTER COLUMN purchase_price TYPE numeric(10,0)
     USING CASE WHEN purchase_price IS NULL THEN NULL ELSE round(purchase_price) END`);
@@ -176,6 +187,20 @@ const readBody = req => new Promise((resolve, reject) => {
   req.on('end', () => { try { resolve(raw ? JSON.parse(raw) : {}); } catch { reject(new Error('INVALID_JSON')); } });
   req.on('error', reject);
 });
+const emailReady=()=>!!process.env.RESEND_API_KEY&&!!process.env.FANTAHUB_EMAIL_FROM;
+async function sendAccountEmail(to,subject,html){
+  if(!emailReady())return false;
+  const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{authorization:'Bearer '+process.env.RESEND_API_KEY,'content-type':'application/json'},body:JSON.stringify({from:process.env.FANTAHUB_EMAIL_FROM,to:[to],subject,html})});
+  if(!response.ok)throw new Error('Invio email non riuscito.');
+  return true;
+}
+async function createAccountToken(userId,purpose,expiresHours){
+  const token=crypto.randomBytes(32).toString('base64url');
+  await pool.query('UPDATE fantahub.account_tokens SET used_at=now() WHERE user_id=$1 AND purpose=$2 AND used_at IS NULL',[userId,purpose]);
+  await pool.query('INSERT INTO fantahub.account_tokens(user_id,token_hash,purpose,expires_at) VALUES($1,$2,$3,now()+($4::text||\' hours\')::interval)',[userId,hash(token),purpose,expiresHours]);
+  return token;
+}
+function safeEmailHtml(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 const appOrigin = () => APP_ORIGIN || process.env.RENDER_EXTERNAL_URL || ('https://' + (process.env.RENDER_EXTERNAL_HOSTNAME || 'localhost'));
 const stripeSecret = () => process.env.STRIPE_SECRET_KEY || '';
 const stripeWebhookSecret = () => process.env.STRIPE_WEBHOOK_SECRET || '';
@@ -234,7 +259,7 @@ const getToken = req => (req.headers.cookie || '').split(';').map(x => x.trim())
 async function userFor(req) {
   const token = getToken(req);
   if (!token || !pool) return null;
-  const result = await pool.query(`SELECT u.id,u.email,u.display_name FROM fantahub.sessions s JOIN fantahub.users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()`, [hash(token)]);
+  const result = await pool.query(`SELECT u.id,u.email,u.display_name,u.email_verified_at FROM fantahub.sessions s JOIN fantahub.users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()`, [hash(token)]);
   return result.rows[0] || null;
 }
 function limited(key, max = 12) {
@@ -281,33 +306,76 @@ async function route(req, res) {
   let body = {};
   if (['POST','PUT','PATCH'].includes(req.method)) { try { body = await readBody(req); } catch (e) { return send(res, e.message === 'BODY_TOO_LARGE' ? 413 : 400, { error: e.message === 'BODY_TOO_LARGE' ? 'Richiesta troppo grande.' : 'JSON non valido.' }); } }
 
+  if(req.method==='GET'&&url.pathname==='/api/account/verify-email'){
+    const token=String(url.searchParams.get('token')||'');
+    if(token.length<32)return send(res,400,{error:'Link di verifica non valido.'});
+    const client=await pool.connect();try{await client.query('BEGIN');
+      const r=await client.query("SELECT user_id FROM fantahub.account_tokens WHERE token_hash=$1 AND purpose='verify_email' AND used_at IS NULL AND expires_at>now() FOR UPDATE",[hash(token)]);
+      if(!r.rowCount){await client.query('ROLLBACK');return send(res,400,{error:'Link scaduto o già utilizzato. Richiedi una nuova email di verifica.'});}
+      await client.query('UPDATE fantahub.users SET email_verified_at=now(),updated_at=now() WHERE id=$1',[r.rows[0].user_id]);
+      await client.query('UPDATE fantahub.account_tokens SET used_at=now() WHERE token_hash=$1',[hash(token)]);
+      await client.query('COMMIT');return send(res,200,{ok:true,message:'Indirizzo email verificato. Ora puoi usare tutte le funzioni abilitate al tuo account.'});
+    }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+  }
+  if(req.method==='POST'&&url.pathname==='/api/account/password-reset'){
+    if(!emailReady())return send(res,503,{error:'Recupero password non disponibile: servizio email non configurato.'});
+    const email=String(body.email||'').trim().toLowerCase();
+    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return send(res,400,{error:'Inserisci un indirizzo email valido.'});
+    const r=await pool.query('SELECT id,email FROM fantahub.users WHERE email=$1',[email]);
+    if(r.rowCount){const token=await createAccountToken(r.rows[0].id,'password_reset',1);const link=appOrigin()+'/?reset='+encodeURIComponent(token);await sendAccountEmail(email,'Reimposta la password FantaHub','<p>Hai richiesto di reimpostare la password.</p><p><a href="'+link+'">Crea una nuova password</a></p><p>Il link scade tra un’ora. Se non hai fatto tu la richiesta, ignora questa email.</p>');}
+    return send(res,200,{ok:true,message:'Se l’indirizzo è registrato, riceverai un link per reimpostare la password.'});
+  }
+  if(req.method==='POST'&&url.pathname==='/api/account/password-reset/confirm'){
+    const token=String(body.token||''),newPassword=String(body.newPassword||'');
+    if(token.length<32||newPassword.length<10||newPassword.length>200)return send(res,400,{error:'Link non valido o password non conforme (almeno 10 caratteri).'});
+    const salt=crypto.randomBytes(16),derived=await new Promise((resolve,reject)=>crypto.scrypt(newPassword,salt,64,(err,key)=>err?reject(err):resolve(key)));
+    const passwordHash='scrypt:'+salt.toString('hex')+':'+Buffer.from(derived).toString('hex'),client=await pool.connect();
+    try{await client.query('BEGIN');
+      const r=await client.query("SELECT user_id FROM fantahub.account_tokens WHERE token_hash=$1 AND purpose='password_reset' AND used_at IS NULL AND expires_at>now() FOR UPDATE",[hash(token)]);
+      if(!r.rowCount){await client.query('ROLLBACK');return send(res,400,{error:'Link scaduto o già utilizzato. Richiedi un nuovo recupero.'});}
+      const userId=r.rows[0].user_id;
+      await client.query('UPDATE fantahub.users SET password_hash=$1,updated_at=now() WHERE id=$2',[passwordHash,userId]);
+      await client.query('DELETE FROM fantahub.sessions WHERE user_id=$1',[userId]);
+      await client.query('UPDATE fantahub.account_tokens SET used_at=now() WHERE user_id=$1 AND purpose=$2 AND used_at IS NULL',[userId,'password_reset']);
+      await client.query('COMMIT');return send(res,200,{ok:true,message:'Password reimpostata. Accedi con la nuova password.'});
+    }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+  }
   if (req.method === 'POST' && url.pathname === '/api/register') {
     const email = String(body.email || '').trim().toLowerCase(), name = String(body.displayName || '').trim(), password = String(body.password || '');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 2 || name.length > 60 || password.length < 10 || password.length > 200) return send(res, 400, { error: 'Inserisci email valida, nome (2-60 caratteri) e password di almeno 10 caratteri.' });
     const salt = crypto.randomBytes(16), derived = await new Promise((resolve,reject)=>crypto.scrypt(password,salt,64,(err,key)=>err?reject(err):resolve(key)));
     const passwordHash = `scrypt:${salt.toString('hex')}:${Buffer.from(derived).toString('hex')}`;
     try {
-      const result = await pool.query('INSERT INTO fantahub.users(email,password_hash,display_name) VALUES($1,$2,$3) RETURNING id,email,display_name', [email,passwordHash,name]);
+      const result = await pool.query('INSERT INTO fantahub.users(email,password_hash,display_name) VALUES($1,$2,$3) RETURNING id,email,display_name,email_verified_at', [email,passwordHash,name]);
       const token = crypto.randomBytes(32).toString('base64url');
       await pool.query('INSERT INTO fantahub.sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval \'14 days\')',[result.rows[0].id,hash(token)]);
-      return send(res,201,{user:result.rows[0]},{'set-cookie':cookie(token,SESSION_DAYS*86400)});
+      let verificationSent=false;
+      if(emailReady()){try{const verifyToken=await createAccountToken(result.rows[0].id,'verify_email',24);const link=appOrigin()+'/?verify='+encodeURIComponent(verifyToken);verificationSent=await sendAccountEmail(email,'Conferma la tua email su FantaHub','<p>Ciao '+safeEmailHtml(name)+',</p><p>Conferma il tuo indirizzo email per attivare tutte le funzioni del tuo account.</p><p><a href="'+link+'">Conferma indirizzo email</a></p><p>Il link scade tra 24 ore. Se non hai creato tu l’account, ignora questa email.</p>');}catch(e){console.error('Invio verifica email non riuscito',e.message);}}
+      return send(res,201,{user:result.rows[0],verificationSent,emailVerified:!!result.rows[0].email_verified_at},{'set-cookie':cookie(token,SESSION_DAYS*86400)});
     } catch (e) { if(e.code==='23505') return send(res,409,{error:'Questa email è già registrata.'}); throw e; }
   }
   if (req.method === 'POST' && url.pathname === '/api/login') {
     const email=String(body.email||'').trim().toLowerCase(), password=String(body.password||'');
-    const result=await pool.query('SELECT id,email,display_name,password_hash FROM fantahub.users WHERE email=$1',[email]);
+    const result=await pool.query('SELECT id,email,display_name,password_hash,email_verified_at FROM fantahub.users WHERE email=$1',[email]);
     const row=result.rows[0]; let valid=false;
     if(row?.password_hash?.startsWith('scrypt:')) { const [,saltHex,keyHex]=row.password_hash.split(':'); const actual=await new Promise((resolve,reject)=>crypto.scrypt(password,Buffer.from(saltHex,'hex'),64,(err,key)=>err?reject(err):resolve(key))); valid=crypto.timingSafeEqual(Buffer.from(keyHex,'hex'),Buffer.from(actual)); }
     if(!valid) return send(res,401,{error:'Email o password non corretti.'});
     const token=crypto.randomBytes(32).toString('base64url');
     await pool.query('INSERT INTO fantahub.sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval \'14 days\')',[row.id,hash(token)]);
-    return send(res,200,{user:{id:row.id,email:row.email,display_name:row.display_name}},{'set-cookie':cookie(token,SESSION_DAYS*86400)});
+    return send(res,200,{user:{id:row.id,email:row.email,display_name:row.display_name,email_verified_at:row.email_verified_at}},{'set-cookie':cookie(token,SESSION_DAYS*86400)});
   }
   if (req.method === 'POST' && url.pathname === '/api/logout') {
     const token=getToken(req); if(token) await pool.query('DELETE FROM fantahub.sessions WHERE token_hash=$1',[hash(token)]);
     return send(res,200,{ok:true},{'set-cookie':cookie('',0)});
   }
   const user=await userFor(req);
+  if(req.method==='POST'&&url.pathname==='/api/account/verification'){
+    if(!emailReady())return send(res,503,{error:'Verifica email non disponibile: servizio email non configurato.'});
+    if(user.email_verified_at)return send(res,200,{ok:true,message:'Il tuo indirizzo email è già verificato.'});
+    const token=await createAccountToken(user.id,'verify_email',24),link=appOrigin()+'/?verify='+encodeURIComponent(token);
+    await sendAccountEmail(user.email,'Conferma la tua email su FantaHub','<p>Conferma il tuo indirizzo email.</p><p><a href="'+link+'">Verifica email</a></p><p>Il link scade tra 24 ore.</p>');
+    return send(res,200,{ok:true,message:'Ti abbiamo inviato una nuova email di verifica.'});
+  }
   if(req.method==='GET' && url.pathname==='/api/me') return user ? send(res,200,{user}) : send(res,401,{error:'Non autenticato.'});
   if(!user) return send(res,401,{error:'Accedi per continuare.'});
   if(req.method==='GET'&&url.pathname==='/api/billing/status'){
@@ -322,6 +390,7 @@ async function route(req, res) {
   }
   if(req.method==='POST'&&url.pathname==='/api/billing/checkout'){
     if(!stripeSecret()||!stripeWebhookSecret())return send(res,503,{error:'Pagamenti non ancora attivati: mancano le chiavi Stripe o il webhook.'});
+    if(!user.email_verified_at)return send(res,403,{error:'Verifica prima il tuo indirizzo email per attivare un abbonamento.'});
     const plan=String(body.plan||''),leagueId=String(body.leagueId||'');
     if(!['individual_premium','league_premium'].includes(plan))return send(res,400,{error:'Piano non valido.'});
     const scope=plan==='individual_premium'?'user':'league';
