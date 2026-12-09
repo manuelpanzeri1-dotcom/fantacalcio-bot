@@ -504,7 +504,7 @@ function parseImportWorkbook(workbook,kind){
 }
 
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-const api=async(path,options={})=>{const r=await fetch(path,{credentials:'same-origin',headers:{'content-type':'application/json'},...options});const d=await r.json().catch(()=>({error:'Risposta del server non valida.'}));if(!r.ok)throw new Error(d.error||'Errore del server.');return d;};
+const api=async(path,options={})=>{const r=await fetch(path,{credentials:'same-origin',headers:{'content-type':'application/json'},...options});const d=await r.json().catch(()=>({error:'Risposta del server non valida.'}));if(!r.ok){const error=new Error(d.error||'Errore del server.');error.status=r.status;throw error;}return d;};
 const safeText=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>Number(v||0).toLocaleString('it-IT',{maximumFractionDigits:0});
 const fmt=v=>Number(v||0).toLocaleString('it-IT',{maximumFractionDigits:1});
@@ -746,8 +746,17 @@ async function createLeague(name,season){name=String(name||'').trim();season=Str
 function openAuth(){modalOpen('auth-modal');}
 function authTab(mode){authMode=mode;$('#auth-title').textContent=mode==='login'?'Accedi a FantaHub':'Crea il tuo account';$('#name-wrap').classList.toggle('hidden',mode!=='register');$('#auth-name').required=mode==='register';$('#auth-password').autocomplete=mode==='login'?'current-password':'new-password';$('#auth-submit').textContent=mode==='login'?'Accedi':'Crea account';$('#login-tab').classList.toggle('active',mode==='login');$('#register-tab').classList.toggle('active',mode==='register');}
 async function session(){
- try{const d=await api('/api/me');currentUser=d.user;$('#account-btn').textContent=d.user.display_name+' · Esci';await loadLeagues();await showPage('dashboard');}
- catch(e){currentUser=null;selectedLeague='';currentRole='member';$('#account-btn').textContent='Accedi / Registrati';$('#league-select').innerHTML='<option value="">Accedi per scegliere una lega</option>';await showPage('dashboard');}
+ let d;
+ try{d=await api('/api/me');}
+ catch(e){
+  if(e.status!==401){pageError('Connessione a FantaHub',e);return false;}
+  currentUser=null;selectedLeague='';currentRole='member';$('#account-btn').textContent='Accedi / Registrati';$('#league-select').innerHTML='<option value="">Accedi per scegliere una lega</option>';
+  try{await showPage('dashboard');}catch(renderError){pageError('Pagina iniziale',renderError);}
+  return false;
+ }
+ currentUser=d.user;$('#account-btn').textContent=d.user.display_name+' · Esci';
+ try{await loadLeagues();await showPage('dashboard');return true;}
+ catch(e){pageError('Area personale',e);return true;}
 }
 async function handleInvite(){const token=new URLSearchParams(location.search).get('invite');if(!token)return;if(!currentUser){openAuth();return;}try{const d=await api('/api/invites/'+encodeURIComponent(token));if(!confirm('Vuoi entrare nella lega '+d.league.name+' ('+d.league.season+')?'))return;const r=await api('/api/invites/'+encodeURIComponent(token)+'/accept',methodBody('POST',{}));await loadLeagues(r.league_id);history.replaceState({},'',location.pathname);await showPage('dashboard');alert('Sei entrato nella lega!');}catch(e){alert(e.message);}}
 $('#account-btn').onclick=async()=>{if(!currentUser){openAuth();return;}if(!confirm('Vuoi uscire da FantaHub?'))return;try{await api('/api/logout',methodBody('POST',{}));await session();}catch(e){alert(e.message);}};
