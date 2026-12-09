@@ -176,7 +176,7 @@ try{
   const transferred=await ok('/api/leagues/'+league.id+'/members');
   assert.equal(transferred.members.find(x=>x.user_id===outsider.id).role,'owner','League ownership must transfer before account deletion');
 
-  console.log('FantaHub integration tests passed: auth, email recovery safeguards, password rotation, account deletion/ownership transfer, billing safeguards, atomic imports/rollback, market plusvalenza, Premium tools, audit history and Legends.'); auth, CSRF, password rotation, atomic imports/rollback, market plusvalenza, audit history, Legends XP/idempotence and profile.');
+  console.log('FantaHub integration tests passed: authentication, email recovery safeguards, password rotation, account deletion and ownership transfer, billing safeguards, atomic imports, market, Premium tools, audit history and Legends.');
 }catch(error){
   console.error(error);
   process.exitCode=1;
