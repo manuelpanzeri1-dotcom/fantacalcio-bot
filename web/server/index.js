@@ -59,6 +59,7 @@ async function ensureDataSchema(){
     ALTER COLUMN purchase_price TYPE numeric(10,0)
     USING CASE WHEN purchase_price IS NULL THEN NULL ELSE round(purchase_price) END`);
   await pool.query(`ALTER TABLE fantahub.transactions ALTER COLUMN credits TYPE numeric(10,0) USING round(credits)`);
+  await pool.query(`ALTER TABLE fantahub.transactions ADD COLUMN IF NOT EXISTS purchase_price_at_sale numeric(10,0), ADD COLUMN IF NOT EXISTS profit numeric(10,0)`);
   await pool.query(`ALTER TABLE fantahub.standings_rows ADD COLUMN IF NOT EXISTS games_played integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS wins integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS draws integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS losses integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS goals_for integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS goals_against integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS goal_difference integer NOT NULL DEFAULT 0`);
   await pool.query(`ALTER TABLE fantahub.teams ADD COLUMN IF NOT EXISTS badge_emoji text NOT NULL DEFAULT '⚽', ADD COLUMN IF NOT EXISTS primary_color text NOT NULL DEFAULT '#8ed65b', ADD COLUMN IF NOT EXISTS secondary_color text NOT NULL DEFAULT '#173528', ADD COLUMN IF NOT EXISTS kit_pattern text NOT NULL DEFAULT 'solid'`);
   await pool.query('CREATE INDEX IF NOT EXISTS roster_entries_team_role_idx ON fantahub.roster_entries(team_id,role)');
