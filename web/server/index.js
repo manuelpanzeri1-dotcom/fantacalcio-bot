@@ -6,6 +6,7 @@ import { Pool } from 'pg';
 const PORT = Number(process.env.PORT || process.env.FANTAHUB_PORT || 3100);
 const DATABASE_URL = process.env.FANTAHUB_DATABASE_URL || process.env.DATABASE_URL;
 const APP_ORIGIN = process.env.FANTAHUB_APP_ORIGIN || '';
+const freeLaunchOpen = () => process.env.FANTAHUB_FREE_LAUNCH !== 'false';
 const pool = DATABASE_URL ? new Pool({ connectionString: DATABASE_URL, ssl: process.env.PGSSL === 'require' ? { rejectUnauthorized: false } : undefined, max: 5 }) : null;
 const SESSION_DAYS = 14;
 const MAX_BODY = 2 * 1024 * 1024;
@@ -28,6 +29,7 @@ async function ensureInviteTable(){
 }
 async function ensureDataSchema(){
   await pool.query('ALTER TABLE fantahub.users ADD COLUMN IF NOT EXISTS email_verified_at timestamptz');
+  await pool.query('ALTER TABLE fantahub.users ADD COLUMN IF NOT EXISTS launch_access_until timestamptz');
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.account_tokens (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
@@ -85,9 +87,9 @@ async function refreshLegendsForLeague(leagueId){
   const client=await pool.connect();
   try{
     await client.query('BEGIN');
-    const memberships=await client.query(`SELECT tm.team_id,tm.user_id,t.name AS team_name
+    const memberships=await client.query(`SELECT tm.team_id,tm.user_id,t.name AS team_name,u.launch_access_until
       FROM fantahub.team_memberships tm JOIN fantahub.teams t ON t.id=tm.team_id
-      WHERE t.league_id=$1`,[leagueId]);
+      JOIN fantahub.users u ON u.id=tm.user_id WHERE t.league_id=$1`,[leagueId]);
     const usersByTeam=new Map();
     for(const row of memberships.rows){if(!usersByTeam.has(row.team_id))usersByTeam.set(row.team_id,[]);usersByTeam.get(row.team_id).push(row.user_id);}
     const matches=await client.query(`SELECT m.id,md.number AS matchday,m.home_team_id,m.away_team_id,m.home_score,m.away_score,h.name AS home_team,a.name AS away_team
@@ -104,8 +106,10 @@ async function refreshLegendsForLeague(leagueId){
     }
     const premiumResult=await client.query("SELECT 1 FROM fantahub.subscriptions WHERE scope='league' AND league_id=$1 AND plan_code IN ('league_premium','complete_premium') AND status='active' AND (ends_at IS NULL OR ends_at>now()) LIMIT 1",[leagueId]);
     const leaguePremium=premiumResult.rowCount>0;
-    const award=async(teamId,code,sourceKey,points,title,detail)=>{
+    const launchUsers=new Set(memberships.rows.filter(x=>x.launch_access_until&&new Date(x.launch_access_until)>new Date()).map(x=>x.user_id));
+    const award=async(teamId,code,sourceKey,points,title,detail,premiumOnly=false)=>{
       for(const userId of usersByTeam.get(teamId)||[]){
+        if(premiumOnly&&!leaguePremium&&!launchUsers.has(userId))continue;
         const inserted=await client.query(`INSERT INTO fantahub.legends_xp_events(league_id,user_id,team_id,source_key,mission_code,points,title,detail)
           VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(league_id,user_id,source_key) DO NOTHING RETURNING id`,[leagueId,userId,teamId,sourceKey,code,points,title,detail]);
         if(inserted.rowCount)await client.query(`INSERT INTO fantahub.legends_trophies(league_id,user_id,team_id,code,title,description)
@@ -124,9 +128,9 @@ async function refreshLegendsForLeague(leagueId){
         if(streak===3){await award(teamId,'win_streak_3','win_streak_3:'+teamId+':'+result.id,60,'Tre vittorie consecutive','Tre vittorie consecutive completate alla giornata '+result.matchday+'.');streak=0;}
       }
       if(leaguePremium){
-      if(ordered.filter(x=>x.won).length>=5)await award(teamId,'five_wins','five_wins:'+teamId,30,'Cinque vittorie','Hai raggiunto cinque vittorie nella stagione.');
-      if(ordered.some(x=>x.awayWin))await award(teamId,'away_win','away_win:'+teamId,20,'Colpo in trasferta','Hai vinto almeno una partita fuori casa.');
-      for(let i=0;i<=ordered.length-3;i++){const trio=ordered.slice(i,i+3);if(trio[2].matchday===trio[0].matchday+2&&trio.every(x=>!x.lost)){await award(teamId,'unbeaten_three','unbeaten_three:'+teamId+':'+trio[2].id,35,'Tre giornate senza sconfitte','Tre giornate consecutive senza sconfitte.');break;}}
+      if(ordered.filter(x=>x.won).length>=5)await award(teamId,'five_wins','five_wins:'+teamId,30,'Cinque vittorie','Hai raggiunto cinque vittorie nella stagione.',true);
+      if(ordered.some(x=>x.awayWin))await award(teamId,'away_win','away_win:'+teamId,20,'Colpo in trasferta','Hai vinto almeno una partita fuori casa.',true);
+      for(let i=0;i<=ordered.length-3;i++){const trio=ordered.slice(i,i+3);if(trio[2].matchday===trio[0].matchday+2&&trio.every(x=>!x.lost)){await award(teamId,'unbeaten_three','unbeaten_three:'+teamId+':'+trio[2].id,35,'Tre giornate senza sconfitte','Tre giornate consecutive senza sconfitte.',true);break;}}
     }
       }
     const latestStandings=await client.query(`SELECT sr.team_id,sr.position,sr.goals_for,sr.goals_against,t.name
@@ -134,17 +138,17 @@ async function refreshLegendsForLeague(leagueId){
       JOIN fantahub.teams t ON t.id=sr.team_id
       WHERE ss.league_id=$1 AND ss.imported_at=(SELECT max(imported_at) FROM fantahub.standings_snapshots WHERE league_id=$1)`,[leagueId]);
     if(leaguePremium){
-    for(const row of latestStandings.rows){if(Number(row.position)<=3)await award(row.team_id,'podium_finish','podium_finish:'+row.team_id,25,'Zona podio','La squadra occupa una posizione sul podio nella classifica registrata.');}
+    for(const row of latestStandings.rows){if(Number(row.position)<=3)await award(row.team_id,'podium_finish','podium_finish:'+row.team_id,25,'Zona podio','La squadra occupa una posizione sul podio nella classifica registrata.',true);}
     if(latestStandings.rowCount){
       const maxAttack=Math.max(...latestStandings.rows.map(x=>Number(x.goals_for||0)));
       const active=latestStandings.rows.filter(x=>Number(x.goals_for||0)>0);
-      for(const row of active.filter(x=>Number(x.goals_for||0)===maxAttack))await award(row.team_id,'best_attack','best_attack:'+row.team_id,20,'Miglior attacco','Miglior numero di gol segnati nella classifica importata.');
+      for(const row of active.filter(x=>Number(x.goals_for||0)===maxAttack))await award(row.team_id,'best_attack','best_attack:'+row.team_id,20,'Miglior attacco','Miglior numero di gol segnati nella classifica importata.',true);
       const played=latestStandings.rows.filter(x=>Number(x.goals_for||0)+Number(x.goals_against||0)>0);
-      if(played.length){const minDefense=Math.min(...played.map(x=>Number(x.goals_against||0)));for(const row of played.filter(x=>Number(x.goals_against||0)===minDefense))await award(row.team_id,'best_defense','best_defense:'+row.team_id,20,'Miglior difesa','Minor numero di gol subiti nella classifica importata.');}
+      if(played.length){const minDefense=Math.min(...played.map(x=>Number(x.goals_against||0)));for(const row of played.filter(x=>Number(x.goals_against||0)===minDefense))await award(row.team_id,'best_defense','best_defense:'+row.team_id,20,'Miglior difesa','Minor numero di gol subiti nella classifica importata.',true);}
     }
     const trades=await client.query(`SELECT id,team_from_id,team_to_id,player_name FROM fantahub.transactions
       WHERE league_id=$1 AND kind='scambio' AND team_from_id IS NOT NULL AND team_to_id IS NOT NULL ORDER BY created_at,id`,[leagueId]);
-    for(const trade of trades.rows){await award(trade.team_from_id,'first_trade','first_trade:'+trade.team_from_id,15,'Primo scambio','Hai concluso uno scambio registrato con '+trade.player_name+'.');await award(trade.team_to_id,'first_trade','first_trade:'+trade.team_to_id,15,'Primo scambio','Hai concluso uno scambio registrato con '+trade.player_name+'.');}
+    for(const trade of trades.rows){await award(trade.team_from_id,'first_trade','first_trade:'+trade.team_from_id,15,'Primo scambio','Hai concluso uno scambio registrato con '+trade.player_name+'.',true);await award(trade.team_to_id,'first_trade','first_trade:'+trade.team_to_id,15,'Primo scambio','Hai concluso uno scambio registrato con '+trade.player_name+'.',true);}
     }
 
     const profits=await client.query(`SELECT DISTINCT ON (team_from_id) team_from_id,player_name,profit,id
@@ -259,17 +263,21 @@ async function stripeApi(path,params,idempotencyKey){
   return data;
 }
 async function hasPremium(userId,leagueId){
-  const r=await pool.query(`SELECT s.plan_code,s.league_id FROM fantahub.subscriptions s
-    WHERE s.status='active' AND (s.ends_at IS NULL OR s.ends_at>now()) AND (
-      (s.scope='user' AND s.user_id=$1) OR
-      (s.scope='league' AND s.league_id=$2) OR
-      (s.scope='league' AND s.plan_code='complete_premium' AND EXISTS(
-        SELECT 1 FROM fantahub.league_members lm WHERE lm.league_id=s.league_id AND lm.user_id=$1
-      ))
-    )`,[userId,leagueId]);
+  const [r,launch]=await Promise.all([
+    pool.query(`SELECT s.plan_code,s.league_id FROM fantahub.subscriptions s
+      WHERE s.status='active' AND (s.ends_at IS NULL OR s.ends_at>now()) AND (
+        (s.scope='user' AND s.user_id=$1) OR
+        (s.scope='league' AND s.league_id=$2) OR
+        (s.scope='league' AND s.plan_code='complete_premium' AND EXISTS(
+          SELECT 1 FROM fantahub.league_members lm WHERE lm.league_id=s.league_id AND lm.user_id=$1
+        ))
+      )`,[userId,leagueId]),
+    pool.query('SELECT launch_access_until FROM fantahub.users WHERE id=$1 AND launch_access_until>now()',[userId])
+  ]);
   const codes=r.rows.map(x=>x.plan_code),completeForMember=codes.includes('complete_premium');
   const completeForLeague=!!leagueId&&r.rows.some(x=>x.plan_code==='complete_premium'&&x.league_id===leagueId);
-  return {individual:completeForMember||codes.includes('individual_premium'),league:!!leagueId&&r.rows.some(x=>x.league_id===leagueId&&['league_premium','complete_premium'].includes(x.plan_code)),complete:completeForLeague,active:codes};
+  const launchAccess=launch.rowCount>0;
+  return {individual:launchAccess||completeForMember||codes.includes('individual_premium'),league:!!leagueId&&(launchAccess||r.rows.some(x=>x.league_id===leagueId&&['league_premium','complete_premium'].includes(x.plan_code))),complete:completeForLeague,launchAccess,launchAccessUntil:launch.rows[0]?.launch_access_until||null,active:codes};
 }
 async function syncCompleteSubscriptionQuantity(leagueId){
   if(!stripeSecret())return;
@@ -323,7 +331,7 @@ const getToken = req => (req.headers.cookie || '').split(';').map(x => x.trim())
 async function userFor(req) {
   const token = getToken(req);
   if (!token || !pool) return null;
-  const result = await pool.query(`SELECT u.id,u.email,u.display_name,u.email_verified_at FROM fantahub.sessions s JOIN fantahub.users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()`, [hash(token)]);
+  const result = await pool.query(`SELECT u.id,u.email,u.display_name,u.email_verified_at,u.launch_access_until FROM fantahub.sessions s JOIN fantahub.users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>now()`, [hash(token)]);
   return result.rows[0] || null;
 }
 function limited(key, max = 12) {
@@ -411,7 +419,7 @@ async function route(req, res) {
     const salt = crypto.randomBytes(16), derived = await new Promise((resolve,reject)=>crypto.scrypt(password,salt,64,(err,key)=>err?reject(err):resolve(key)));
     const passwordHash = `scrypt:${salt.toString('hex')}:${Buffer.from(derived).toString('hex')}`;
     try {
-      const result = await pool.query('INSERT INTO fantahub.users(email,password_hash,display_name) VALUES($1,$2,$3) RETURNING id,email,display_name,email_verified_at', [email,passwordHash,name]);
+      const result = await pool.query('INSERT INTO fantahub.users(email,password_hash,display_name,launch_access_until) VALUES($1,$2,$3,CASE WHEN $4::boolean THEN now()+interval \'12 months\' ELSE NULL END) RETURNING id,email,display_name,email_verified_at,launch_access_until', [email,passwordHash,name,freeLaunchOpen()]);
       const token = crypto.randomBytes(32).toString('base64url');
       await pool.query('INSERT INTO fantahub.sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval \'14 days\')',[result.rows[0].id,hash(token)]);
       let verificationSent=false;
@@ -421,13 +429,13 @@ async function route(req, res) {
   }
   if (req.method === 'POST' && url.pathname === '/api/login') {
     const email=String(body.email||'').trim().toLowerCase(), password=String(body.password||'');
-    const result=await pool.query('SELECT id,email,display_name,password_hash,email_verified_at FROM fantahub.users WHERE email=$1',[email]);
+    const result=await pool.query('SELECT id,email,display_name,password_hash,email_verified_at,launch_access_until FROM fantahub.users WHERE email=$1',[email]);
     const row=result.rows[0]; let valid=false;
     if(row?.password_hash?.startsWith('scrypt:')) { const [,saltHex,keyHex]=row.password_hash.split(':'); const actual=await new Promise((resolve,reject)=>crypto.scrypt(password,Buffer.from(saltHex,'hex'),64,(err,key)=>err?reject(err):resolve(key))); valid=crypto.timingSafeEqual(Buffer.from(keyHex,'hex'),Buffer.from(actual)); }
     if(!valid) return send(res,401,{error:'Email o password non corretti.'});
     const token=crypto.randomBytes(32).toString('base64url');
     await pool.query('INSERT INTO fantahub.sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval \'14 days\')',[row.id,hash(token)]);
-    return send(res,200,{user:{id:row.id,email:row.email,display_name:row.display_name,email_verified_at:row.email_verified_at}},{'set-cookie':cookie(token,SESSION_DAYS*86400)});
+    return send(res,200,{user:{id:row.id,email:row.email,display_name:row.display_name,email_verified_at:row.email_verified_at,launch_access_until:row.launch_access_until}},{'set-cookie':cookie(token,SESSION_DAYS*86400)});
   }
   if (req.method === 'POST' && url.pathname === '/api/logout') {
     const token=getToken(req); if(token) await pool.query('DELETE FROM fantahub.sessions WHERE token_hash=$1',[hash(token)]);
@@ -493,9 +501,10 @@ async function route(req, res) {
       WHERE (scope='user' AND user_id=$1) OR (scope='league' AND league_id=$2) ORDER BY created_at DESC LIMIT 10`,[user.id,leagueId||null]);
     const customer=await pool.query(`SELECT s.provider_customer_id FROM fantahub.subscriptions s LEFT JOIN fantahub.leagues l ON l.id=s.league_id WHERE s.provider='stripe'
       AND ((s.scope='user' AND s.user_id=$1) OR (s.scope='league' AND s.league_id=$2 AND l.owner_id=$1)) AND s.provider_customer_id IS NOT NULL ORDER BY s.created_at DESC LIMIT 1`,[user.id,leagueId||null]);
-    const prices=stripePrices(),participantCount=leagueId?Number((await pool.query('SELECT count(*)::int AS count FROM fantahub.league_members WHERE league_id=$1',[leagueId])).rows[0]?.count||0):0;return send(res,200,{...access,subscriptions:subs.rows,participantCount,portalAvailable:!!customer.rowCount,billingConfigured:!!stripeSecret()&&!!stripeWebhookSecret()&&!!process.env.FANTAHUB_LEGAL_NAME&&!!process.env.FANTAHUB_PRIVACY_EMAIL&&!!process.env.FANTAHUB_LEGAL_ADDRESS&&!!process.env.FANTAHUB_TERMS_URL&&!!process.env.FANTAHUB_PRIVACY_URL,aiConfigured:!!process.env.OPENAI_API_KEY,prices:{individual:prices.individual,league:prices.league,completePerParticipant:prices.completePerParticipant,completeTotalCents:participantCount*prices.completePerParticipant},legal:{termsUrl:process.env.FANTAHUB_TERMS_URL||'',privacyUrl:process.env.FANTAHUB_PRIVACY_URL||''}});
+    const prices=stripePrices(),participantCount=leagueId?Number((await pool.query('SELECT count(*)::int AS count FROM fantahub.league_members WHERE league_id=$1',[leagueId])).rows[0]?.count||0):0;return send(res,200,{...access,freeLaunchOpen:freeLaunchOpen(),subscriptions:subs.rows,participantCount,portalAvailable:!!customer.rowCount,billingConfigured:!freeLaunchOpen()&&!!stripeSecret()&&!!stripeWebhookSecret()&&!!process.env.FANTAHUB_LEGAL_NAME&&!!process.env.FANTAHUB_PRIVACY_EMAIL&&!!process.env.FANTAHUB_LEGAL_ADDRESS&&!!process.env.FANTAHUB_TERMS_URL&&!!process.env.FANTAHUB_PRIVACY_URL,aiConfigured:!!process.env.OPENAI_API_KEY,prices:{individual:prices.individual,league:prices.league,completePerParticipant:prices.completePerParticipant,completeTotalCents:participantCount*prices.completePerParticipant},legal:{termsUrl:process.env.FANTAHUB_TERMS_URL||'',privacyUrl:process.env.FANTAHUB_PRIVACY_URL||''}});
   }
   if(req.method==='POST'&&url.pathname==='/api/billing/checkout'){
+    if(freeLaunchOpen())return send(res,403,{error:'Durante il lancio non ci sono pagamenti: tutte le funzioni sono gratuite per gli account registrati nel periodo promozionale.'});
     if(!stripeSecret()||!stripeWebhookSecret()||!process.env.FANTAHUB_LEGAL_NAME||!process.env.FANTAHUB_PRIVACY_EMAIL||!process.env.FANTAHUB_LEGAL_ADDRESS||!process.env.FANTAHUB_TERMS_URL||!process.env.FANTAHUB_PRIVACY_URL)return send(res,503,{error:'Pagamenti bloccati: completa Stripe, webhook e dati legali (titolare, contatto privacy, indirizzo, termini e privacy policy).'});
     if(!user.email_verified_at)return send(res,403,{error:'Verifica prima il tuo indirizzo email per attivare un abbonamento.'});
     const plan=String(body.plan||''),leagueId=String(body.leagueId||'');
