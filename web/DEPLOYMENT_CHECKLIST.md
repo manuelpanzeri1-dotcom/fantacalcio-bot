@@ -28,4 +28,4 @@ Configurare gli eventi:
 - Eseguire revisione di sicurezza e test di carico prima dell'apertura pubblica.
 
 ## Prezzi proposti
-I default nel codice sono €2,99/mese Individuale, €5,99/mese Lega e €0,79 per partecipante/mese Complete. Complete combina i due piani: tutti i membri ricevono Individual Premium anche nelle altre leghe, mentre gli strumenti condivisi restano attivi nella lega pagante. La quantità Stripe viene aggiornata al variare dei membri. Sono proposte iniziali da approvare, non un listino definitivo.
+I default nel codice sono €2,99/mese Individuale, €5,99/mese Lega e €1,49 per partecipante/mese Complete. Complete combina i due piani: tutti i membri ricevono Individual Premium anche nelle altre leghe, mentre gli strumenti condivisi restano attivi nella lega pagante. La quantità Stripe viene aggiornata al variare dei membri. Sono proposte iniziali da approvare, non un listino definitivo.
