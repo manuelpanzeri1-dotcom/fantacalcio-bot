@@ -58,6 +58,8 @@ try{
   assert.ok(pageHtml.includes('.roster-player-main strong')&&pageHtml.includes('.calendar-team strong'),'Theme must explicitly style roster and calendar player/team names');
   assert.ok(pageHtml.includes('id="fantahub-theme-final"'),'Final dark palette overrides must load after legacy inline styles');
   assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
+  assert.ok(pageHtml.includes('autoLoansCount')&&pageHtml.includes('borrowers.length===1'),'Excel import must reconstruct unambiguous duplicate zero-cost loan copies');
+  assert.ok(pageHtml.includes('cellStyles:true')&&pageHtml.includes('importRoleFromCell'),'Roster imports must read source role colors instead of relying only on row position');
   const commandResponse=await fetch(origin+'/command-center.js');
   assert.equal(commandResponse.status,200,'Command Center JavaScript asset must be served');
   const commandSource=await commandResponse.text();
