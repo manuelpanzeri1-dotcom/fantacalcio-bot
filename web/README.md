@@ -39,7 +39,7 @@ Il Coach AI usa esclusivamente rose, classifica e risultati registrati nella leg
 
 Stripe è integrato lato server: checkout ricorrente mensile, portale di gestione e webhook firmati con protezione dagli eventi duplicati. I piani proposti sono €2,99/mese Individuale e €5,99/mese Lega; possono essere modificati tramite `FANTAHUB_INDIVIDUAL_PRICE_CENTS` e `FANTAHUB_LEAGUE_PRICE_CENTS`. Individual Premium include Coach AI e simulatore scambi; Lega Premium aggiunge missioni Legends avanzate e report giornata su richiesta. Gli incassi restano disattivati finché Stripe, webhook e dati legali obbligatori non sono configurati. Configurare il webhook Stripe su `/api/webhooks/stripe` per gli eventi indicati in `.env.example`.
 
-Questa integrazione tecnica non sostituisce termini, privacy, informazioni fiscali, titolarità del servizio o verifica dei requisiti legali del venditore. Prima di attivare pagamenti reali, il titolare adulto dell'attività deve completare l'onboarding del gestore pagamenti e validare prezzo, rinnovo, cancellazione e rimborsi.
+Questa integrazione tecnica non sostituisce termini, privacy, informazioni fiscali, titolarità del servizio o verifica dei requisiti legali del venditore. Prima di attivare pagamenti reali, il titolare dell'attività deve completare l'onboarding del gestore pagamenti. Se il titolare ha meno di 18 anni, Stripe richiede che un genitore o tutore legale assuma il ruolo di titolare dell'account prima di poter accettare addebiti e trasferire fondi ([requisiti ufficiali](https://support.stripe.com/questions/age-requirement-to-create-a-stripe-account?locale=it-IT)). e validare prezzo, rinnovo, cancellazione e rimborsi.
 
 ## Configurazione per un unico deploy
 
