@@ -239,7 +239,7 @@ async function fetchLeagueData(){
  const [s,c,t,x]=await Promise.all([api('/api/leagues/'+selectedLeague+'/standings'),api('/api/leagues/'+selectedLeague+'/calendar'),api('/api/leagues/'+selectedLeague+'/teams'),api('/api/leagues/'+selectedLeague+'/transactions')]);
  lastData={standings:s.rows||[],matches:c.matches||[],transactions:x.transactions||[]};teams=t.teams||[];return{stats:computeStats(lastData.standings,lastData.matches),matches:lastData.matches,transactions:lastData.transactions};
 }
-function teamAvatar(name){return '<span class="team-avatar">'+safeText(String(name||'?').split(/\\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase())+'</span>';}
+function teamAvatar(name){return '<span class="team-avatar">'+safeText(String(name||'?').split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase())+'</span>';}
 function formDots(form){return '<div class="form-dots">'+(form.length?form.map(x=>'<span class="dot '+x+'">'+x+'</span>').join(''):'<span class="muted tiny">—</span>')+'</div>';}
 function statsTable(stats,limit=stats.length){return '<div class="table-wrap"><table class="table"><thead><tr><th>#</th><th>Squadra</th><th>PG</th><th>V</th><th>N</th><th>P</th><th>GF</th><th>GS</th><th>DR</th><th>Pt</th><th>Fantapunti</th><th>Forma</th></tr></thead><tbody>'+(stats.slice(0,limit).map((x,i)=>'<tr class="'+(x.team_id===linkedTeamId?'mine':'')+'"><td class="rank">'+(x.position===999?i+1:x.position)+'</td><td><div class="team-cell">'+teamAvatar(x.team_name)+safeText(x.team_name)+'</div></td><td>'+x.played+'</td><td>'+x.w+'</td><td>'+x.d+'</td><td>'+x.l+'</td><td>'+x.gf+'</td><td>'+x.ga+'</td><td class="'+(x.gd>0?'accent':'')+'">'+(x.gd>0?'+':'')+x.gd+'</td><td><b>'+fmt(x.points)+'</b></td><td>'+fmt(x.fantasy)+'</td><td>'+formDots(x.form)+'</td></tr>').join('')||'<tr><td colspan="12" class="empty">Nessun dato disponibile.</td></tr>')+'</tbody></table></div>';}
 function fixtureRows(matches,limit=8){return matches.slice(0,limit).map(m=>'<div class="fixture"><div class="fixture-team">'+safeText(m.home_team)+'</div><div class="scorebox '+(!m.played?'pending':'')+'">'+(m.played?fmt(m.home_score)+' - '+fmt(m.away_score):'VS')+'</div><div class="fixture-team right">'+safeText(m.away_team)+'</div><div class="fixture-meta">'+m.matchday+'ª giornata</div></div>').join('')||empty('Nessuna partita caricata','Importa o inserisci manualmente il calendario.');}
@@ -359,7 +359,7 @@ async function loadLeaguePage(){
   $('#choose-files').onclick=()=>$('#files').click();}
  }catch(e){pageError('Gestione lega',e);}
 }
-async function createLeague(name,season){name=String(name||'').trim();season=String(season||'').trim();if(name.length<2||!/^\\d{4}\\/\\d{2}$/.test(season)){alert('Inserisci un nome e una stagione nel formato 2026/27.');return;}try{const d=await api('/api/leagues',methodBody('POST',{name,season}));await loadLeagues(d.league.id);await showPage('league');}catch(e){alert(e.message);}}
+async function createLeague(name,season){name=String(name||'').trim();season=String(season||'').trim();if(name.length<2||!/^\d{4}\/\d{2}$/.test(season)){alert('Inserisci un nome e una stagione nel formato 2026/27.');return;}try{const d=await api('/api/leagues',methodBody('POST',{name,season}));await loadLeagues(d.league.id);await showPage('league');}catch(e){alert(e.message);}}
 function openAuth(){modalOpen('auth-modal');}
 function authTab(mode){authMode=mode;$('#auth-title').textContent=mode==='login'?'Accedi a FantaHub':'Crea il tuo account';$('#name-wrap').classList.toggle('hidden',mode!=='register');$('#auth-name').required=mode==='register';$('#auth-password').autocomplete=mode==='login'?'current-password':'new-password';$('#auth-submit').textContent=mode==='login'?'Accedi':'Crea account';$('#login-tab').classList.toggle('active',mode==='login');$('#register-tab').classList.toggle('active',mode==='register');}
 async function session(){
@@ -381,10 +381,10 @@ $('#files').addEventListener('change',async e=>{
   for(const file of files){const wb=XLSX.read(await file.arrayBuffer(),{type:'array'}),kind=detectImportKind(file,wb,override);if(!kind)throw new Error('Non riconosco il file '+file.name+'. Scegli il tipo manualmente.');prepared.push({...parseImportWorkbook(wb,kind),fileName:file.name});}
   const kinds=prepared.map(x=>x.kind);if(new Set(kinds).size!==kinds.length)throw new Error('Hai selezionato più file dello stesso tipo.');
   const labels={rosters:'Rose',standings:'Classifica',calendar:'Calendario',results:'Risultati'};
-  const preview=prepared.map(x=>labels[x.kind]+': '+x.rows.length+' righe ('+x.fileName+')'+(x.excludedZero?' · '+x.excludedZero+' giocatori a zero esclusi':'')).join('\\n');
-  if(!confirm('ANTEPRIMA IMPORTAZIONE\\n\\n'+preview+'\\n\\nConfermi?')){status.textContent='Importazione annullata.';return;}
+  const preview=prepared.map(x=>labels[x.kind]+': '+x.rows.length+' righe ('+x.fileName+')'+(x.excludedZero?' · '+x.excludedZero+' giocatori a zero esclusi':'')).join('\n');
+  if(!confirm('ANTEPRIMA IMPORTAZIONE\n\n'+preview+'\n\nConfermi?')){status.textContent='Importazione annullata.';return;}
   for(const item of prepared){status.textContent='Importo '+labels[item.kind]+'…';await api('/api/leagues/'+selectedLeague+'/import',methodBody('POST',{kind:item.kind,rows:item.rows}));}
-  status.textContent='Importazione completata! '+preview.replace(/\\n/g,' · ');await loadTeams();await showPage(activePage);
+  status.textContent='Importazione completata! '+preview.replace(/\n/g,' · ');await loadTeams();await showPage(activePage);
  }catch(err){status.textContent='Errore: '+err.message;status.classList.add('error');}
  finally{e.target.value='';}
 });
