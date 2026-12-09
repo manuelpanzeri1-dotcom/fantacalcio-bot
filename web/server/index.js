@@ -57,7 +57,7 @@ async function route(req, res) {
   if (req.method === 'GET' && url.pathname === '/api/health') return send(res, 200, { ok: true, service: 'fantahub-api' });
   if (!pool) return send(res, 503, { error: 'Database non configurato. Imposta FANTAHUB_DATABASE_URL.' });
   // Endpoint pubblico di anteprima: non espone rose, email o dati dei partecipanti.
-  const invitePreview=url.pathname.match(/^\\/api\\/invites\\/([A-Za-z0-9_-]{32,})$/);
+  const invitePreview=url.pathname.match(/^\/api\/invites\/([A-Za-z0-9_-]{32,})$/);
   if(req.method==='GET' && invitePreview){
     const r=await pool.query(`SELECT i.id,i.expires_at,i.max_uses,i.uses_count,l.id AS league_id,l.name,l.season,
       COALESCE((SELECT json_agg(json_build_object('id',t.id,'name',t.name) ORDER BY t.name) FROM fantahub.teams t WHERE t.league_id=l.id),'[]'::json) AS teams
@@ -102,7 +102,7 @@ async function route(req, res) {
   if(req.method==='GET' && url.pathname==='/api/me') return user ? send(res,200,{user}) : send(res,401,{error:'Non autenticato.'});
   if(!user) return send(res,401,{error:'Accedi per continuare.'});
 
-  const acceptInvite=url.pathname.match(/^\\/api\\/invites\\/([A-Za-z0-9_-]{32,})\\/accept$/);
+  const acceptInvite=url.pathname.match(/^\/api\/invites\/([A-Za-z0-9_-]{32,})\/accept$/);
   if(req.method==='POST' && acceptInvite){
     const client=await pool.connect();
     try{await client.query('BEGIN');
@@ -163,14 +163,14 @@ async function route(req, res) {
     if(req.method==='GET') {const r=await pool.query(`SELECT t.id,t.name,count(tm.user_id)::int AS coaches, bool_or(tm.user_id=$2) AS selected_by_me FROM fantahub.teams t LEFT JOIN fantahub.team_memberships tm ON tm.team_id=t.id WHERE t.league_id=$1 GROUP BY t.id ORDER BY t.name`,[leagueId,user.id]);return send(res,200,{teams:r.rows});}
     if(req.method==='POST') {const role=await pool.query('SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);if(!['owner','admin'].includes(role.rows[0]?.role))return send(res,403,{error:'Solo un amministratore può creare o modificare le squadre.'});const name=String(body.name||'').trim();if(name.length<2||name.length>80)return send(res,400,{error:'Nome squadra non valido.'});try{const r=await pool.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) RETURNING id,name',[leagueId,name]);await pool.query('INSERT INTO fantahub.team_memberships(team_id,user_id) VALUES($1,$2)',[r.rows[0].id,user.id]);return send(res,201,{team:r.rows[0]});}catch(e){if(e.code==='23505')return send(res,409,{error:'Squadra già presente in questa lega.'});throw e;}}
   }
-  const inviteList=url.pathname.match(/^\\/api\\/leagues\\/([0-9a-f-]+)\\/invites$/i);
+  const inviteList=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/invites$/i);
   if(inviteList){const leagueId=inviteList[1];const role=await pool.query('SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);if(!role.rowCount)return send(res,404,{error:'Lega non trovata.'});if(!['owner','admin'].includes(role.rows[0].role))return send(res,403,{error:'Solo gli amministratori possono gestire gli inviti.'});
     if(req.method==='GET'){const r=await pool.query(`SELECT id,expires_at,max_uses,uses_count,revoked_at,created_at FROM fantahub.league_invites WHERE league_id=$1 ORDER BY created_at DESC`,[leagueId]);return send(res,200,{invites:r.rows});}
     if(req.method==='POST'){const days=Math.min(90,Math.max(1,Number(body.days)||14)),maxUses=Math.min(500,Math.max(1,Number(body.maxUses)||50));const token=crypto.randomBytes(32).toString('base64url');const r=await pool.query(`INSERT INTO fantahub.league_invites(league_id,token_hash,created_by,expires_at,max_uses) VALUES($1,$2,$3,now()+($4::text||' days')::interval,$5) RETURNING id,expires_at,max_uses`,[leagueId,hash(token),user.id,days,maxUses]);return send(res,201,{invite:{...r.rows[0],token}});}
   }
-  const revokeInvite=url.pathname.match(/^\\/api\\/invites\\/([0-9a-f-]+)$/i);
+  const revokeInvite=url.pathname.match(/^\/api\/invites\/([0-9a-f-]+)$/i);
   if(req.method==='DELETE' && revokeInvite){const r=await pool.query(`UPDATE fantahub.league_invites i SET revoked_at=now() FROM fantahub.league_members lm WHERE i.id=$1 AND lm.league_id=i.league_id AND lm.user_id=$2 AND lm.role IN ('owner','admin') RETURNING i.id`,[revokeInvite[1],user.id]);if(!r.rowCount)return send(res,404,{error:'Invito non trovato o permessi insufficienti.'});return send(res,200,{ok:true});}
-  const joinTeam=url.pathname.match(/^\\/api\\/leagues\\/([0-9a-f-]+)\\/join-team$/i);
+  const joinTeam=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/join-team$/i);
   if(req.method==='POST' && joinTeam){const leagueId=joinTeam[1],teamId=String(body.teamId||'');const m=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);if(!m.rowCount)return send(res,403,{error:'Non fai parte di questa lega.'});const t=await pool.query('SELECT id FROM fantahub.teams WHERE id=$1 AND league_id=$2',[teamId,leagueId]);if(!t.rowCount)return send(res,404,{error:'Squadra non valida per questa lega.'});const c=await pool.connect();try{await c.query('BEGIN');await c.query('DELETE FROM fantahub.team_memberships tm USING fantahub.teams t WHERE tm.team_id=t.id AND t.league_id=$1 AND tm.user_id=$2',[leagueId,user.id]);await c.query('INSERT INTO fantahub.team_memberships(team_id,user_id) VALUES($1,$2)',[teamId,user.id]);await c.query('COMMIT');return send(res,200,{ok:true,team_id:teamId});}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
   return send(res,404,{error:'Endpoint non trovato.'});
 }
