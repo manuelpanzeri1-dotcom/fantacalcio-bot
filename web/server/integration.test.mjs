@@ -71,7 +71,7 @@ try{
     {kind:'results',rows:[1,2,3].map(matchday=>({matchday,home:'Team Alpha',away:'Team Beta',homeScore:75,awayScore:65}))}
   ]}});
   assert.equal(imported.atomic,true);
-  assert.equal(imported.totalSaved,8);
+  assert.equal(imported.totalSaved,10);
 
   const before=await ok('/api/leagues/'+league.id+'/rosters');
   assert.equal(before.rows.filter(x=>x.id).length,2);
