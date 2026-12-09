@@ -296,10 +296,25 @@ async function route(req, res) {
     const access=await pool.query("SELECT md.league_id FROM fantahub.matches m JOIN fantahub.matchdays md ON md.id=m.matchday_id JOIN fantahub.league_members lm ON lm.league_id=md.league_id WHERE m.id=$1 AND lm.user_id=$2 AND lm.role IN ('owner','admin')",[matchId,user.id]);
     if(!access.rowCount)return send(res,404,{error:'Partita non trovata o permessi insufficienti.'});
     if(req.method==='DELETE'){await pool.query('DELETE FROM fantahub.matches WHERE id=$1',[matchId]);return send(res,200,{ok:true});}
+    const leagueId=access.rows[0].league_id;
     const hs=body.homeScore===''||body.homeScore==null?null:Number(body.homeScore),as=body.awayScore===''||body.awayScore==null?null:Number(body.awayScore);
     if((hs!==null&&(!Number.isFinite(hs)||hs<0))||(as!==null&&(!Number.isFinite(as)||as<0))||(hs===null)!==(as===null))return send(res,400,{error:'Inserisci entrambi i punteggi oppure lascia entrambi vuoti.'});
-    await pool.query('UPDATE fantahub.matches SET home_score=$1,away_score=$2,played=$3 WHERE id=$4',[hs,as,hs!==null,matchId]);
-    return send(res,200,{ok:true});
+    const current=await pool.query('SELECT home_team_id,away_team_id,matchday_id FROM fantahub.matches WHERE id=$1',[matchId]);
+    const home=String(body.homeTeamId||current.rows[0].home_team_id),away=String(body.awayTeamId||current.rows[0].away_team_id);
+    if(home===away)return send(res,400,{error:'Una squadra non può affrontare se stessa.'});
+    const teams=await pool.query('SELECT id FROM fantahub.teams WHERE league_id=$1 AND id=ANY($2::uuid[])',[leagueId,[home,away]]);
+    if(teams.rowCount!==2)return send(res,400,{error:'Le squadre selezionate devono appartenere alla lega.'});
+    let matchdayId=current.rows[0].matchday_id;
+    if(body.matchday!==undefined){
+      const n=Number(body.matchday);
+      if(!Number.isInteger(n)||n<1||n>60)return send(res,400,{error:'Numero giornata non valido.'});
+      const md=await pool.query('INSERT INTO fantahub.matchdays(league_id,number) VALUES($1,$2) ON CONFLICT(league_id,number) DO UPDATE SET number=EXCLUDED.number RETURNING id',[leagueId,n]);
+      matchdayId=md.rows[0].id;
+    }
+    try{
+      await pool.query('UPDATE fantahub.matches SET matchday_id=$1,home_team_id=$2,away_team_id=$3,home_score=$4,away_score=$5,played=$6 WHERE id=$7',[matchdayId,home,away,hs,as,hs!==null,matchId]);
+      return send(res,200,{ok:true});
+    }catch(e){if(e.code==='23505')return send(res,409,{error:'Questa partita esiste già nella giornata selezionata.'});throw e;}
   }
   const standingsEdit=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/standings$/i);
   if(standingsEdit&&req.method==='PUT'){
