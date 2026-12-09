@@ -33,3 +33,6 @@ Non usare il database del bot WhatsApp e non inserire credenziali Leghe.it.
 
 
 Codici regalo Premium: configurare `FANTAHUB_ADMIN_EMAILS` con le email autorizzate. API amministrazione `GET/POST /api/premium-codes`, revoca `DELETE /api/premium-codes/:id`; riscatto utente `POST /api/premium-codes/redeem`. I codici sono hashati, monouso per account, multi-riscatto fino al limite impostato e concedono il piano completo per la durata configurata senza Stripe.
+
+
+Email transazionali: il server preferisce Mailjet Send API v3.1 quando sono presenti `MAILJET_API_KEY` e `MAILJET_SECRET_KEY`; `FANTAHUB_EMAIL_FROM` deve contenere un indirizzo mittente già validato in Mailjet (formato supportato: `FantaHub <indirizzo@dominio>` oppure il solo indirizzo). Se le credenziali Mailjet non sono configurate, può essere usato `RESEND_API_KEY` come fallback. Le chiavi vanno conservate esclusivamente nelle variabili ambiente del servizio, mai nel repository.
