@@ -58,6 +58,8 @@ async function ensureDataSchema(){
   await pool.query(`ALTER TABLE fantahub.roster_entries
     ALTER COLUMN purchase_price TYPE numeric(10,0)
     USING CASE WHEN purchase_price IS NULL THEN NULL ELSE round(purchase_price) END`);
+  await pool.query('ALTER TABLE fantahub.roster_entries ADD COLUMN IF NOT EXISTS loan_to_team_id uuid REFERENCES fantahub.teams(id) ON DELETE SET NULL');
+  await pool.query('CREATE INDEX IF NOT EXISTS roster_entries_loan_to_idx ON fantahub.roster_entries(loan_to_team_id) WHERE loan_to_team_id IS NOT NULL');
   await pool.query(`ALTER TABLE fantahub.transactions ALTER COLUMN credits TYPE numeric(10,0) USING round(credits)`);
   await pool.query(`ALTER TABLE fantahub.transactions ADD COLUMN IF NOT EXISTS purchase_price_at_sale numeric(10,0), ADD COLUMN IF NOT EXISTS profit numeric(10,0)`);
   await pool.query(`ALTER TABLE fantahub.standings_rows ADD COLUMN IF NOT EXISTS games_played integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS wins integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS draws integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS losses integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS goals_for integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS goals_against integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS goal_difference integer NOT NULL DEFAULT 0`);
@@ -709,25 +711,26 @@ async function route(req, res) {
       if(kind==='rosters'){
         const clean=[],seen=new Set();
         for(let i=0;i<rows.length;i++){
-          const row=rows[i]||{},team=String(row.team||'').trim(),player=String(row.player||'').trim(),role=String(row.role||'').trim().toUpperCase();
+          const row=rows[i]||{},team=String(row.team||'').trim(),player=String(row.player||'').trim(),role=String(row.role||'').trim().toUpperCase(),loanTo=String(row.loanTo??row.loan_to??'').trim();
           if(!team&&!player&&!role&&(row.price===''||row.price==null))continue;
-          if(!team||!player||team.length>80||player.length>100||!['P','D','C','A'].includes(role)||player.toLowerCase()==='totale')throw new Error('Riga '+(i+1)+': squadra, calciatore o ruolo non valido. Nessun dato è stato modificato.');
+          if(!team||!player||team.length>80||player.length>100||loanTo.length>80||!['P','D','C','A'].includes(role)||player.toLowerCase()==='totale')throw new Error('Riga '+(i+1)+': squadra, calciatore, ruolo o prestito non valido. Nessun dato è stato modificato.');
+          if(loanTo&&loanTo.toLocaleLowerCase('it')===team.toLocaleLowerCase('it'))throw new Error('Riga '+(i+1)+': un calciatore non può essere in prestito alla propria squadra.');
           const rawPrice=row.price===''||row.price==null?null:Number(row.price);
           if(rawPrice!==null&&(!Number.isInteger(rawPrice)||rawPrice<0||rawPrice>100000))throw new Error('Riga '+(i+1)+': il prezzo deve essere un numero intero tra 0 e 100.000.');
           const key=team.toLocaleLowerCase('it')+'|'+player.toLocaleLowerCase('it');
           if(seen.has(key))throw new Error('Riga '+(i+1)+': '+player+' è ripetuto nella squadra '+team+'.');
-          seen.add(key);clean.push({team,player,role,price:rawPrice});
+          seen.add(key);clean.push({team,player,role,price:rawPrice,loanTo});
         }
         if(!clean.length)throw new Error('Non ci sono giocatori validi da importare.');
         await client.query(`INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by)
           SELECT $1,t.id,re.id,re.player_name,'delete',jsonb_build_object('role',re.role,'purchase_price',re.purchase_price),NULL,$2
           FROM fantahub.roster_entries re JOIN fantahub.teams t ON t.id=re.team_id WHERE t.league_id=$1`,[leagueId,user.id]);
         await client.query('DELETE FROM fantahub.roster_entries re USING fantahub.teams t WHERE re.team_id=t.id AND t.league_id=$1',[leagueId]);
-        const teamIds=new Map();
+        const ensureTeamId=async name=>{const tr=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,name]);return tr.rows[0].id;};
         for(const row of clean){
-          let teamId=teamIds.get(row.team);
-          if(!teamId){const tr=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,row.team]);teamId=tr.rows[0].id;teamIds.set(row.team,teamId);}
-          const inserted=await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) RETURNING id,player_name,role,purchase_price',[teamId,row.player,row.role,row.price]);
+          const teamId=await ensureTeamId(row.team),loanToTeamId=row.loanTo?await ensureTeamId(row.loanTo):null;
+          if(loanToTeamId===teamId)throw new Error(row.player+' non può essere in prestito alla stessa squadra proprietaria.');
+          const inserted=await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price,loan_to_team_id) VALUES($1,$2,$3,$4,$5) RETURNING id,player_name,role,purchase_price,loan_to_team_id',[teamId,row.player,row.role,row.price,loanToTeamId]);
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,teamId,inserted.rows[0].id,row.player,JSON.stringify(inserted.rows[0]),user.id]);
           saved++;
         }
@@ -786,25 +789,26 @@ async function route(req, res) {
         if(kind==='rosters'){
           const clean=[],seen=new Set();
           for(let i=0;i<rows.length;i++){
-            const row=rows[i]||{},team=String(row.team||'').trim(),player=String(row.player||'').trim(),role=String(row.role||'').trim().toUpperCase();
+            const row=rows[i]||{},team=String(row.team||'').trim(),player=String(row.player||'').trim(),role=String(row.role||'').trim().toUpperCase(),loanTo=String(row.loanTo??row.loan_to??'').trim();
             if(!team&&!player&&!role&&(row.price===''||row.price==null))continue;
-            if(!team||!player||team.length>80||player.length>100||!['P','D','C','A'].includes(role)||player.toLowerCase()==='totale')throw new Error('Rose, riga '+(i+1)+': squadra, calciatore o ruolo non valido.');
+            if(!team||!player||team.length>80||player.length>100||loanTo.length>80||!['P','D','C','A'].includes(role)||player.toLowerCase()==='totale')throw new Error('Rose, riga '+(i+1)+': squadra, calciatore, ruolo o prestito non valido.');
+            if(loanTo&&loanTo.toLocaleLowerCase('it')===team.toLocaleLowerCase('it'))throw new Error('Rose, riga '+(i+1)+': un calciatore non può essere in prestito alla propria squadra.');
             const price=row.price===''||row.price==null?null:Number(row.price);
             if(price!==null&&(!Number.isInteger(price)||price<0||price>100000))throw new Error('Rose, riga '+(i+1)+': il prezzo deve essere un numero intero tra 0 e 100.000.');
             const key=team.toLocaleLowerCase('it')+'|'+player.toLocaleLowerCase('it');
             if(seen.has(key))throw new Error('Rose, riga '+(i+1)+': '+player+' è duplicato nella squadra '+team+'.');
-            seen.add(key);clean.push({team,player,role,price});
+            seen.add(key);clean.push({team,player,role,price,loanTo});
           }
           if(!clean.length)throw new Error('Il file rose non contiene calciatori validi.');
           await client.query(`INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by)
             SELECT $1,t.id,re.id,re.player_name,'delete',jsonb_build_object('role',re.role,'purchase_price',re.purchase_price),NULL,$2
             FROM fantahub.roster_entries re JOIN fantahub.teams t ON t.id=re.team_id WHERE t.league_id=$1`,[leagueId,user.id]);
           await client.query('DELETE FROM fantahub.roster_entries re USING fantahub.teams t WHERE re.team_id=t.id AND t.league_id=$1',[leagueId]);
-          const teamIds=new Map();
+          const ensureTeamId=async name=>{const tr=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,name]);return tr.rows[0].id;};
           for(const row of clean){
-            let teamId=teamIds.get(row.team);
-            if(!teamId){const tr=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,row.team]);teamId=tr.rows[0].id;teamIds.set(row.team,teamId);}
-            const added=await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) RETURNING id,player_name,role,purchase_price',[teamId,row.player,row.role,row.price]);
+            const teamId=await ensureTeamId(row.team),loanToTeamId=row.loanTo?await ensureTeamId(row.loanTo):null;
+            if(loanToTeamId===teamId)throw new Error(row.player+' non può essere in prestito alla stessa squadra proprietaria.');
+            const added=await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price,loan_to_team_id) VALUES($1,$2,$3,$4,$5) RETURNING id,player_name,role,purchase_price,loan_to_team_id',[teamId,row.player,row.role,row.price,loanToTeamId]);
             await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,teamId,added.rows[0].id,row.player,JSON.stringify(added.rows[0]),user.id]);
             saved++;
           }
@@ -845,27 +849,32 @@ async function route(req, res) {
     if(!access.rowCount)return send(res,404,{error:'Squadra non trovata.'});
     const leagueId=access.rows[0].league_id,admin=['owner','admin'].includes(access.rows[0].role);
     if(req.method==='GET'){
-      const r=await pool.query("SELECT id,player_name,role,purchase_price FROM fantahub.roster_entries WHERE team_id=$1 ORDER BY CASE role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 ELSE 4 END,player_name",[teamId]);
+      const r=await pool.query("SELECT re.id,re.player_name,re.role,re.purchase_price,re.loan_to_team_id,lt.name AS loan_to_team_name FROM fantahub.roster_entries re LEFT JOIN fantahub.teams lt ON lt.id=re.loan_to_team_id WHERE re.team_id=$1 ORDER BY CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 ELSE 4 END,re.player_name",[teamId]);
       return send(res,200,{players:r.rows});
     }
     if(!admin)return send(res,403,{error:'Solo il proprietario o un amministratore può modificare le rose.'});
     if(req.method==='POST'||req.method==='PUT'){
       const player=String(body.player||body.player_name||'').trim(),role=String(body.role||'').toUpperCase(),price=Number(body.price??body.purchase_price);
-      if(!player||player.length>100||!['P','D','C','A'].includes(role)||!Number.isInteger(price)||price<0||price>100000)return send(res,400,{error:'Inserisci nome, ruolo e prezzo intero valido (da 0 a 100.000 crediti).'});
+      const loanToTeamId=body.loanToTeamId===undefined?(body.loan_to_team_id||null):(body.loanToTeamId||null);
+      if(!player||player.length>100||!['P','D','C','A'].includes(role)||!Number.isInteger(price)||price<0||price>100000||loanToTeamId===teamId)return send(res,400,{error:'Inserisci nome, ruolo e prezzo validi e una squadra di prestito diversa dalla proprietaria.'});
+      if(loanToTeamId){const target=await pool.query('SELECT id FROM fantahub.teams WHERE id=$1 AND league_id=$2',[loanToTeamId,leagueId]);if(!target.rowCount)return send(res,400,{error:'La squadra che riceve il prestito non appartiene a questa lega.'});}
       const client=await pool.connect();
       try{
         await client.query('BEGIN');
         let r;
         if(req.method==='POST'){
-          r=await client.query("INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) RETURNING id,player_name,role,purchase_price",[teamId,player,role,price]);
+          r=await client.query("INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price,loan_to_team_id) VALUES($1,$2,$3,$4,$5) RETURNING id,player_name,role,purchase_price,loan_to_team_id",[teamId,player,role,price,loanToTeamId]);
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,teamId,r.rows[0].id,player,JSON.stringify(r.rows[0]),user.id]);
           await client.query('COMMIT');return send(res,201,{player:r.rows[0]});
         }
         if(!entryId){await client.query('ROLLBACK');return send(res,400,{error:'Giocatore da modificare non specificato.'});}
-        const old=await client.query("SELECT id,player_name,role,purchase_price FROM fantahub.roster_entries WHERE id=$1 AND team_id=$2 FOR UPDATE",[entryId,teamId]);
+        const old=await client.query("SELECT id,player_name,role,purchase_price,loan_to_team_id FROM fantahub.roster_entries WHERE id=$1 AND team_id=$2 FOR UPDATE",[entryId,teamId]);
         if(!old.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Giocatore non trovato.'});}
         if(req.method==='PUT'){
-          r=await client.query("UPDATE fantahub.roster_entries SET player_name=$1,role=$2,purchase_price=$3 WHERE id=$4 AND team_id=$5 RETURNING id,player_name,role,purchase_price",[player,role,price,entryId,teamId]);
+          const effectiveLoanTo=body.loanToTeamId===undefined?old.rows[0].loan_to_team_id:loanToTeamId;
+          if(effectiveLoanTo===teamId){await client.query('ROLLBACK');return send(res,400,{error:'La squadra in prestito deve essere diversa dalla squadra proprietaria.'});}
+          if(effectiveLoanTo){const target=await client.query('SELECT id FROM fantahub.teams WHERE id=$1 AND league_id=$2',[effectiveLoanTo,leagueId]);if(!target.rowCount){await client.query('ROLLBACK');return send(res,400,{error:'La squadra che riceve il prestito non appartiene a questa lega.'});}}
+          r=await client.query("UPDATE fantahub.roster_entries SET player_name=$1,role=$2,purchase_price=$3,loan_to_team_id=$4 WHERE id=$5 AND team_id=$6 RETURNING id,player_name,role,purchase_price,loan_to_team_id",[player,role,price,effectiveLoanTo,entryId,teamId]);
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'update',$5::jsonb,$6::jsonb,$7)",[leagueId,teamId,entryId,player,JSON.stringify(old.rows[0]),JSON.stringify(r.rows[0]),user.id]);
           await client.query('COMMIT');return send(res,200,{player:r.rows[0]});
         }
@@ -960,7 +969,7 @@ async function route(req, res) {
   if(req.method==='GET'&&allRosters){
     const leagueId=allRosters[1],m=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!m.rowCount)return send(res,404,{error:'Lega non trovata.'});
-    const r=await pool.query("SELECT t.id AS team_id,t.name AS team_name,re.id,re.player_name,re.role,re.purchase_price FROM fantahub.teams t LEFT JOIN fantahub.roster_entries re ON re.team_id=t.id WHERE t.league_id=$1 ORDER BY t.name,CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 WHEN 'A' THEN 4 ELSE 5 END,re.player_name",[leagueId]);
+    const r=await pool.query("SELECT COALESCE(lt.id,t.id) AS team_id,COALESCE(lt.name,t.name) AS team_name,t.id AS owner_team_id,t.name AS owner_team_name,lt.id AS loan_to_team_id,lt.name AS loan_to_team_name,(lt.id IS NOT NULL) AS on_loan,re.id,re.player_name,re.role,re.purchase_price FROM fantahub.teams t LEFT JOIN fantahub.roster_entries re ON re.team_id=t.id LEFT JOIN fantahub.teams lt ON lt.id=re.loan_to_team_id AND lt.league_id=$1 WHERE t.league_id=$1 ORDER BY COALESCE(lt.name,t.name),CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 WHEN 'A' THEN 4 ELSE 5 END,re.player_name",[leagueId]);
     return send(res,200,{rows:r.rows});
   }
   const rosterHistory=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/roster-history$/i);
@@ -1204,14 +1213,14 @@ async function route(req, res) {
     if(!access.individual&&!access.league)return send(res,403,{error:'Il simulatore scambi è incluso in Premium.'});
     const teamsCheck=await pool.query('SELECT id,name FROM fantahub.teams WHERE league_id=$1 AND id=ANY($2::uuid[])',[leagueId,[teamFrom,teamTo]]);
     if(teamsCheck.rowCount!==2)return send(res,400,{error:'Le squadre selezionate non appartengono a questa lega.'});
-    const players=await pool.query(`SELECT r.id,r.player_name,r.role,r.purchase_price,t.id AS team_id,t.name AS team_name
+    const players=await pool.query(`SELECT r.id,r.player_name,r.role,r.purchase_price,t.id AS team_id,t.name AS team_name,t.id AS owner_team_id,t.name AS owner_team_name
       FROM fantahub.roster_entries r JOIN fantahub.teams t ON t.id=r.team_id
-      WHERE t.league_id=$1 AND ((t.id=$2 AND lower(r.player_name)=lower($3)) OR (t.id=$4 AND lower(r.player_name)=lower($5)))`,[leagueId,teamFrom,playerOut,teamTo,playerIn]);
+      WHERE t.league_id=$1 AND r.loan_to_team_id IS NULL AND ((t.id=$2 AND lower(r.player_name)=lower($3)) OR (t.id=$4 AND lower(r.player_name)=lower($5)))`,[leagueId,teamFrom,playerOut,teamTo,playerIn]);
     const outgoing=players.rows.find(x=>x.team_id===teamFrom),incoming=players.rows.find(x=>x.team_id===teamTo);
     if(!outgoing||!incoming)return send(res,404,{error:'Uno o entrambi i calciatori non risultano nelle rose indicate. Controlla i nomi.'});
-    const roster=await pool.query(`SELECT t.id AS team_id,r.role,count(*)::int AS count,COALESCE(sum(r.purchase_price),0)::numeric AS invested
-      FROM fantahub.roster_entries r JOIN fantahub.teams t ON t.id=r.team_id
-      WHERE t.league_id=$1 AND t.id=ANY($2::uuid[]) GROUP BY t.id,r.role`,[leagueId,[teamFrom,teamTo]]);
+    const roster=await pool.query(`SELECT COALESCE(lt.id,t.id) AS team_id,r.role,count(*)::int AS count,COALESCE(sum(r.purchase_price),0)::numeric AS invested
+      FROM fantahub.roster_entries r JOIN fantahub.teams t ON t.id=r.team_id LEFT JOIN fantahub.teams lt ON lt.id=r.loan_to_team_id
+      WHERE t.league_id=$1 AND (t.id=ANY($2::uuid[]) OR lt.id=ANY($2::uuid[])) GROUP BY COALESCE(lt.id,t.id),r.role`,[leagueId,[teamFrom,teamTo]]);
     const compose=id=>{const out={P:0,D:0,C:0,A:0};for(const row of roster.rows.filter(x=>x.team_id===id))out[row.role]=Number(row.count);return out;};
     const beforeFrom=compose(teamFrom),beforeTo=compose(teamTo),afterFrom={...beforeFrom},afterTo={...beforeTo};
     afterFrom[outgoing.role]--;afterFrom[incoming.role]++;afterTo[incoming.role]--;afterTo[outgoing.role]++;
