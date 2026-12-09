@@ -16,6 +16,7 @@ Piattaforma web multi-lega per gestire un campionato di fantacalcio. Il bot What
 - Legends Beta con missioni automatiche basate sui risultati e sul mercato, XP, livelli, trofei, classifica e soprannome personale. Missioni attive: prima vittoria, tre vittorie consecutive e prima plusvalenza positiva.
 - Analisi comparativa delle rose con conteggio per ruolo, crediti investiti e calciatori a costo zero, usando esclusivamente i dati caricati.
 - Interfaccia responsive, con navigazione ottimizzata per telefono.
+- Sicurezza account: cambio password autenticato con verifica della password attuale, rotazione della sessione e chiusura delle altre sessioni attive.
 
 ## Dati e permessi
 
@@ -25,6 +26,12 @@ Piattaforma web multi-lega per gestire un campionato di fantacalcio. Il bot What
 - Le modifiche manuali alla classifica creano nuovi snapshot, senza sovrascrivere quelli precedenti.
 - Prezzi di acquisto e crediti sono gestiti come numeri interi.
 - Non è prevista alcuna integrazione automatizzata con Leghe Fantacalcio: il servizio ha negato l'autorizzazione. I dati vanno importati da file o aggiornati manualmente.
+
+## Account e sicurezza
+
+L'endpoint `POST /api/account/password` richiede la sessione autenticata, la password attuale e una nuova password di almeno 10 caratteri. Il cambio aggiorna l'hash scrypt, ruota il cookie della sessione corrente e revoca le altre sessioni dell'account. Il flusso è coperto dai test d'integrazione.
+
+Il recupero password via email e la verifica dell'indirizzo non sono attivi: richiedono un provider email configurato e non vengono simulati.
 
 ## Avvio
 
