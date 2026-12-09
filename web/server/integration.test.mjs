@@ -47,7 +47,7 @@ try{
   assert.ok(ready,'Server did not become healthy: '+lastError);
   const health=await ok('/api/health');
   assert.equal(health.database,'connected');
-  const resetUnavailable=await request('/api/account/password-reset',{method:'POST',body:{email:testEmail}});
+  const resetUnavailable=await request('/api/account/password-reset',{method:'POST',body:{email:'nobody@example.test'}});
   assert.equal(resetUnavailable.status,503,'Password reset must not pretend to send email without a provider');
   const billing=await ok('/api/billing/status');
   assert.equal(billing.billingConfigured,false,'Payments must remain disabled without live Stripe credentials');
