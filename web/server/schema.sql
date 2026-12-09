@@ -204,7 +204,7 @@ CREATE TABLE IF NOT EXISTS fantahub.subscriptions (
   scope text NOT NULL CHECK(scope IN ('user','league')),
   user_id uuid REFERENCES fantahub.users(id) ON DELETE CASCADE,
   league_id uuid REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
-  plan_code text NOT NULL CHECK(plan_code IN ('individual_premium','league_premium')),
+  plan_code text NOT NULL CHECK(plan_code IN ('individual_premium','league_premium','complete_premium')),
   status text NOT NULL DEFAULT 'inactive' CHECK(status IN ('inactive','active','past_due','cancelled','expired')),
   starts_at timestamptz,
   ends_at timestamptz,
@@ -213,6 +213,7 @@ CREATE TABLE IF NOT EXISTS fantahub.subscriptions (
   provider_customer_id text,
   provider_subscription_id text,
   provider_price_id text,
+  provider_subscription_item_id text,
   cancel_at_period_end boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   CHECK ((scope='user' AND user_id IS NOT NULL AND league_id IS NULL) OR (scope='league' AND league_id IS NOT NULL AND user_id IS NULL))
@@ -221,7 +222,7 @@ CREATE INDEX IF NOT EXISTS subscriptions_user_idx ON fantahub.subscriptions(user
 CREATE INDEX IF NOT EXISTS subscriptions_league_idx ON fantahub.subscriptions(league_id);
 
 CREATE TABLE IF NOT EXISTS fantahub.plan_features (
-  plan_code text NOT NULL CHECK(plan_code IN ('free','individual_premium','league_premium')),
+  plan_code text NOT NULL CHECK(plan_code IN ('free','individual_premium','league_premium','complete_premium')),
   feature_code text NOT NULL,
   enabled boolean NOT NULL DEFAULT true,
   PRIMARY KEY(plan_code,feature_code)
@@ -229,7 +230,8 @@ CREATE TABLE IF NOT EXISTS fantahub.plan_features (
 INSERT INTO fantahub.plan_features(plan_code,feature_code,enabled) VALUES
   ('free','league_management',true),('free','basic_rosters',true),('free','basic_standings',true),
   ('individual_premium','advanced_ai',true),('individual_premium','personal_analytics',true),('individual_premium','trade_advisor',true),
-  ('league_premium','advanced_ai',true),('league_premium','personal_analytics',true),('league_premium','trade_advisor',true),('league_premium','fantalegends',true),('league_premium','league_reports',true)
+  ('league_premium','advanced_ai',true),('league_premium','personal_analytics',true),('league_premium','trade_advisor',true),('league_premium','fantalegends',true),('league_premium','league_reports',true),
+  ('complete_premium','advanced_ai',true),('complete_premium','personal_analytics',true),('complete_premium','trade_advisor',true),('complete_premium','fantalegends',true),('complete_premium','league_reports',true)
 ON CONFLICT(plan_code,feature_code) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS fantahub.billing_events (
