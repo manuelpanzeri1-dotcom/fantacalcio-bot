@@ -41,6 +41,18 @@ Stripe è integrato lato server: checkout ricorrente mensile, portale di gestion
 
 Questa integrazione tecnica non sostituisce termini, privacy, informazioni fiscali, titolarità del servizio o verifica dei requisiti legali del venditore. Prima di attivare pagamenti reali, il titolare adulto dell'attività deve completare l'onboarding del gestore pagamenti e validare prezzo, rinnovo, cancellazione e rimborsi.
 
+## Configurazione per un unico deploy
+
+Prima del deploy finale, inserisci su Render le variabili indicate in `.env.example`. Non inserire mai le chiavi in GitHub.
+
+- Database: `FANTAHUB_DATABASE_URL`, `PGSSL=require`, `NODE_ENV=production`, `FANTAHUB_APP_ORIGIN`.
+- Email: `RESEND_API_KEY` e `FANTAHUB_EMAIL_FROM`. Il dominio mittente deve essere verificato su Resend.
+- AI: `OPENAI_API_KEY` e, facoltativamente, `OPENAI_MODEL`.
+- Pagamenti: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`; configura un webhook su `/api/webhooks/stripe` per customer.subscription.created/updated/deleted e invoice.payment_failed/paid.
+- Venditore e documenti: `FANTAHUB_LEGAL_NAME`, `FANTAHUB_PRIVACY_EMAIL`, `FANTAHUB_LEGAL_ADDRESS`, `FANTAHUB_TERMS_URL`, `FANTAHUB_PRIVACY_URL`.
+
+Checkout resta bloccato finché non sono presenti tutte le chiavi e le informazioni legali. I prezzi iniziali proposti sono €2,99/mese Individuale e €5,99/mese Lega, modificabili con le variabili in centesimi. Non sono un'approvazione commerciale o fiscale: il titolare deve validarli prima di incassare.
+
 ## Avvio
 
 1. Configura un database PostgreSQL dedicato.
