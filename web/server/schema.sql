@@ -112,3 +112,36 @@ CREATE TABLE IF NOT EXISTS fantahub.transactions (
   confirmed boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+
+-- Inviti condivisibili e revocabili. Il token in chiaro non viene mai salvato.
+CREATE TABLE IF NOT EXISTS fantahub.league_invites (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE,
+  created_by uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE RESTRICT,
+  expires_at timestamptz NOT NULL,
+  max_uses integer NOT NULL DEFAULT 50 CHECK(max_uses BETWEEN 1 AND 500),
+  uses_count integer NOT NULL DEFAULT 0 CHECK(uses_count >= 0),
+  revoked_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS league_invites_league_idx ON fantahub.league_invites(league_id);
+
+-- Struttura pronta per i piani: nessun pagamento viene attivato in questa fase.
+CREATE TABLE IF NOT EXISTS fantahub.subscriptions (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  scope text NOT NULL CHECK(scope IN ('user','league')),
+  user_id uuid REFERENCES fantahub.users(id) ON DELETE CASCADE,
+  league_id uuid REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
+  plan_code text NOT NULL CHECK(plan_code IN ('individual_premium','league_premium')),
+  status text NOT NULL DEFAULT 'inactive' CHECK(status IN ('inactive','active','past_due','cancelled','expired')),
+  starts_at timestamptz,
+  ends_at timestamptz,
+  provider text,
+  provider_reference text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((scope='user' AND user_id IS NOT NULL AND league_id IS NULL) OR (scope='league' AND league_id IS NOT NULL AND user_id IS NULL))
+);
+CREATE INDEX IF NOT EXISTS subscriptions_user_idx ON fantahub.subscriptions(user_id);
+CREATE INDEX IF NOT EXISTS subscriptions_league_idx ON fantahub.subscriptions(league_id);
