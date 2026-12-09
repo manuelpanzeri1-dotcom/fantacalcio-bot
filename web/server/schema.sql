@@ -139,6 +139,38 @@ CREATE TABLE IF NOT EXISTS fantahub.transactions (
 );
 
 
+CREATE TABLE IF NOT EXISTS fantahub.legends_profiles (
+  league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+  nickname text NOT NULL CHECK(char_length(nickname) BETWEEN 2 AND 24),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(league_id,user_id)
+);
+CREATE TABLE IF NOT EXISTS fantahub.legends_xp_events (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+  team_id uuid NOT NULL REFERENCES fantahub.teams(id) ON DELETE CASCADE,
+  source_key text NOT NULL,
+  mission_code text NOT NULL,
+  points integer NOT NULL CHECK(points>0),
+  title text NOT NULL,
+  detail text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(league_id,user_id,source_key)
+);
+CREATE TABLE IF NOT EXISTS fantahub.legends_trophies (
+  league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
+  user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+  team_id uuid NOT NULL REFERENCES fantahub.teams(id) ON DELETE CASCADE,
+  code text NOT NULL,
+  title text NOT NULL,
+  description text NOT NULL,
+  earned_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY(league_id,user_id,code)
+);
+CREATE INDEX IF NOT EXISTS legends_xp_leaderboard_idx ON fantahub.legends_xp_events(league_id,user_id);
+
 -- Inviti condivisibili e revocabili. Il token in chiaro non viene mai salvato.
 CREATE TABLE IF NOT EXISTS fantahub.league_invites (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
