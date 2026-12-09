@@ -855,6 +855,9 @@ async function route(req, res) {
     if(!admin)return send(res,403,{error:'Solo il proprietario o un amministratore può modificare le rose.'});
     if(req.method==='POST'||req.method==='PUT'){
       const player=String(body.player||body.player_name||'').trim(),role=String(body.role||'').toUpperCase(),price=Number(body.price??body.purchase_price);
+      const hasLoanFrom=Object.prototype.hasOwnProperty.call(body,'loanFromTeamId');
+      const loanFromTeamId=hasLoanFrom?(body.loanFromTeamId||null):null;
+      const rosterTeamId=String(body.rosterTeamId||teamId);
       const loanToTeamId=body.loanToTeamId===undefined?(body.loan_to_team_id||null):(body.loanToTeamId||null);
       if(!player||player.length>100||!['P','D','C','A'].includes(role)||!Number.isInteger(price)||price<0||price>100000||loanToTeamId===teamId)return send(res,400,{error:'Inserisci nome, ruolo e prezzo validi e una squadra di prestito diversa dalla proprietaria.'});
       if(loanToTeamId){const target=await pool.query('SELECT id FROM fantahub.teams WHERE id=$1 AND league_id=$2',[loanToTeamId,leagueId]);if(!target.rowCount)return send(res,400,{error:'La squadra che riceve il prestito non appartiene a questa lega.'});}
@@ -868,13 +871,23 @@ async function route(req, res) {
           await client.query('COMMIT');return send(res,201,{player:r.rows[0]});
         }
         if(!entryId){await client.query('ROLLBACK');return send(res,400,{error:'Giocatore da modificare non specificato.'});}
-        const old=await client.query("SELECT id,player_name,role,purchase_price,loan_to_team_id FROM fantahub.roster_entries WHERE id=$1 AND team_id=$2 FOR UPDATE",[entryId,teamId]);
+        const old=await client.query("SELECT id,team_id,player_name,role,purchase_price,loan_to_team_id FROM fantahub.roster_entries WHERE id=$1 AND team_id=$2 FOR UPDATE",[entryId,teamId]);
         if(!old.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Giocatore non trovato.'});}
         if(req.method==='PUT'){
-          const effectiveLoanTo=body.loanToTeamId===undefined?old.rows[0].loan_to_team_id:loanToTeamId;
-          if(effectiveLoanTo===teamId){await client.query('ROLLBACK');return send(res,400,{error:'La squadra in prestito deve essere diversa dalla squadra proprietaria.'});}
-          if(effectiveLoanTo){const target=await client.query('SELECT id FROM fantahub.teams WHERE id=$1 AND league_id=$2',[effectiveLoanTo,leagueId]);if(!target.rowCount){await client.query('ROLLBACK');return send(res,400,{error:'La squadra che riceve il prestito non appartiene a questa lega.'});}}
-          r=await client.query("UPDATE fantahub.roster_entries SET player_name=$1,role=$2,purchase_price=$3,loan_to_team_id=$4 WHERE id=$5 AND team_id=$6 RETURNING id,player_name,role,purchase_price,loan_to_team_id",[player,role,price,effectiveLoanTo,entryId,teamId]);
+          let effectiveOwner=teamId,effectiveLoanTo;
+          if(hasLoanFrom){
+            effectiveOwner=loanFromTeamId||rosterTeamId;
+            effectiveLoanTo=loanFromTeamId?rosterTeamId:null;
+            if(effectiveOwner===effectiveLoanTo){await client.query('ROLLBACK');return send(res,400,{error:'La squadra proprietaria e quella che riceve il prestito devono essere diverse.'});}
+            const validTeams=await client.query('SELECT id FROM fantahub.teams WHERE id=ANY($1::uuid[]) AND league_id=$2',[effectiveLoanTo?[effectiveOwner,effectiveLoanTo]:[effectiveOwner],leagueId]);
+            const expectedCount=effectiveLoanTo?2:1;
+            if(validTeams.rowCount!==expectedCount){await client.query('ROLLBACK');return send(res,400,{error:'La squadra selezionata non appartiene a questa lega.'});}
+          }else{
+            effectiveLoanTo=body.loanToTeamId===undefined?old.rows[0].loan_to_team_id:loanToTeamId;
+            if(effectiveLoanTo===teamId){await client.query('ROLLBACK');return send(res,400,{error:'La squadra in prestito deve essere diversa dalla squadra proprietaria.'});}
+            if(effectiveLoanTo){const target=await client.query('SELECT id FROM fantahub.teams WHERE id=$1 AND league_id=$2',[effectiveLoanTo,leagueId]);if(!target.rowCount){await client.query('ROLLBACK');return send(res,400,{error:'La squadra che riceve il prestito non appartiene a questa lega.'});}}
+          }
+          r=await client.query("UPDATE fantahub.roster_entries SET team_id=$1,player_name=$2,role=$3,purchase_price=$4,loan_to_team_id=$5 WHERE id=$6 AND team_id=$7 RETURNING id,team_id,player_name,role,purchase_price,loan_to_team_id",[effectiveOwner,player,role,price,effectiveLoanTo,entryId,teamId]);
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'update',$5::jsonb,$6::jsonb,$7)",[leagueId,teamId,entryId,player,JSON.stringify(old.rows[0]),JSON.stringify(r.rows[0]),user.id]);
           await client.query('COMMIT');return send(res,200,{player:r.rows[0]});
         }
