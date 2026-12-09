@@ -575,7 +575,7 @@ async function loadStandings(){
    statsTable(stats);
  }catch(e){pageError('Classifica',e);}
 }
-const commandPages=window.FantaHubOverrides({fetchLeagueData,teamAvatar,editPlayer});
+const commandPages=window.FantaHubOverrides({fetchLeagueData,teamAvatar});
  const pages={dashboard:loadDashboard,rose:commandPages.loadRoster,standings:loadStandings,calendar:commandPages.loadCalendar,radar:commandPages.loadRadarPage,market:loadMarket,analysis:loadAnalysis,league:loadLeaguePage,legends:loadLegendsPage,premium:loadPremiumPage};
  await (pages[page]||loadDashboard)();
 }
