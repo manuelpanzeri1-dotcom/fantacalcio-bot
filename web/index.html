@@ -73,7 +73,7 @@ body{background:radial-gradient(ellipse at 82% -8%,rgba(73,132,174,.22),transpar
 <header class="top"><div class="brand"><div class="ball">⚽</div>Fanta<em>Hub</em></div><nav class="nav" aria-label="Navigazione principale"><button class="active" data-page="dashboard">⌂ Home</button><button data-page="rose">👥 Rose</button><button data-page="standings">🏆 Classifica</button><button data-page="calendar">▦ Calendario</button><button data-page="trades">⇄ Mercato</button><button data-page="ai">✦ AI Coach</button><button data-page="league">⚙ La mia lega</button></nav><button class="account" id="account-btn">Accedi / Registrati</button></header>
 <div class="layout"><aside class="side">
 <section class="card"><b>🏆 La tua lega</b><div class="field"><label>LEGA <button class="help" type="button" aria-label="Aiuto lega">?<span class="help-tip">Qui scegli la lega su cui stai lavorando. I dati e le squadre sono condivisi con tutti i partecipanti invitati.</span></button></label><select id="league"><option>La mia lega (demo)</option><option>Fantalega Amici (demo)</option><option>＋ Aggiungi una lega</option></select></div><div class="field"><label>STAGIONE <button class="help" type="button" aria-label="Aiuto stagione">?<span class="help-tip">Indica la stagione fantacalcistica a cui appartengono rose, calendario e classifica.</span></button></label><select id="season"><option>2026/27</option><option>2025/26</option></select></div><div class="field"><label>LA TUA SQUADRA <button class="help" type="button" aria-label="Aiuto squadra">?<span class="help-tip">Dopo aver accettato un invito, scegli qui la squadra che gestisci. Più partecipanti possono collegarsi alla stessa squadra.</span></button></label><select id="team"><option value="">Seleziona squadra…</option></select><button class="btn primary" id="confirm-team" type="button" style="width:100%;margin-top:9px" disabled>Conferma collegamento squadra</button><div id="team-link-status" class="notice">Scegli la tua squadra e conferma il collegamento per visualizzare i giocatori.</div></div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn secondary" id="new-league" type="button">＋ Crea lega</button><button class="btn secondary" id="new-team" type="button">＋ Crea squadra</button></div><div id="account-status" class="notice">Accedi per salvare i tuoi dati online.</div></section>
-<section class="card upload"><div class="cloud">⇧</div><b>Importa i tuoi dati <button class="help" type="button" aria-label="Aiuto importazione">?<span class="help-tip">L’importazione aggiorna i dati condivisi della lega. Per evitare modifiche accidentali, può farla solo il proprietario o un amministratore.</span></button></b><p class="muted" style="font-size:13px">Aggiorna i dati condivisi della lega. Solo amministratori.</p><div class="field"><label for="import-kind">COSA VUOI AGGIORNARE?</label><select id="import-kind"><option value="rosters">Rose</option><option value="standings">Classifica</option><option value="calendar">Calendario</option><option value="results">Risultati</option></select></div><button class="btn primary" onclick="document.querySelector('#files').click()">Scegli file da caricare</button><input id="files" type="file" accept=".xlsx,.xls,.csv" hidden><div class="notice">Supportati: XLSX, XLS, CSV</div><div id="import-status" class="status">Nessun file caricato.</div></section>
+<section class="card upload"><div class="cloud">⇧</div><b>Importa i tuoi dati <button class="help" type="button" aria-label="Aiuto importazione">?<span class="help-tip">L’importazione aggiorna i dati condivisi della lega. Per evitare modifiche accidentali, può farla solo il proprietario o un amministratore.</span></button></b><p class="muted" style="font-size:13px">Aggiorna i dati condivisi della lega. Solo amministratori.</p><div class="field"><label for="import-kind">COSA VUOI AGGIORNARE?</label><select id="import-kind"><option value="auto">Riconoscimento automatico</option><option value="rosters">Solo rose</option><option value="standings">Solo classifica</option><option value="calendar">Solo calendario</option><option value="results">Solo risultati</option></select></div><button class="btn primary" onclick="document.querySelector('#files').click()">Scegli file da caricare</button><input id="files" type="file" accept=".xlsx,.xls,.csv" multiple hidden><div class="notice">Supportati: XLSX, XLS, CSV</div><div id="import-status" class="status">Nessun file caricato.</div></section>
 <section class="card" id="invite-tools" style="display:none"><b>🔗 Invita i partecipanti <button class="help" type="button" aria-label="Aiuto inviti">?<span class="help-tip">Solo proprietario e amministratori possono creare inviti. Condividi il link nel gruppo WhatsApp: ogni partecipante entra con il proprio account e sceglie la propria squadra.</span></button></b><p class="muted" style="font-size:13px">Crea un link valido 14 giorni, utilizzabile fino a 50 volte. Puoi revocarlo quando vuoi.</p><button class="btn secondary" id="make-invite" type="button">＋ Crea link invito</button><div class="invite-box" id="invite-result" style="display:none"><input id="invite-url" readonly aria-label="Link invito"><button class="btn primary" id="copy-invite" type="button">Copia</button><button class="btn secondary" id="revoke-invite" type="button">Revoca</button></div><div id="invite-status" class="notice"></div></section><section class="card premium"><strong>♛ FantaHub Premium</strong><p class="muted" style="font-size:13px">In futuro: più analisi AI, report avanzati e strumenti esclusivi. La versione base resterà gratuita.</p><span class="notice">Piano non ancora attivo</span></section>
 </aside>
 <main class="main"><div class="welcome"><div><h1>La tua lega, tutto in un posto.</h1><p>Rose, classifica, calendario e mercato collegati agli stessi dati.</p></div></div>
@@ -267,87 +267,180 @@ async function loadCalendar(){if(!selectedLeague){pageContent.innerHTML='<sectio
 async function loadTrades(){if(!selectedLeague){pageContent.innerHTML='<section class="panel"><h2>Mercato e scambi</h2><div class="empty">Seleziona una lega.</div></section>';return;}try{const [d,t]=await Promise.all([api('/api/leagues/'+selectedLeague+'/transactions'),api('/api/leagues/'+selectedLeague+'/teams')]);const opts='<option value="">Nessuna squadra</option>'+(t.teams||[]).map(x=>'<option value="'+x.id+'">'+safeText(x.name)+'</option>').join('');const rows=(d.transactions||[]).map(x=>'<tr><td>'+new Date(x.created_at).toLocaleDateString('it-IT')+'</td><td>'+safeText(x.player_name)+'</td><td>'+safeText(x.kind)+'</td><td>'+fmtCredits(x.credits)+' crediti</td><td>'+safeText(x.team_from||'—')+' → '+safeText(x.team_to||'—')+'</td></tr>').join('');pageContent.innerHTML='<section class="panel"><div class="head"><h2>⇄ Mercato e scambi</h2><span class="muted">Registro condiviso della lega</span></div><p class="notice">Scambio, acquisto e svincolo aggiornano anche la rosa. La plusvalenza viene registrata nello storico senza rimuovere il giocatore.</p><form id="trade-form" class="trade-form"><label>Giocatore<input name="player" required maxlength="100" placeholder="Nome calciatore"></label><label>Crediti<input name="credits" type="number" min="0" step="1" value="0" required></label><label>Operazione<select name="kind"><option value="scambio">Scambio</option><option value="acquisto">Acquisto</option><option value="svincolo">Svincolo</option><option value="plusvalenza">Registra plusvalenza</option></select></label><label>Ruolo acquisto<select name="role"><option value="">Non necessario</option><option value="P">Portiere</option><option value="D">Difensore</option><option value="C">Centrocampista</option><option value="A">Attaccante</option></select></label><label>Da<select name="teamFrom">'+opts+'</select></label><label>A<select name="teamTo">'+opts+'</select></label><button class="btn primary" type="submit">Registra operazione</button></form><div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Giocatore</th><th>Tipo</th><th>Valore</th><th>Movimento</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="empty">Nessuna operazione registrata.</td></tr>')+'</tbody></table></div></section>';$('#trade-form').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target);try{await api('/api/leagues/'+selectedLeague+'/transactions',{method:'POST',body:JSON.stringify({player:fd.get('player'),credits:Number(fd.get('credits')),kind:fd.get('kind'),role:fd.get('role'),teamFrom:fd.get('teamFrom')||null,teamTo:fd.get('teamTo')||null})});loadTrades();}catch(err){alert(err.message);}};}catch(e){pageContent.innerHTML='<section class="panel"><h2>Mercato e scambi</h2><div class="empty">'+safeText(e.message)+'</div></section>';}}
 async function loadDashboard(){if(!selectedLeague){pageContent.innerHTML='<section class="panel"><h2>Benvenuto su FantaHub</h2><div class="empty">Accedi, poi apri “La mia lega” per creare o selezionare il tuo campionato.</div></section>';return;}try{const [s,c]=await Promise.all([api('/api/leagues/'+selectedLeague+'/standings'),api('/api/leagues/'+selectedLeague+'/calendar')]);const mine=(s.rows||[]).find(x=>x.team_id===linkedTeamId);$('#dash-position').textContent=mine?'#'+mine.position:'—';$('#dash-points').textContent=mine?fmtCredits(mine.points):'—';$('#dash-fantapoints').textContent=mine?Number(mine.fantasy_points||0).toLocaleString('it-IT',{maximumFractionDigits:1}):'—';const upcoming=(c.matches||[]).filter(x=>!x.played);$('#dash-matchday').textContent=upcoming.length?upcoming[0].matchday+'ª':'—';const top=(s.rows||[]).slice(0,5).map(x=>'<tr><td class="rank">'+x.position+'</td><td>'+safeText(x.team_name)+'</td><td>'+fmtCredits(x.points)+'</td><td>'+fmtCredits(x.fantasy_points)+'</td></tr>').join('');const next=upcoming.slice(0,4).map(x=>'<div class="fixture"><b>'+safeText(x.home_team)+'</b><span class="versus">VS</span><b>'+safeText(x.away_team)+'</b></div>').join('');pageContent.innerHTML='<section class="content"><div class="panel"><div class="head"><h2>🏆 Classifica</h2><button class="btn secondary" data-page="league">Gestisci lega</button></div>'+(top?'<div class="table-wrap"><table class="table"><thead><tr><th>#</th><th>Squadra</th><th>Pt</th><th>Fantapunti</th></tr></thead><tbody>'+top+'</tbody></table></div>':'<div class="empty">La classifica apparirà qui dopo l’importazione.</div>')+'</div><div class="panel"><div class="head"><h2>▦ Prossime partite</h2></div>'+(next||'<div class="empty">Nessuna partita in programma caricata.</div>')+'</div><div class="panel"><div class="head"><h2>👥 La tua squadra</h2><button class="btn secondary" data-page="rose">Apri rosa</button></div><p class="muted">'+(linkedTeamId?'Squadra collegata.':'Collega la tua squadra dal pannello a sinistra.')+'</p></div><div class="panel"><div class="head"><h2>⇄ Mercato</h2><button class="btn secondary" data-page="trades">Apri scambi</button></div><p class="muted">Registro condiviso di acquisti, scambi, svincoli e plusvalenze.</p></div></section>';}catch(e){pageContent.innerHTML='<section class="panel"><h2>Dashboard</h2><div class="empty">'+safeText(e.message)+'</div></section>';}}
 async function loadLeaguePage(){if(!selectedLeague){pageContent.innerHTML='<section class="panel"><h2>La mia lega</h2><div class="empty">Crea una lega o accetta un invito.</div></section>';return;}try{const [l,t]=await Promise.all([api('/api/leagues'),api('/api/leagues/'+selectedLeague+'/teams')]);const league=l.leagues.find(x=>x.id===selectedLeague);pageContent.innerHTML='<section class="panel"><h2>🏆 '+safeText(league?.name||'La tua lega')+'</h2><p class="muted">Stagione '+safeText(league?.season||'')+' · Ruolo: '+safeText(currentRole)+'</p><h3>Squadre partecipanti</h3><div class="table-wrap"><table class="table"><thead><tr><th>Squadra</th><th>Partecipanti collegati</th></tr></thead><tbody>'+(t.teams||[]).map(x=>'<tr><td>'+safeText(x.name)+'</td><td>'+x.coaches+'</td></tr>').join('')+'</tbody></table></div><p class="notice">Solo proprietario e amministratori possono aggiornare i dati condivisi.</p></section>';}catch(e){pageContent.innerHTML='<section class="panel"><h2>La mia lega</h2><div class="empty">'+safeText(e.message)+'</div></section>';}}
-$('#files').addEventListener('change',async e=>{
- const files=[...e.target.files];if(!files.length)return;const status=$('#import-status'),kind=$('#import-kind').value;
- if(!currentUser||!selectedLeague){status.textContent='Accedi e seleziona una lega da “La mia lega” prima di importare.';return;}
- if(!['owner','admin'].includes(currentRole)){status.textContent='Solo il proprietario o un amministratore può importare i dati.';return;}
- try{const wb=XLSX.read(await files[0].arrayBuffer(),{type:'array'}),norm=x=>String(x??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,''),parseNumber=v=>{if(v===null||v===undefined||String(v).trim()==='')return null;if(typeof v==='number')return v;let z=String(v).trim().replace(/\s/g,'');if(z.includes(',')&&z.includes('.'))z=z.replace(/\./g,'').replace(',','.');else if(z.includes(','))z=z.replace(',','.');else if(/^\d{1,3}(\.\d{3})+$/.test(z))z=z.replace(/\./g,'');const n=Number(z);return Number.isFinite(n)?n:null;},roleCode=v=>{const z=norm(v);if(['p','por','portiere','portieri'].includes(z))return'P';if(['d','dif','difensore','difensori'].includes(z))return'D';if(['c','cen','centrocampista','centrocampisti'].includes(z))return'C';if(['a','att','attaccante','attaccanti'].includes(z))return'A';return'';};let rows=[];
- if(kind==='rosters'){const sheet=wb.Sheets[wb.SheetNames[0]],raw=XLSX.utils.sheet_to_json(sheet,{defval:''}),headers=Object.keys(raw[0]||{}),find=names=>headers.find(h=>names.includes(norm(h)));const tk=find(['nomesquadra','squadra','team','teams']),pk=find(['giocatore','nomegiocatore','calciatore','player']),rk=find(['ruolo','role']),ck=find(['prezzo','prezzoacquisto','crediti','costo','price']);if(tk&&pk&&rk)rows=raw.map(r=>({team:String(r[tk]||'').trim(),player:String(r[pk]||'').trim(),role:roleCode(r[rk]),price:ck?parseNumber(r[ck]):null})).filter(r=>r.team&&r.player&&['P','D','C','A'].includes(r.role));if(!rows.length){const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,defval:''}),header=matrix[0]||[],roleForRow=r=>r>=1&&r<=3?'P':r>=4&&r<=11?'D':r>=12&&r<=19?'C':r>=20&&r<=25?'A':'';for(let c=0;c<header.length;c++){const team=String(header[c]||'').trim();if(!team||!['costo','cost','prezzo','price','crediti'].includes(norm(header[c+1])))continue;for(let r=1;r<matrix.length;r++){const player=String(matrix[r]?.[c]||'').trim(),role=roleForRow(r);if(!player||norm(player)==='totale'||!role)continue;const p=matrix[r]?.[c+1];rows.push({team,player,role,price:parseNumber(p)});}}}if(!rows.length)throw new Error('Non riconosco le rose. Servono colonne squadra, giocatore e ruolo oppure il modello ROSE a blocchi.');const zero=rows.filter(r=>r.price!==null&&Number(r.price)===0);rows=rows.filter(r=>r.price===null||Number(r.price)!==0).map(r=>({...r,price:r.price===null?null:Math.round(Number(r.price))}));if(!rows.length)throw new Error('Tutti i giocatori trovati hanno costo zero e sono stati esclusi.');if(!confirm('Riconosciuti '+rows.length+' giocatori per '+new Set(rows.map(r=>r.team)).size+' squadre.\nEsclusi '+zero.length+' giocatori a 0 crediti.\n\nLa nuova importazione sostituirà le rose precedenti. Continuare?'))return;
-  }else{
-    const aliases={
-      team:['squadra','nomesquadra','team','teams','fantasquadra','squadrafantacalcio','nomeclub','club'],
-      position:['posizione','pos','rank','classifica','posto','position','posizionefinale'],
-      points:['punti','pt','punticlassifica','points','puntitotali','puntilega','punticampionato'],
-      fantasy:['fantapunti','fantascore','puntifatti','fanta punti','fp','fpt','pttotali','puntitotali','totaleff','fantasy points'],
-      matchday:['giornata','giorn','matchday','turno','numgiornata','ngiornata','giornat numero','giornata n'],
-      home:['squadracasa','squadradicasa','squadraincasa','casa','incasa','hometeam','home','squadra1','teamcasa','squadrahome','squadraospitante'],
-      away:['squadraospite','squadrafuori','squadratrasferta','squadraditrasferta','trasferta','fuoricasa','awayteam','away','squadra2','teamtrasferta'],
-      homeScore:['golcasa','risultatocasa','homescore','golhome','reti casa','gol fatti casa'],
-      awayScore:['goltrasferta','risultatoospite','awayscore','golaway','reti trasferta','gol fatti trasferta'],
-      result:['risultato','risultatofinale','score','risultato partita','risultato finale']
-    };
-    const sheets=wb.SheetNames.map(name=>({name,matrix:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:'',blankrows:false})}));
-    const findCol=(header,key)=>{const hs=header.map(x=>norm(x));return hs.findIndex(h=>aliases[key].some(a=>h===norm(a)||h.startsWith(norm(a))));};
-    const asText=v=>String(v??'').trim();
-    let parsed=[],recognizedSheet='';
-    if(kind==='calendar'||kind==='results'){
-      // Native Leghe.it export: two matchday blocks per row group, each block spans five columns.
-      for(const sh of sheets){
-        const matrix=sh.matrix;if(!matrix.length)continue;
-        for(let r=0;r<matrix.length;r++){
-          for(const base of [0,6]){
-            const heading=asText(matrix[r]?.[base]);
-            const md=heading.match(/(\d+)\s*[ª°º]?\s*giornata\s+lega/i);
-            if(!md)continue;
-            const matchday=Number(md[1]);
-            for(let rr=r+1;rr<matrix.length;rr++){
-              const next=asText(matrix[rr]?.[base]);
-              if(/\d+\s*[ª°º]?\s*giornata\s+lega/i.test(next))break;
-              const home=asText(matrix[rr]?.[base]),away=asText(matrix[rr]?.[base+3]);
-              if(!home||!away||home.toLowerCase()==='totale'||away.toLowerCase()==='totale')continue;
-              const rawScore=asText(matrix[rr]?.[base+4]);
-              let homeScore=null,awayScore=null;
-              const score=rawScore.match(/^(\d+)\s*[-:]\s*(\d+)$/);
-              if(score){homeScore=Number(score[1]);awayScore=Number(score[2]);}
-              if(kind==='results'&&(homeScore===null||awayScore===null))continue;
-              parsed.push({matchday,home,away,homeScore,awayScore});
-            }
-          }
-        }
-        if(parsed.length){recognizedSheet=sh.name;break;}
-      }
-    }
-    if(!parsed.length){
-      for(const sh of sheets){
-        const matrix=sh.matrix;if(!matrix.length)continue;
-        for(let hr=0;hr<Math.min(matrix.length,30);hr++){
-          const header=matrix[hr]||[];
-          if(kind==='standings'){
-            const ti=findCol(header,'team'),pi=findCol(header,'position'),pt=findCol(header,'points'),fi=findCol(header,'fantasy');
-            if(ti<0||pi<0||pt<0)continue;
-            const candidate=matrix.slice(hr+1).map(r=>({team:asText(r[ti]),position:parseNumber(r[pi]),points:parseNumber(r[pt]),fantasyPoints:fi>=0?(parseNumber(r[fi])??0):0})).filter(r=>r.team&&r.team.toLowerCase()!=='totale'&&Number.isInteger(r.position)&&r.position>0&&r.points!==null);
-            if(candidate.length){parsed=candidate;recognizedSheet=sh.name;break;}
-          }else{
-            const mi=findCol(header,'matchday'),hi=findCol(header,'home'),ai=findCol(header,'away'),hsi=findCol(header,'homeScore'),asi=findCol(header,'awayScore'),ri=findCol(header,'result');
-            if(mi<0||hi<0||ai<0)continue;
-            const candidate=matrix.slice(hr+1).map(r=>{
-              let homeScore=hsi>=0?parseNumber(r[hsi]):null,awayScore=asi>=0?parseNumber(r[asi]):null;
-              if((homeScore===null||awayScore===null)&&ri>=0){const m=asText(r[ri]).match(/(\d+(?:[.,]\d+)?)\s*[-:]\s*(\d+(?:[.,]\d+)?)/);if(m){homeScore=parseNumber(m[1]);awayScore=parseNumber(m[2]);}}
-              return{matchday:parseNumber(r[mi]),home:asText(r[hi]),away:asText(r[ai]),homeScore,awayScore};
-            }).filter(r=>Number.isInteger(r.matchday)&&r.matchday>0&&r.home&&r.away&&(kind!=='results'||(r.homeScore!==null&&r.awayScore!==null)));
-            if(candidate.length){parsed=candidate;recognizedSheet=sh.name;break;}
-          }
-        }
-        if(parsed.length)break;
-      }
-    }
-    rows=parsed;
-    if(!rows.length)throw new Error(kind==='standings'?'Non trovo una tabella classifica valida. Controlla che il foglio contenga posizione, squadra e punti.':'Non trovo un calendario valido. Servono giornata, squadra in casa e squadra ospite'+(kind==='results'?', più il risultato (es. 2-1).':'.'));
-    const summary=kind==='standings'?'squadre in classifica':'partite';
-    if(!confirm('Riconosciuti '+rows.length+' '+summary+' nel foglio "'+recognizedSheet+'".\nControlla il tipo di importazione e conferma per aggiornare la lega.'))return;
+function importNorm(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');}
+function importNumber(value){
+ if(value===null||value===undefined||String(value).trim()==='')return null;
+ if(typeof value==='number')return Number.isFinite(value)?value:null;
+ let raw=String(value).trim().replace(/\s/g,'');
+ if(raw.includes(',')&&raw.includes('.'))raw=raw.replace(/\./g,'').replace(',','.');
+ else if(raw.includes(','))raw=raw.replace(',','.');
+ else if(/^\d{1,3}(\.\d{3})+$/.test(raw))raw=raw.replace(/\./g,'');
+ const number=Number(raw);return Number.isFinite(number)?number:null;
+}
+function importRole(value){
+ const role=importNorm(value);
+ if(['p','por','portiere','portieri'].includes(role))return'P';
+ if(['d','dif','difensore','difensori'].includes(role))return'D';
+ if(['c','cen','centrocampista','centrocampisti'].includes(role))return'C';
+ if(['a','att','attaccante','attaccanti'].includes(role))return'A';
+ return'';
+}
+function detectImportKind(file,workbook,override){
+ if(override!=='auto')return override;
+ const name=importNorm(file.name);
+ if(/rose|rosa|roster/.test(name))return'rosters';
+ if(/classifica|standings|ranking/.test(name))return'standings';
+ if(/calendario|calendar|fixture/.test(name))return'calendar';
+ if(/risultati|results|scores/.test(name))return'results';
+ for(const sheetName of workbook.SheetNames){
+  const matrix=XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{header:1,defval:'',blankrows:false});
+  const first=matrix.slice(0,30).flat().map(importNorm);
+  if(first.some(x=>/^\d+giornatalega$/.test(x)))return'calendar';
+  if(first.some(x=>['posizione','pos','rank'].includes(x))&&first.some(x=>['squadra','nomesquadra','team'].includes(x)))return'standings';
+  if(first.some(x=>['ruolo','role'].includes(x))&&first.some(x=>['giocatore','calciatore','player'].includes(x)))return'rosters';
+  if(matrix[0]?.some((v,i)=>String(v||'').trim()&&['costo','cost','prezzo','price','crediti'].includes(importNorm(matrix[0][i+1]))))return'rosters';
+ }
+ return'';
+}
+function parseImportWorkbook(workbook,kind){
+ let rows=[],sheetUsed='',excludedZero=0;
+ const parseNum=importNumber,norm=importNorm;
+ if(kind==='rosters'){
+  const sheetName=workbook.SheetNames.find(n=>workbook.Sheets[n])||workbook.SheetNames[0];
+  const sheet=workbook.Sheets[sheetName],raw=XLSX.utils.sheet_to_json(sheet,{defval:''}),headers=Object.keys(raw[0]||{}),find=names=>headers.find(h=>names.includes(norm(h)));
+  const teamKey=find(['nomesquadra','squadra','team','teams','fantasquadra']);
+  const playerKey=find(['giocatore','nomegiocatore','calciatore','player']);
+  const roleKey=find(['ruolo','role']);
+  const priceKey=find(['prezzo','prezzoacquisto','crediti','costo','price']);
+  if(teamKey&&playerKey&&roleKey){
+   rows=raw.map(r=>({team:String(r[teamKey]||'').trim(),player:String(r[playerKey]||'').trim(),role:importRole(r[roleKey]),price:priceKey?parseNum(r[priceKey]):null}))
+    .filter(r=>r.team&&r.player&&['P','D','C','A'].includes(r.role));
   }
- const result=await api('/api/leagues/'+selectedLeague+'/import',{method:'POST',body:JSON.stringify({kind,rows})});status.textContent='Aggiornamento completato: '+result.saved+' righe salvate.'+(result.excludedZero?' Esclusi '+result.excludedZero+' giocatori a zero crediti.':'');if(kind==='rosters')await loadTeams();const active=document.querySelector('[data-page].active')?.dataset.page||'dashboard';showPage(active);
- }catch(err){status.textContent='Aggiornamento non riuscito: '+err.message;}e.target.value='';
+  if(!rows.length){
+   const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,defval:''});
+   const header=matrix[0]||[];
+   const roleForRow=r=>r>=1&&r<=3?'P':r>=4&&r<=11?'D':r>=12&&r<=19?'C':r>=20&&r<=25?'A':'';
+   for(let c=0;c<header.length;c++){
+    const team=String(header[c]||'').trim();
+    if(!team||!['costo','cost','prezzo','price','crediti'].includes(norm(header[c+1])))continue;
+    for(let r=1;r<matrix.length;r++){
+     const player=String(matrix[r]?.[c]||'').trim(),role=roleForRow(r);
+     if(!player||norm(player)==='totale'||!role)continue;
+     rows.push({team,player,role,price:parseNum(matrix[r]?.[c+1])});
+    }
+   }
+  }
+  excludedZero=rows.filter(r=>r.price!==null&&Number(r.price)===0).length;
+  rows=rows.filter(r=>r.price===null||Number(r.price)!==0).map(r=>({...r,price:r.price===null?null:Math.round(Number(r.price))}));
+  sheetUsed=sheetName;
+  if(!rows.length)throw new Error('Non riconosco giocatori validi. Controlla il foglio ROSE, i ruoli e i prezzi.');
+ }else{
+  const aliases={
+   team:['squadra','nomesquadra','team','teams','fantasquadra','squadrafantacalcio','nomeclub','club'],
+   position:['posizione','pos','rank','classifica','posto','position','posizionefinale'],
+   points:['punti','pt','punticlassifica','points','puntitotali','puntilega','punticampionato'],
+   fantasy:['fantapunti','fantascore','puntifatti','fp','fpt','pttotali','puntitotali','totaleff','fantasypoints'],
+   matchday:['giornata','giorn','matchday','turno','numgiornata','ngiornata'],
+   home:['squadracasa','squadradicasa','squadraincasa','casa','incasa','hometeam','home','squadra1','teamcasa','squadrahome','squadraospitante'],
+   away:['squadraospite','squadrafuori','squadratrasferta','squadraditrasferta','trasferta','fuoricasa','awayteam','away','squadra2','teamtrasferta'],
+   homeScore:['golcasa','risultatocasa','homescore','golhome'],
+   awayScore:['goltrasferta','risultatoospite','awayscore','golaway'],
+   result:['risultato','risultatofinale','score','risultatopartita']
+  };
+  const sheets=workbook.SheetNames.map(name=>({name,matrix:XLSX.utils.sheet_to_json(workbook.Sheets[name],{header:1,defval:'',blankrows:false})}));
+  const findCol=(header,key)=>header.findIndex(value=>aliases[key].some(a=>norm(value)===norm(a)||norm(value).startsWith(norm(a))));
+  const asText=value=>String(value??'').trim();
+  if(kind==='calendar'||kind==='results'){
+   for(const sh of sheets){
+    const matrix=sh.matrix;if(!matrix.length)continue;
+    for(let r=0;r<matrix.length;r++){
+     for(const base of [0,6]){
+      const heading=asText(matrix[r]?.[base]),match=heading.match(/(\d+)\s*[ª°º]?\s*giornata\s+lega/i);
+      if(!match)continue;
+      const matchday=Number(match[1]);
+      for(let rr=r+1;rr<matrix.length;rr++){
+       const next=asText(matrix[rr]?.[base]);
+       if(/\d+\s*[ª°º]?\s*giornata\s+lega/i.test(next))break;
+       const home=asText(matrix[rr]?.[base]),away=asText(matrix[rr]?.[base+3]);
+       if(!home||!away||home.toLowerCase()==='totale'||away.toLowerCase()==='totale')continue;
+       const rawScore=asText(matrix[rr]?.[base+4]),score=rawScore.match(/^(\d+)\s*[-:]\s*(\d+)$/);
+       const homeScore=score?Number(score[1]):null,awayScore=score?Number(score[2]):null;
+       if(kind==='results'&&(homeScore===null||awayScore===null))continue;
+       rows.push({matchday,home,away,homeScore,awayScore});
+      }
+     }
+    }
+    if(rows.length){sheetUsed=sh.name;break;}
+   }
+  }
+  if(!rows.length){
+   for(const sh of sheets){
+    const matrix=sh.matrix;if(!matrix.length)continue;
+    for(let hr=0;hr<Math.min(matrix.length,30);hr++){
+     const header=matrix[hr]||[];
+     if(kind==='standings'){
+      const ti=findCol(header,'team'),pi=findCol(header,'position'),pt=findCol(header,'points'),fi=findCol(header,'fantasy');
+      if(ti<0||pi<0||pt<0)continue;
+      const candidate=matrix.slice(hr+1).map(r=>({team:asText(r[ti]),position:parseNum(r[pi]),points:parseNum(r[pt]),fantasyPoints:fi>=0?(parseNum(r[fi])??0):0}))
+       .filter(r=>r.team&&r.team.toLowerCase()!=='totale'&&Number.isInteger(r.position)&&r.position>0&&r.points!==null);
+      if(candidate.length){rows=candidate;sheetUsed=sh.name;break;}
+     }else{
+      const mi=findCol(header,'matchday'),hi=findCol(header,'home'),ai=findCol(header,'away'),hsi=findCol(header,'homeScore'),asi=findCol(header,'awayScore'),ri=findCol(header,'result');
+      if(mi<0||hi<0||ai<0)continue;
+      const candidate=matrix.slice(hr+1).map(r=>{
+       let homeScore=hsi>=0?parseNum(r[hsi]):null,awayScore=asi>=0?parseNum(r[asi]):null;
+       if((homeScore===null||awayScore===null)&&ri>=0){
+        const m=asText(r[ri]).match(/(\d+(?:[.,]\d+)?)\s*[-:]\s*(\d+(?:[.,]\d+)?)/);
+        if(m){homeScore=parseNum(m[1]);awayScore=parseNum(m[2]);}
+       }
+       return{matchday:parseNum(r[mi]),home:asText(r[hi]),away:asText(r[ai]),homeScore,awayScore};
+      }).filter(r=>Number.isInteger(r.matchday)&&r.matchday>0&&r.home&&r.away&&(kind!=='results'||(r.homeScore!==null&&r.awayScore!==null)));
+      if(candidate.length){rows=candidate;sheetUsed=sh.name;break;}
+     }
+    }
+    if(rows.length)break;
+   }
+  }
+  if(!rows.length)throw new Error(kind==='standings'?'Non trovo una classifica valida: servono posizione, squadra e punti.':'Non trovo partite valide: servono giornata, casa e trasferta'+(kind==='results'?' e risultato.':'.'));
+ }
+ return{kind,rows,sheetUsed,excludedZero};
+}
+$('#files').addEventListener('change',async e=>{
+ const files=[...e.target.files];if(!files.length)return;
+ const status=$('#import-status');
+ if(!currentUser||!selectedLeague){status.textContent='Accedi e seleziona una lega da “La mia lega” prima di importare.';e.target.value='';return;}
+ if(!['owner','admin'].includes(currentRole)){status.textContent='Solo il proprietario o un amministratore può importare i dati.';e.target.value='';return;}
+ const override=$('#import-kind').value,prepared=[];
+ status.textContent='Analizzo '+files.length+' file…';
+ try{
+  for(const file of files){
+   const workbook=XLSX.read(await file.arrayBuffer(),{type:'array'});
+   const kind=detectImportKind(file,workbook,override);
+   if(!kind)throw new Error('Non riesco a riconoscere il tipo del file "'+file.name+'". Rinominalo con "rose", "classifica" o "calendario", oppure scegli il tipo manualmente.');
+   const parsed=parseImportWorkbook(workbook,kind);
+   prepared.push({...parsed,fileName:file.name});
+  }
+  const duplicates=prepared.map(x=>x.kind).filter((x,i,a)=>a.indexOf(x)!==i);
+  if(duplicates.length)throw new Error('Hai selezionato più file dello stesso tipo ('+[...new Set(duplicates)].join(', ')+'). Seleziona un solo file per ogni sezione.');
+  const labels={rosters:'Rose',standings:'Classifica',calendar:'Calendario',results:'Risultati'};
+  const preview=prepared.map(x=>x.rows.length+' '+(x.kind==='rosters'?'giocatori':x.kind==='standings'?'squadre': 'partite')+' · '+labels[x.kind]+' · '+safeText(x.fileName)+(x.excludedZero?' · '+x.excludedZero+' a costo zero esclusi':'')).join('\n');
+  const rosterWarning=prepared.some(x=>x.kind==='rosters')?'\n\nAttenzione: le rose attuali saranno sostituite con la fotografia contenuta nel file. Lo storico di acquisti, scambi, svincoli e plusvalenze resterà conservato e non verrà applicato una seconda volta.':'';
+  if(!confirm('ANTEPRIMA IMPORTAZIONE\n\n'+preview+rosterWarning+'\n\nConfermi l’aggiornamento?')){status.textContent='Importazione annullata. Nessun dato modificato.';return;}
+  const completed=[];
+  for(const item of prepared){
+   status.textContent='Importo '+labels[item.kind]+'…';
+   const result=await api('/api/leagues/'+selectedLeague+'/import',{method:'POST',body:JSON.stringify({kind:item.kind,rows:item.rows})});
+   completed.push(labels[item.kind]+': '+result.saved+' righe');
+  }
+  const excluded=prepared.reduce((sum,x)=>sum+x.excludedZero,0);
+  status.textContent='Aggiornamento completato! '+completed.join(' · ')+(excluded?' · '+excluded+' giocatori a costo zero esclusi':'');
+  if(prepared.some(x=>x.kind==='rosters'))await loadTeams();
+  const active=document.querySelector('[data-page].active')?.dataset.page||'dashboard';
+  showPage(active);
+ }catch(err){
+  status.textContent='Importazione non completata: '+err.message;
+ }
+ finally{e.target.value='';}
 });
 $('#make-invite').onclick=async()=>{
  if(!selectedLeague)return;const status=$('#invite-status');status.textContent='Creo il link…';
