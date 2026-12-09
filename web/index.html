@@ -559,6 +559,7 @@ function parseImportWorkbook(workbook,kind){
     if(!loanTo&&loanKey){
      const marker=String(r[loanKey]||'').trim(),flag=norm(marker);
      if(marker&&!['si','sì','yes','true','1','no','non','false','0'].includes(flag))loanTo=marker;
+     else if(['si','sì','yes','true','1'].includes(flag)&&!loanFromKey)throw new Error('Il foglio Rose indica '+String(r[playerKey]||'')+' come prestito ma non specifica la squadra che lo riceve.');
     }
     return{team,player:String(r[playerKey]||'').trim(),role:importRole(r[roleKey]),price:priceKey?parseNum(r[priceKey]):null,loanTo};
    }).filter(r=>r.team&&r.player&&['P','D','C','A'].includes(r.role));
@@ -583,8 +584,8 @@ function parseImportWorkbook(workbook,kind){
    if(!loanRaw.length)continue;
    const loanHeaders=Object.keys(loanRaw[0]||[]),loanFind=names=>loanHeaders.find(x=>names.includes(norm(x)));
    const lp=loanFind(['giocatore','nomegiocatore','calciatore','player']);
-   const from=loanFind(['da','squadradiproprieta','squadradiproprietaria','squadracedente','squadradiprovenienza','owner','ownerteam','loanfrom','prestato da']);
-   const to=loanFind(['a','squadraricevente','squadrautilizzatrice','destinatario','ricevente','borrower','loanedto','prestatoa']);
+   const from=loanFind(['da','squadradiproprieta','squadradiproprietaria','squadratitolare','squadracedente','squadradiprovenienza','owner','ownerteam','loanfrom','prestatoda']);
+   const to=loanFind(['a','squadraricevente','squadrautilizzatrice','squadradestinazione','squadrainprestito','destinazioneprestito','destinatario','ricevente','borrower','loanedto','prestatoa']);
    const genericTeam=loanFind(['squadra','nomesquadra','team']);
    const lr=loanFind(['ruolo','role']),lprice=loanFind(['prezzo','prezzoacquisto','crediti','costo','price']);
    if(!lp||(!to&&!genericTeam))continue;
@@ -594,8 +595,9 @@ function parseImportWorkbook(workbook,kind){
     let owner=source,loanTo=destination;
     if(!owner&&genericTeam){owner=String(item[genericTeam]||'').trim();loanTo=String((to&&item[to])||'').trim();}
     if(!owner||!loanTo)continue;
-    const existing=rows.find(x=>norm(x.player)===norm(player)&&(!source||norm(x.team)===norm(source)));
-    if(existing){existing.loanTo=loanTo;}
+    let existing=rows.find(x=>norm(x.player)===norm(player)&&(!source||norm(x.team)===norm(source)));
+    if(!existing)existing=rows.find(x=>norm(x.player)===norm(player));
+    if(existing){if(source)existing.team=source;existing.loanTo=loanTo;}
     else{
      const role=lr?importRole(item[lr]):'';
      if(!role)throw new Error('Nel foglio '+loanSheetName+' manca il ruolo di '+player+' e non riesco ad abbinarlo alla rosa principale.');
