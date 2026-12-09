@@ -25,6 +25,7 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
   async function loadRoster() {
     try {
       if (!selectedLeague) { pageError("Rose", new Error("Seleziona prima una lega.")); return; }
+      await fetchLeagueData();
       const data = await api("/api/leagues/" + selectedLeague + "/rosters");
       const all = (data.rows || []).filter(row => row.id);
       const old = q("#roster-team");
