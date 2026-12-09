@@ -34,7 +34,7 @@ try{
   await db.query(await readFile(new URL('./schema.sql',import.meta.url),'utf8'));
   server=spawn(process.execPath,['web/server/index.js'],{
     cwd:process.cwd(),
-    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin},
+    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin,STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:''},
     stdio:['ignore','pipe','pipe']
   });
   let ready=false,lastError='';
@@ -47,10 +47,18 @@ try{
   assert.ok(ready,'Server did not become healthy: '+lastError);
   const health=await ok('/api/health');
   assert.equal(health.database,'connected');
+  const billing=await ok('/api/billing/status');
+  assert.equal(billing.billingConfigured,false,'Payments must remain disabled without live Stripe credentials');
+  assert.equal(billing.aiConfigured,false,'AI must report unavailable without a provider key');
+  const invalidWebhook=await request('/api/webhooks/stripe',{method:'POST',body:{id:'evt_invalid',type:'customer.subscription.updated'}});
+  assert.equal(invalidWebhook.status,400,'Stripe webhook signatures must be verified');
+
 
   const testEmail='integration-'+Date.now()+'@example.test';
   const account=await ok('/api/register',{method:'POST',body:{email:testEmail,displayName:'Test Coach',password:'test-password-123'}});
   assert.equal(account.user.display_name,'Test Coach');
+  const blockedCoach=await request('/api/leagues/00000000-0000-0000-0000-000000000001/coach',{method:'POST',body:{question:'Analizza la rosa'}});
+  assert.equal(blockedCoach.status,403,'Free accounts must not access the Premium AI Coach');
   const missingOrigin=await request('/api/leagues',{method:'POST',body:{name:'Blocked',season:'2026/27'},originHeader:false});
   assert.equal(missingOrigin.status,403,'Production writes without Origin must be rejected');
 
