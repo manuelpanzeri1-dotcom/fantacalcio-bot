@@ -330,6 +330,90 @@ body{background:radial-gradient(ellipse at 2% 0%,#dcebd4 0,transparent 35%),radi
 .team-brand-row{display:flex;align-items:center;gap:12px;padding:13px;border-radius:16px;background:linear-gradient(110deg,#fff,#f7faf5);border:1px solid #e3ebe0;margin:7px 0}.team-brand-mark{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:15px;background:var(--brand);color:var(--kit);font-size:23px;border:3px solid #fff;box-shadow:0 4px 12px #203b2518}.team-brand-info{min-width:0;flex:1}.team-brand-info>strong{font-size:12px;color:#21392a}.team-kit-preview{display:flex;align-items:center;gap:4px;margin-top:7px}.team-kit-preview i{width:17px;height:17px;border-radius:5px;border:1px solid #17291f1a}.team-kit-preview span{font-size:8px;letter-spacing:.1em;color:#93a095;font-weight:900;margin-left:4px}.team-brand-actions{display:flex;flex-wrap:wrap;gap:6px}.team-brand-actions .btn{min-height:34px;padding:6px 9px;font-size:9px}
 @media(max-width:700px){.team-brand-row{gap:9px;padding:10px}.team-brand-mark{width:42px;height:42px;flex-basis:42px}.team-brand-actions{flex-direction:column}.team-brand-actions .btn{min-height:31px}}
 </style>
+<style id="fantahub-contrast-fix">
+/* Unify legacy light cards with the dark FantaHub palette and keep team/player names readable. */
+:root{--fh-text:#f5f8fc;--fh-muted:#b2c2d4;--fh-panel:#101e30;--fh-panel-2:#172b42;--fh-border:#354d68}
+body{background:#08111f!important;color:var(--fh-text)!important}
+#page-content .role-card,
+#page-content .tool,
+#page-content .standing-row,
+#page-content .fixture-card,
+#page-content .podium-card,
+#page-content .calendar-day,
+#page-content .team-item,
+#page-content .team-brand-row,
+#page-content .table-wrap,
+#page-content .empty{
+ background:linear-gradient(145deg,#172b42,#101b2c)!important;
+ color:var(--fh-text)!important;
+ border-color:#354d68!important;
+ box-shadow:0 10px 28px #0003!important
+}
+#page-content .role-body{background:#101b2c!important;color:var(--fh-text)!important}
+#page-content .role-title{border-bottom:1px solid #ffffff18!important}
+#page-content .role-title.P{background:linear-gradient(100deg,#55452a,#302b24)!important;color:#ffe4a8!important}
+#page-content .role-title.D{background:linear-gradient(100deg,#204a35,#183327)!important;color:#c9f4b4!important}
+#page-content .role-title.C{background:linear-gradient(100deg,#1d485b,#173446)!important;color:#bcecff!important}
+#page-content .role-title.A{background:linear-gradient(100deg,#572c3a,#39232f)!important;color:#ffc8d1!important}
+#page-content .player-name,
+#page-content .team-cell b,
+#page-content .team-cell span,
+#page-content .standing-score strong,
+#page-content .standing-fantasy strong,
+#page-content .tool strong,
+#page-content .podium-team b,
+#page-content .podium-points,
+#page-content .highlight-number,
+#page-content .match-team,
+#page-content .fixture-side b,
+#page-content .day-head strong,
+#page-content .team-brand-info>strong,
+#page-content .roster-player-main strong,
+#page-content .calendar-team strong,
+#page-content .radar-team-identity strong,
+#page-content .radar-power-team strong,
+#page-content .radar-scout-row>strong{color:#f5f8fc!important}
+#page-content .player-price,
+#page-content .standing-meta,
+#page-content .podium-points small,
+#page-content .highlight-number small,
+#page-content .day-head span,
+#page-content .match-number,
+#page-content .team-kit-preview span,
+#page-content .tool p,
+#page-content .roster-player-main small,
+#page-content .roster-price,
+#page-content .calendar-team small,
+#page-content .radar-side>small,
+#page-content .radar-power-team small,
+#page-content .radar-scout-row small{color:#b2c2d4!important}
+#page-content .standing-rank{background:#243c56!important;color:#c7f49c!important}
+#page-content .dot{background:#344a60!important;color:#e3edf8!important}
+#page-content .dot.W{background:#285b3c!important;color:#d1f6b6!important}
+#page-content .dot.D{background:#66522d!important;color:#ffe4a8!important}
+#page-content .dot.L{background:#67313c!important;color:#ffd0d7!important}
+#page-content .fixture-score,
+#page-content .match-score,
+#page-content .scorebox{background:#213a53!important;color:#d5f7ad!important;border:1px solid #45617c!important}
+#page-content .day-head{background:linear-gradient(100deg,#1d3852,#14273c)!important;color:#f5f8fc!important}
+#page-content .match-row{background:#101e30!important;color:#f5f8fc!important;border-color:#263e58!important}
+#page-content .table{color:#eef4fb!important}
+#page-content .table th{background:#1b3048!important;color:#b7c8da!important}
+#page-content .table td{color:#eef4fb!important;border-color:#2b4058!important}
+#page-content .toolbar .control,
+#page-content .field input,
+#page-content .field select,
+#page-content .field textarea{background:#0b1929!important;color:#f5f8fc!important;border-color:#3a526e!important}
+#page-content input::placeholder,
+#page-content textarea::placeholder{color:#8296ac!important;opacity:1}
+#page-content .team-brand-mark{border-color:#536b82!important}
+@media(max-width:700px){
+ body{background:#08111f!important}
+ #page-content .role-card,#page-content .tool,#page-content .standing-row,#page-content .fixture-card,
+ #page-content .podium-card,#page-content .calendar-day,#page-content .team-item,#page-content .team-brand-row,
+ #page-content .table-wrap,#page-content .empty{background:linear-gradient(145deg,#172b42,#101b2c)!important}
+}
+</style>
 </head>
 <body>
 <div class="shell">
