@@ -180,6 +180,10 @@ async function ensureSubscriptionTables(){
     event_type text NOT NULL,
     processed_at timestamptz NOT NULL DEFAULT now()
   )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.ai_global_daily_usage (
+    usage_date date PRIMARY KEY DEFAULT current_date,
+    request_count integer NOT NULL DEFAULT 0 CHECK(request_count>=0)
+  )`);
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.ai_daily_usage (
     user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
     usage_date date NOT NULL DEFAULT current_date,
@@ -1092,7 +1096,13 @@ async function route(req, res) {
       VALUES($1,current_date,1) ON CONFLICT(user_id,usage_date)
       DO UPDATE SET request_count=fantahub.ai_daily_usage.request_count+1
       WHERE fantahub.ai_daily_usage.request_count<20 RETURNING request_count`,[user.id]);
-    if(!quota.rowCount)return send(res,429,{error:'Hai raggiunto il limite di 20 richieste AI al giorno per questa lega. Il contatore si azzera a mezzanotte.'});
+    if(!quota.rowCount)return send(res,429,{error:'Hai raggiunto il limite di 20 richieste AI al giorno per account.'});
+    const globalLimit=Math.max(1,Math.min(5000,Number(process.env.FANTAHUB_AI_GLOBAL_DAILY_LIMIT)||100));
+    const globalQuota=await pool.query(`INSERT INTO fantahub.ai_global_daily_usage(usage_date,request_count)
+      VALUES(current_date,1) ON CONFLICT(usage_date)
+      DO UPDATE SET request_count=fantahub.ai_global_daily_usage.request_count+1
+      WHERE fantahub.ai_global_daily_usage.request_count<$1 RETURNING request_count`,[globalLimit]);
+    if(!globalQuota.rowCount){await pool.query('UPDATE fantahub.ai_daily_usage SET request_count=GREATEST(0,request_count-1) WHERE user_id=$1 AND usage_date=current_date',[user.id]);await pool.query('UPDATE fantahub.ai_global_daily_usage SET request_count=GREATEST(0,request_count-1) WHERE usage_date=current_date');return send(res,429,{error:'Il limite giornaliero globale del Coach AI è stato raggiunto. Riprova domani.'});}
     const [league,teams,rosters,standings,calendar]=await Promise.all([
       pool.query('SELECT name,season FROM fantahub.leagues WHERE id=$1',[leagueId]),
       pool.query('SELECT id,name FROM fantahub.teams WHERE league_id=$1 ORDER BY name',[leagueId]),
