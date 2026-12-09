@@ -482,9 +482,14 @@ async function route(req, res) {
     const prices=stripePrices(),amount=scope==='user'?prices.individual:prices.league;
     if(!Number.isInteger(amount)||amount<100||amount>50000)return send(res,503,{error:'Prezzo del piano non valido.'});
     const metadata={scope,plan_code:plan,user_id:scope==='user'?user.id:'',league_id:scope==='league'?leagueId:''};
+    const existingCustomer=await pool.query(`SELECT s.provider_customer_id FROM fantahub.subscriptions s
+      LEFT JOIN fantahub.leagues l ON l.id=s.league_id
+      WHERE s.provider='stripe' AND s.provider_customer_id IS NOT NULL
+      AND ((s.scope='user' AND s.user_id=$1) OR (s.scope='league' AND l.owner_id=$1))
+      ORDER BY s.created_at DESC LIMIT 1`,[user.id]);
     const params={
       mode:'subscription',success_url:appOrigin()+'/?billing=success',cancel_url:appOrigin()+'/?billing=cancelled',
-      customer_email:user.email,client_reference_id:user.id,
+      ...(existingCustomer.rowCount?{customer:existingCustomer.rows[0].provider_customer_id}:{customer_email:user.email}),client_reference_id:user.id,
       'line_items[0][price_data][currency]':'eur','line_items[0][price_data][unit_amount]':String(amount),
       'line_items[0][price_data][recurring][interval]':'month','line_items[0][price_data][product_data][name]':scope==='user'?'FantaHub Premium Individuale':'FantaHub Premium Lega',
       'subscription_data[metadata][scope]':metadata.scope,'subscription_data[metadata][plan_code]':metadata.plan_code,
