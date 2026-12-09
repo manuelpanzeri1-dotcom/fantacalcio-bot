@@ -238,7 +238,7 @@ async function ensureSubscriptionTables(){
     ('league_premium','advanced_ai',true),('league_premium','personal_analytics',true),('league_premium','trade_advisor',true),('league_premium','fantalegends',true),('league_premium','league_reports',true),
     ('complete_premium','advanced_ai',true),('complete_premium','personal_analytics',true),('complete_premium','trade_advisor',true),('complete_premium','fantalegends',true),('complete_premium','league_reports',true)
     ON CONFLICT(plan_code,feature_code) DO NOTHING`);
-  // One-time repair of the known Fantafulcho import: roles and reciprocal loans.
+  // One-time repair of confirmed Fantafulcho roles and roster ownership.
   await pool.query('CREATE TABLE IF NOT EXISTS fantahub.app_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
   const rosterMigration=await pool.connect();
   try{
@@ -252,32 +252,8 @@ async function ensureSubscriptionTables(){
           ('skorupski','P'),('terracciano','P'),('fazzini','C'),('alajbegovic','C'),('theate','D'),('marcandalli','D')
         ) AS m(player_name,role)
         WHERE lower(l.name)='fantafulcho' AND re.team_id=t.id AND lower(trim(re.player_name))=m.player_name`);
-      await rosterMigration.query(`UPDATE fantahub.roster_entries re SET loan_to_team_id=borrower_team.id,role=m.role
-        FROM fantahub.leagues l
-        JOIN fantahub.teams owner_team ON owner_team.league_id=l.id
-        JOIN fantahub.teams borrower_team ON borrower_team.league_id=l.id
-        CROSS JOIN (VALUES
-          ('skorupski','Pelati FC','AL KAGOT FC','P'),
-          ('terracciano','AL KAGOT FC','Pelati FC','P'),
-          ('fazzini','Pelati FC','AL KAGOT FC','C'),
-          ('alajbegovic','AL KAGOT FC','Pelati FC','C')
-        ) AS m(player_name,owner_name,borrower_name,role)
-        WHERE lower(l.name)='fantafulcho' AND lower(owner_team.name)=lower(m.owner_name)
-          AND lower(borrower_team.name)=lower(m.borrower_name) AND re.team_id=owner_team.id
-          AND lower(trim(re.player_name))=m.player_name`);
-      await rosterMigration.query(`DELETE FROM fantahub.roster_entries duplicate
-        USING fantahub.leagues l, fantahub.teams owner_team, fantahub.teams borrower_team,
-        (VALUES
-          ('skorupski','Pelati FC','AL KAGOT FC'),
-          ('terracciano','AL KAGOT FC','Pelati FC'),
-          ('fazzini','Pelati FC','AL KAGOT FC'),
-          ('alajbegovic','AL KAGOT FC','Pelati FC')
-        ) AS m(player_name,owner_name,borrower_name)
-        WHERE lower(l.name)='fantafulcho' AND owner_team.league_id=l.id AND borrower_team.league_id=l.id
-          AND lower(owner_team.name)=lower(m.owner_name) AND lower(borrower_team.name)=lower(m.borrower_name)
-          AND duplicate.team_id=borrower_team.id AND lower(trim(duplicate.player_name))=m.player_name
-          AND EXISTS(SELECT 1 FROM fantahub.roster_entries canonical WHERE canonical.team_id=owner_team.id
-            AND lower(trim(canonical.player_name))=m.player_name AND canonical.loan_to_team_id=borrower_team.id)`);
+      // Only remove Theate/Marcandalli duplicates whose correct owner was explicitly confirmed.
+      // Other duplicate zero-price rows stay editable until an administrator selects "In prestito DA".
       await rosterMigration.query(`DELETE FROM fantahub.roster_entries duplicate
         USING fantahub.leagues l, fantahub.teams correct_team, fantahub.teams other_team,
         (VALUES ('theate','Super Barciolona'),('marcandalli','Cacca Italiana FC')) AS m(player_name,owner_name)
