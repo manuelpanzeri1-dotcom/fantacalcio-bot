@@ -260,7 +260,7 @@ async function sendAccountEmail(to,subject,html){
     const match=rawFrom.match(/^\s*(.*?)\s*<([^<>]+)>\s*$/);
     const fromEmail=(match?match[2]:rawFrom).trim();
     const fromName=(match&&match[1].trim().replace(/^["']|["']$/g,''))||'FantaHub';
-    const textPart=String(html).replace(/<\\/(p|div|h[1-6]|li|br)>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\\s+/g,' ').trim();
+    const textPart=String(html).replace(/<\/(p|div|h[1-6]|li|br)>/gi,' ').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\s+/g,' ').trim();
     const response=await fetch('https://api.mailjet.com/v3.1/send',{
       method:'POST',
       headers:{authorization:'Basic '+Buffer.from(process.env.MAILJET_API_KEY+':'+process.env.MAILJET_SECRET_KEY).toString('base64'),'content-type':'application/json'},
