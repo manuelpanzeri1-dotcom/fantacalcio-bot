@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: fantahub
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: node web/server/index.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FANTAHUB_DATABASE_URL
+        sync: false
