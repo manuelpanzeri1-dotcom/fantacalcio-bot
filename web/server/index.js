@@ -7,6 +7,7 @@ const PORT = Number(process.env.PORT || process.env.FANTAHUB_PORT || 3100);
 const DATABASE_URL = process.env.FANTAHUB_DATABASE_URL || process.env.DATABASE_URL;
 const APP_ORIGIN = process.env.FANTAHUB_APP_ORIGIN || '';
 const freeLaunchOpen = () => process.env.FANTAHUB_FREE_LAUNCH !== 'false';
+const promoAdmin = user => (process.env.FANTAHUB_ADMIN_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean).includes(String(user?.email||'').toLowerCase());
 const pool = DATABASE_URL ? new Pool({ connectionString: DATABASE_URL, ssl: process.env.PGSSL === 'require' ? { rejectUnauthorized: false } : undefined, max: 5 }) : null;
 const SESSION_DAYS = 14;
 const MAX_BODY = 2 * 1024 * 1024;
@@ -30,6 +31,20 @@ async function ensureInviteTable(){
 async function ensureDataSchema(){
   await pool.query('ALTER TABLE fantahub.users ADD COLUMN IF NOT EXISTS email_verified_at timestamptz');
   await pool.query('ALTER TABLE fantahub.users ADD COLUMN IF NOT EXISTS launch_access_until timestamptz');
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.premium_codes (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), token_hash text NOT NULL UNIQUE,
+    label text NOT NULL DEFAULT '', duration_months integer NOT NULL CHECK(duration_months BETWEEN 1 AND 24),
+    max_uses integer NOT NULL CHECK(max_uses BETWEEN 1 AND 500), uses_count integer NOT NULL DEFAULT 0 CHECK(uses_count>=0),
+    expires_at timestamptz, revoked_at timestamptz,
+    created_by uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE RESTRICT, created_at timestamptz NOT NULL DEFAULT now()
+  )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.premium_code_redemptions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(), code_id uuid NOT NULL REFERENCES fantahub.premium_codes(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    subscription_id uuid NOT NULL REFERENCES fantahub.subscriptions(id) ON DELETE CASCADE,
+    granted_until timestamptz NOT NULL, redeemed_at timestamptz NOT NULL DEFAULT now(), UNIQUE(code_id,user_id)
+  )`);
+  await pool.query('CREATE INDEX IF NOT EXISTS premium_code_redemptions_user_idx ON fantahub.premium_code_redemptions(user_id,granted_until)');
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.account_tokens (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
@@ -277,7 +292,7 @@ async function hasPremium(userId,leagueId){
   const codes=r.rows.map(x=>x.plan_code),completeForMember=codes.includes('complete_premium');
   const completeForLeague=!!leagueId&&r.rows.some(x=>x.plan_code==='complete_premium'&&x.league_id===leagueId);
   const launchAccess=launch.rowCount>0;
-  return {individual:launchAccess||completeForMember||codes.includes('individual_premium'),league:!!leagueId&&(launchAccess||r.rows.some(x=>x.league_id===leagueId&&['league_premium','complete_premium'].includes(x.plan_code))),complete:completeForLeague,launchAccess,launchAccessUntil:launch.rows[0]?.launch_access_until||null,active:codes};
+  return {individual:launchAccess||completeForMember||codes.includes('individual_premium'),league:!!leagueId&&(launchAccess||completeForMember||r.rows.some(x=>x.league_id===leagueId&&['league_premium','complete_premium'].includes(x.plan_code))),complete:completeForLeague||completeForMember,launchAccess,launchAccessUntil:launch.rows[0]?.launch_access_until||null,active:codes};
 }
 async function syncCompleteSubscriptionQuantity(leagueId){
   if(!stripeSecret())return;
@@ -493,6 +508,55 @@ async function route(req, res) {
     return send(res,200,{ok:true,message:'Ti abbiamo inviato una nuova email di verifica.'});
   }
 
+  const promoCodeRoute=url.pathname.match(/^\/api\/premium-codes(?:\/([0-9a-f-]+))?$/i);
+  if(promoCodeRoute){
+    if(req.method==='GET'){
+      if(!promoAdmin(user))return send(res,403,{error:'Solo il gestore FantaHub può amministrare i codici Premium.'});
+      const rows=await pool.query(`SELECT c.id,c.label,c.duration_months,c.max_uses,c.uses_count,c.expires_at,c.revoked_at,c.created_at,
+        (SELECT count(*)::int FROM fantahub.premium_code_redemptions r WHERE r.code_id=c.id) AS redeemed
+        FROM fantahub.premium_codes c ORDER BY c.created_at DESC LIMIT 100`);
+      return send(res,200,{codes:rows.rows});
+    }
+    if(req.method==='POST'){
+      if(!promoAdmin(user))return send(res,403,{error:'Solo il gestore FantaHub può creare codici Premium.'});
+      const months=Number(body.months),maxUses=Number(body.maxUses),expiryDays=Number(body.expiryDays||90),label=String(body.label||'').trim().slice(0,80);
+      if(!Number.isInteger(months)||months<1||months>24||!Number.isInteger(maxUses)||maxUses<1||maxUses>500||!Number.isInteger(expiryDays)||expiryDays<1||expiryDays>365)return send(res,400,{error:'Durata, numero di utilizzi o scadenza del codice non validi.'});
+      const token='FH-'+crypto.randomBytes(5).toString('hex').toUpperCase()+'-'+crypto.randomBytes(3).toString('hex').toUpperCase();
+      const saved=await pool.query(`INSERT INTO fantahub.premium_codes(token_hash,label,duration_months,max_uses,expires_at,created_by)
+        VALUES($1,$2,$3,$4,now()+($5::text||' days')::interval,$6)
+        RETURNING id,label,duration_months,max_uses,uses_count,expires_at,created_at`,[hash(token),label,months,maxUses,expiryDays,user.id]);
+      return send(res,201,{code:{...saved.rows[0],token}});
+    }
+    if(req.method==='DELETE'&&promoCodeRoute[1]){
+      if(!promoAdmin(user))return send(res,403,{error:'Solo il gestore FantaHub può disattivare codici Premium.'});
+      const r=await pool.query('UPDATE fantahub.premium_codes SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL RETURNING id',[promoCodeRoute[1]]);
+      if(!r.rowCount)return send(res,404,{error:'Codice non trovato o già disattivato.'});
+      return send(res,200,{ok:true});
+    }
+  }
+  if(req.method==='POST'&&url.pathname==='/api/premium-codes/redeem'){
+    if(limited('premium-code:'+user.id,8))return send(res,429,{error:'Hai provato troppi codici. Riprova più tardi.'});
+    const token=String(body.code||'').trim().toUpperCase().replace(/\\s+/g,'');
+    if(!/^FH-[A-F0-9]{10}-[A-F0-9]{6}$/.test(token))return send(res,400,{error:'Inserisci un codice FantaHub valido.'});
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      const code=await client.query('SELECT * FROM fantahub.premium_codes WHERE token_hash=$1 FOR UPDATE',[hash(token)]);
+      if(!code.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Codice non riconosciuto.'});}
+      const item=code.rows[0];
+      if(item.revoked_at||(item.expires_at&&new Date(item.expires_at)<=new Date())||Number(item.uses_count)>=Number(item.max_uses)){await client.query('ROLLBACK');return send(res,410,{error:'Questo codice è scaduto, disattivato o ha esaurito gli utilizzi.'});}
+      const prior=await client.query('SELECT 1 FROM fantahub.premium_code_redemptions WHERE code_id=$1 AND user_id=$2',[item.id,user.id]);
+      if(prior.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già utilizzato questo codice sul tuo account.'});}
+      const sub=await client.query(`INSERT INTO fantahub.subscriptions(scope,user_id,plan_code,status,starts_at,ends_at,provider,provider_reference)
+        VALUES('user',$1,'complete_premium','active',now(),now()+($2::text||' months')::interval,'promo_code',$3) RETURNING id,ends_at`,[user.id,item.duration_months,item.id]);
+      await client.query('INSERT INTO fantahub.premium_code_redemptions(code_id,user_id,subscription_id,granted_until) VALUES($1,$2,$3,$4)',[item.id,user.id,sub.rows[0].id,sub.rows[0].ends_at]);
+      await client.query('UPDATE fantahub.premium_codes SET uses_count=uses_count+1 WHERE id=$1',[item.id]);
+      await client.query('COMMIT');
+      return send(res,200,{ok:true,premium:true,endsAt:sub.rows[0].ends_at,message:'Codice riscattato! FantaHub Premium è attivo fino al '+new Date(sub.rows[0].ends_at).toLocaleDateString('it-IT')+'.'});
+    }catch(error){await client.query('ROLLBACK');if(error.code==='23505')return send(res,409,{error:'Hai già utilizzato questo codice.'});throw error;}
+    finally{client.release();}
+  }
+
   if(req.method==='GET'&&url.pathname==='/api/billing/status'){
     const leagueId=String(url.searchParams.get('leagueId')||'');
     if(leagueId){const m=await pool.query('SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);if(!m.rowCount)return send(res,404,{error:'Lega non trovata.'});}
@@ -501,7 +565,7 @@ async function route(req, res) {
       WHERE (scope='user' AND user_id=$1) OR (scope='league' AND league_id=$2) ORDER BY created_at DESC LIMIT 10`,[user.id,leagueId||null]);
     const customer=await pool.query(`SELECT s.provider_customer_id FROM fantahub.subscriptions s LEFT JOIN fantahub.leagues l ON l.id=s.league_id WHERE s.provider='stripe'
       AND ((s.scope='user' AND s.user_id=$1) OR (s.scope='league' AND s.league_id=$2 AND l.owner_id=$1)) AND s.provider_customer_id IS NOT NULL ORDER BY s.created_at DESC LIMIT 1`,[user.id,leagueId||null]);
-    const prices=stripePrices(),participantCount=leagueId?Number((await pool.query('SELECT count(*)::int AS count FROM fantahub.league_members WHERE league_id=$1',[leagueId])).rows[0]?.count||0):0;return send(res,200,{...access,freeLaunchOpen:freeLaunchOpen(),subscriptions:subs.rows,participantCount,portalAvailable:!!customer.rowCount,billingConfigured:!freeLaunchOpen()&&!!stripeSecret()&&!!stripeWebhookSecret()&&!!process.env.FANTAHUB_LEGAL_NAME&&!!process.env.FANTAHUB_PRIVACY_EMAIL&&!!process.env.FANTAHUB_LEGAL_ADDRESS&&!!process.env.FANTAHUB_TERMS_URL&&!!process.env.FANTAHUB_PRIVACY_URL,aiConfigured:!!process.env.OPENAI_API_KEY,prices:{individual:prices.individual,league:prices.league,completePerParticipant:prices.completePerParticipant,completeTotalCents:participantCount*prices.completePerParticipant},legal:{termsUrl:process.env.FANTAHUB_TERMS_URL||'',privacyUrl:process.env.FANTAHUB_PRIVACY_URL||''}});
+    const prices=stripePrices(),participantCount=leagueId?Number((await pool.query('SELECT count(*)::int AS count FROM fantahub.league_members WHERE league_id=$1',[leagueId])).rows[0]?.count||0):0;return send(res,200,{...access,promoAdmin:promoAdmin(user),freeLaunchOpen:freeLaunchOpen(),subscriptions:subs.rows,participantCount,portalAvailable:!!customer.rowCount,billingConfigured:!freeLaunchOpen()&&!!stripeSecret()&&!!stripeWebhookSecret()&&!!process.env.FANTAHUB_LEGAL_NAME&&!!process.env.FANTAHUB_PRIVACY_EMAIL&&!!process.env.FANTAHUB_LEGAL_ADDRESS&&!!process.env.FANTAHUB_TERMS_URL&&!!process.env.FANTAHUB_PRIVACY_URL,aiConfigured:!!process.env.OPENAI_API_KEY,prices:{individual:prices.individual,league:prices.league,completePerParticipant:prices.completePerParticipant,completeTotalCents:participantCount*prices.completePerParticipant},legal:{termsUrl:process.env.FANTAHUB_TERMS_URL||'',privacyUrl:process.env.FANTAHUB_PRIVACY_URL||''}});
   }
   if(req.method==='POST'&&url.pathname==='/api/billing/checkout'){
     if(freeLaunchOpen())return send(res,403,{error:'Durante il lancio non ci sono pagamenti: tutte le funzioni sono gratuite per gli account registrati nel periodo promozionale.'});
