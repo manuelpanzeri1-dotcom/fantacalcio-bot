@@ -237,6 +237,10 @@ CREATE TABLE IF NOT EXISTS fantahub.billing_events (
   event_type text NOT NULL,
   processed_at timestamptz NOT NULL DEFAULT now()
 );
+CREATE TABLE IF NOT EXISTS fantahub.ai_global_daily_usage (
+  usage_date date PRIMARY KEY DEFAULT current_date,
+  request_count integer NOT NULL DEFAULT 0 CHECK(request_count>=0)
+);
 CREATE TABLE IF NOT EXISTS fantahub.ai_daily_usage (
   user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
   usage_date date NOT NULL DEFAULT current_date,
