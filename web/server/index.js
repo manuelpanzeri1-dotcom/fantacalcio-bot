@@ -639,6 +639,29 @@ async function route(req, res) {
       finally{client.release();}
     }
   }
+  const membersMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/members(?:\/([0-9a-f-]+))?$/i);
+  if(membersMatch){
+    const leagueId=membersMatch[1],targetUser=membersMatch[2]||null;
+    const current=await pool.query('SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!current.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    if(!['owner','admin'].includes(current.rows[0].role))return send(res,403,{error:'Solo proprietario e amministratori possono vedere i ruoli.'});
+    if(req.method==='GET'&&!targetUser){
+      const r=await pool.query(`SELECT lm.user_id,lm.role,lm.created_at,COALESCE(lp.nickname,u.display_name) AS display_name
+        FROM fantahub.league_members lm JOIN fantahub.users u ON u.id=lm.user_id
+        LEFT JOIN fantahub.legends_profiles lp ON lp.league_id=lm.league_id AND lp.user_id=lm.user_id
+        WHERE lm.league_id=$1 ORDER BY CASE lm.role WHEN 'owner' THEN 1 WHEN 'admin' THEN 2 ELSE 3 END,display_name`,[leagueId]);
+      return send(res,200,{members:r.rows});
+    }
+    if(req.method==='PATCH'&&targetUser){
+      if(current.rows[0].role!=='owner')return send(res,403,{error:'Solo il proprietario può assegnare o revocare il ruolo amministratore.'});
+      const role=String(body.role||'');
+      if(!['admin','member'].includes(role))return send(res,400,{error:'Il ruolo può essere amministratore o partecipante.'});
+      if(targetUser===user.id)return send(res,400,{error:'Non puoi modificare il tuo ruolo di proprietario.'});
+      const r=await pool.query(`UPDATE fantahub.league_members SET role=$1 WHERE league_id=$2 AND user_id=$3 AND role<>'owner' RETURNING user_id,role`,[role,leagueId,targetUser]);
+      if(!r.rowCount)return send(res,404,{error:'Partecipante non trovato.'});
+      return send(res,200,{member:r.rows[0]});
+    }
+  }
   const teamsMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/teams$/i);
   if(teamsMatch) {
     const leagueId=teamsMatch[1];
