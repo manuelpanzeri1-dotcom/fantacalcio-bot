@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
+import vm from 'node:vm';
 import { spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { Pool } from 'pg';
@@ -48,6 +49,18 @@ try{
     await sleep(250);
   }
   assert.ok(ready,'Server did not become healthy: '+lastError);
+  const pageResponse=await fetch(origin+'/');
+  assert.equal(pageResponse.status,200,'Frontend must load');
+  const pageHtml=await pageResponse.text();
+  assert.ok(pageHtml.includes('/command-center.js')&&pageHtml.includes('/command-center.css'),'Frontend must include the Command Center assets');
+  const commandResponse=await fetch(origin+'/command-center.js');
+  assert.equal(commandResponse.status,200,'Command Center JavaScript asset must be served');
+  const commandSource=await commandResponse.text();
+  assert.ok(commandSource.includes('loadRadarPage')&&commandSource.includes('loadRoster'),'Command Center must expose the new pages');
+  assert.doesNotThrow(()=>new vm.Script(commandSource),'Command Center JavaScript must be syntactically valid');
+  const styleResponse=await fetch(origin+'/command-center.css');
+  assert.equal(styleResponse.status,200,'Command Center stylesheet must be served');
+  assert.ok((await styleResponse.text()).includes('.radar-hero'),'Command Center stylesheet must include FantaRadar styles');
   const health=await ok('/api/health');
   assert.equal(health.database,'connected');
   const marketColumns=await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='transactions' AND column_name IN ('purchase_price_at_sale','profit')");
