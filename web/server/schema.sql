@@ -56,7 +56,7 @@ CREATE TABLE IF NOT EXISTS fantahub.roster_entries (
   team_id uuid NOT NULL REFERENCES fantahub.teams(id) ON DELETE CASCADE,
   player_name text NOT NULL,
   role text NOT NULL CHECK (role IN ('P','D','C','A')),
-  purchase_price numeric(10,2),
+  purchase_price numeric(10,0),
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(team_id, player_name)
 );
@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS fantahub.transactions (
   team_from_id uuid REFERENCES fantahub.teams(id) ON DELETE SET NULL,
   team_to_id uuid REFERENCES fantahub.teams(id) ON DELETE SET NULL,
   player_name text NOT NULL,
-  credits numeric(10,2) NOT NULL DEFAULT 0,
+  credits numeric(10,0) NOT NULL DEFAULT 0,
   kind text NOT NULL DEFAULT 'scambio' CHECK(kind IN ('scambio','acquisto','svincolo','plusvalenza')),
   confirmed boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now()
