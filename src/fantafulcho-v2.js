@@ -1,3 +1,4 @@
+import { buildFormation } from "./formation.js";
 const AI_DAILY_LIMIT = 20;
 
 export async function ensureV2Schema(pool) {
@@ -268,7 +269,7 @@ async function loadLeagueContext(pool) {
   return ("STAGIONE: "+(active.rows[0].name||"attiva")+"\nFORMATO: Fantacalcio Classic. Gli unici ruoli ammessi sono P, D, C, A. Nessun sottoruolo fantacalcistico.\n\nCLASSIFICA:\n"+(table||"Non disponibile")+"\n\nULTIMI RISULTATI:\n"+(recent||"Non disponibili")+"\n\nULTIMI SNAPSHOT ROSE:\n"+(rosterText||"Rose non importate o snapshot assenti.")).slice(0,18000);
 }
 
-async function askAI(pool,userJid,question,context="") {
+async function askAI(pool,userJid,question,context="",maxTokens=700) {
   const key=(process.env.AI_API_KEY||process.env.GROQ_API_KEY||"").trim();
   if(!key) return "🤖 AI non ancora attiva: manca AI_API_KEY (oppure GROQ_API_KEY) nelle variabili del servizio. Tutte le altre funzioni restano disponibili.";
   const usage=await pool.query(`
@@ -287,7 +288,7 @@ async function askAI(pool,userJid,question,context="") {
   const model=process.env.AI_MODEL||"openai/gpt-oss-120b";
   try {
     const response=await fetch(endpoint,{method:"POST",headers:{"Authorization":`Bearer ${key}`,"Content-Type":"application/json"},
-      body:JSON.stringify({model,temperature:0.4,max_tokens:700,messages:[
+      body:JSON.stringify({model,temperature:0.4,max_tokens:maxTokens,messages:[
         {role:"system",content:"Sei l'assistente ufficiale di Fantafulcho. Rispondi in italiano. La lega usa il formato Fantacalcio Classic: considera esclusivamente P, D, C, A. È vietato inventare sottoruoli come terzino, centrale, mediano, ala o punta e considerarli ruoli fantacalcistici. Quando analizzi una rosa, inizia dai conteggi P/D/C/A e dalla copertura numerica; segnala i ruoli non riconosciuti. Non attribuire qualità, titolarità, voti, quotazioni, infortuni o statistiche ai calciatori senza dati aggiornati verificabili. Il contesto fornito è la fonte primaria per rose, classifica e risultati. Specifica quando uno snapshot è vecchio o mancante. Distingui fatti, stime e opinioni. Se la domanda è generale, rispondi normalmente."},
         {role:"user",content:`Contesto verificato della lega:\n${context||"Non disponibile"}\n\nRichiesta:\n${question}`}
       ]}),signal:AbortSignal.timeout(25000)});
@@ -367,7 +368,11 @@ async function suggestTradePlayer(pool,mittente,testo) {
     "Analizza questa rosa e suggerisci quale giocatore o quali 2 giocatori sarebbe più sensato mettere sul mercato per uno scambio. Parti dai conteggi P/D/C/A e dalla copertura numerica. Individua eventuali reparti in sovrabbondanza e non indebolire reparti già corti. Per ogni candidato spiega perché potrebbe essere cedibile e quale ruolo/reparto cercare in cambio. Non inventare titolarità, rendimento, quotazioni, infortuni o statistiche: con i soli dati di rosa puoi fare una prima valutazione strutturale, non una valutazione assoluta del valore del calciatore. Se i dati non bastano, dillo.\nSquadra: "+roster.team.name+"\n"+tradeRosterPrompt(roster), "");
 }
 
-export async function handleV2Command({pool,mittente,testo,comando}) {
+export async function handleV2Command({pool,mittente,testo,comando,mittentiPossibili=[]}) {
+
+  if(comando==="!formazione"||comando.startsWith("!formazione ")) {
+    return buildFormation({pool,mittente,testo,mittentiPossibili,askAI,normalizeRole:normalizeClassicRole});
+  }
 
   if(comando==="!valutascambio"||comando.startsWith("!valutascambio ")) {
     if(comando==="!valutascambio") return "Usa: !valutascambio Squadra 1: Giocatore A | Squadra 2: Giocatore B";
