@@ -249,9 +249,27 @@ const readBody = req => new Promise((resolve, reject) => {
   req.on('end', () => { try { resolve(raw ? JSON.parse(raw) : {}); } catch { reject(new Error('INVALID_JSON')); } });
   req.on('error', reject);
 });
-const emailReady=()=>!!process.env.RESEND_API_KEY&&!!process.env.FANTAHUB_EMAIL_FROM;
+const emailReady=()=>!!process.env.FANTAHUB_EMAIL_FROM&&(
+  (!!process.env.MAILJET_API_KEY&&!!process.env.MAILJET_SECRET_KEY)||!!process.env.RESEND_API_KEY
+);
 async function sendAccountEmail(to,subject,html){
   if(!emailReady())return false;
+  // Mailjet è il provider preferito; Resend resta disponibile come fallback.
+  if(process.env.MAILJET_API_KEY&&process.env.MAILJET_SECRET_KEY){
+    const rawFrom=String(process.env.FANTAHUB_EMAIL_FROM||'').trim();
+    const match=rawFrom.match(/^\s*(.*?)\s*<([^<>]+)>\s*$/);
+    const fromEmail=(match?match[2]:rawFrom).trim();
+    const fromName=(match&&match[1].trim().replace(/^["']|["']$/g,''))||'FantaHub';
+    const textPart=String(html).replace(/<\/(p|div|h[1-6]|li|br)>/gi,'\\n').replace(/<[^>]*>/g,' ').replace(/&nbsp;/g,' ').replace(/&amp;/g,'&').replace(/\\s+/g,' ').trim();
+    const response=await fetch('https://api.mailjet.com/v3.1/send',{
+      method:'POST',
+      headers:{authorization:'Basic '+Buffer.from(process.env.MAILJET_API_KEY+':'+process.env.MAILJET_SECRET_KEY).toString('base64'),'content-type':'application/json'},
+      body:JSON.stringify({Messages:[{From:{Email:fromEmail,Name:fromName},To:[{Email:to}],Subject:subject,HTMLPart:html,TextPart:textPart}]})
+    });
+    let result={};try{result=await response.json();}catch{}
+    if(!response.ok||result.Messages?.[0]?.Status!=='success')throw new Error('Invio email non riuscito.');
+    return true;
+  }
   const response=await fetch('https://api.resend.com/emails',{method:'POST',headers:{authorization:'Bearer '+process.env.RESEND_API_KEY,'content-type':'application/json'},body:JSON.stringify({from:process.env.FANTAHUB_EMAIL_FROM,to:[to],subject,html})});
   if(!response.ok)throw new Error('Invio email non riuscito.');
   return true;
