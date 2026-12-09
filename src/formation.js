@@ -153,9 +153,11 @@ export async function buildFormation({ pool, mittente, testo, mittentiPossibili 
     "Gli 11 titolari devono essere esattamente 1 P e i numeri D/C/A del modulo. I reparti devono sommare a 10 giocatori di movimento. Se dati insufficienti: {\"insufficient_data\":true,\"reason\":\"...\",\"missing\":[\"...\"],\"source_ids\":[1]}."
   ].join("\n");
   const ai = await askAI(pool,mittente,prompt,context,3600);
-  const raw = String(ai).replace(/^🤖 FANTAFULCHO AI\s*/i,"").trim();
+  const aiText = String(ai || "").trim();
+  if (!aiText || aiText.startsWith("⚠️") || aiText.startsWith("⏳") || aiText.startsWith("🤖 AI")) return aiText || "Il servizio AI non ha restituito una risposta. Nessuna formazione inviata.";
+  const raw = aiText.replace(/^🤖 FANTAFULCHO AI\s*/i,"").trim();
   const a = raw.indexOf("{"), b = raw.lastIndexOf("}");
-  if (a < 0 || b <= a) return "L'AI non ha prodotto una formazione verificabile. Nessuna formazione inviata.";
+  if (a < 0 || b <= a) return "⚠️ La risposta AI non rispetta il formato dati richiesto. Nessuna formazione inviata. Riprova tra poco: non verranno schierati giocatori senza verifica.";
   let out;
   try { out = JSON.parse(raw.slice(a,b+1)); } catch { return "La risposta AI non ha superato i controlli. Nessuna formazione inviata."; }
   if (out.insufficient_data) {
