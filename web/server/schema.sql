@@ -73,6 +73,7 @@ CREATE TABLE IF NOT EXISTS fantahub.roster_entries (
   player_name text NOT NULL,
   role text NOT NULL CHECK (role IN ('P','D','C','A')),
   purchase_price numeric(10,0),
+  loan_to_team_id uuid REFERENCES fantahub.teams(id) ON DELETE SET NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(team_id, player_name)
 );
