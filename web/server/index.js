@@ -226,8 +226,10 @@ const stripePrices = () => ({
   individual: Number(process.env.FANTAHUB_INDIVIDUAL_PRICE_CENTS || 299),
   league: Number(process.env.FANTAHUB_LEAGUE_PRICE_CENTS || 599)
 });
-async function stripeApi(path,params){
-  const response=await fetch('https://api.stripe.com/v1'+path,{method:'POST',headers:{authorization:'Bearer '+stripeSecret(),'content-type':'application/x-www-form-urlencoded'},body:new URLSearchParams(params)});
+async function stripeApi(path,params,idempotencyKey){
+  const headers={authorization:'Bearer '+stripeSecret(),'content-type':'application/x-www-form-urlencoded'};
+  if(idempotencyKey)headers['idempotency-key']=idempotencyKey;
+  const response=await fetch('https://api.stripe.com/v1'+path,{method:'POST',headers,body:new URLSearchParams(params)});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error?.message||'Servizio pagamenti momentaneamente non disponibile.');
   return data;
@@ -252,7 +254,7 @@ async function readRaw(req){
   for await(const chunk of req){size+=chunk.length;if(size>MAX_BODY)throw new Error('BODY_TOO_LARGE');chunks.push(chunk);}
   return Buffer.concat(chunks);
 }
-async function processStripeEvent(event){
+async function processStripeEvent(event,db=pool){
   const object=event.data?.object||{},metadata=object.metadata||{};
   if(event.type==='customer.subscription.created'||event.type==='customer.subscription.updated'||event.type==='customer.subscription.deleted'){
     const scope=metadata.scope,plan=metadata.plan_code,userId=metadata.user_id||null,leagueId=metadata.league_id||null;
@@ -260,17 +262,17 @@ async function processStripeEvent(event){
     if((scope==='user'&&!userId)||(scope==='league'&&!leagueId))return;
     const status=event.type==='customer.subscription.deleted'?'cancelled':(object.status==='active'?'active':object.status==='past_due'?'past_due':object.status==='canceled'?'cancelled':'inactive');
     const periodEnd=object.current_period_end?new Date(object.current_period_end*1000):null;
-    await pool.query(`INSERT INTO fantahub.subscriptions(scope,user_id,league_id,plan_code,status,starts_at,ends_at,provider,provider_reference,provider_customer_id,provider_subscription_id,provider_price_id,cancel_at_period_end)
+    await db.query(`INSERT INTO fantahub.subscriptions(scope,user_id,league_id,plan_code,status,starts_at,ends_at,provider,provider_reference,provider_customer_id,provider_subscription_id,provider_price_id,cancel_at_period_end)
       VALUES($1,$2,$3,$4,$5,COALESCE(to_timestamp($6),now()),$7,'stripe',$8,$9,$10,$11,$12)
       ON CONFLICT(provider,provider_subscription_id) WHERE provider_subscription_id IS NOT NULL
       DO UPDATE SET status=EXCLUDED.status,ends_at=EXCLUDED.ends_at,provider_customer_id=EXCLUDED.provider_customer_id,provider_price_id=EXCLUDED.provider_price_id,cancel_at_period_end=EXCLUDED.cancel_at_period_end`,
       [scope,userId,leagueId,plan,status,object.current_period_start||null,periodEnd,object.id,typeof object.customer==='string'?object.customer:object.customer?.id,object.id,object.items?.data?.[0]?.price?.id||null,!!object.cancel_at_period_end]);
   }else if(event.type==='invoice.payment_failed'){
     const subId=typeof object.subscription==='string'?object.subscription:object.subscription?.id;
-    if(subId)await pool.query("UPDATE fantahub.subscriptions SET status='past_due' WHERE provider='stripe' AND provider_subscription_id=$1",[subId]);
+    if(subId)await db.query("UPDATE fantahub.subscriptions SET status='past_due' WHERE provider='stripe' AND provider_subscription_id=$1",[subId]);
   }else if(event.type==='invoice.paid'){
     const subId=typeof object.subscription==='string'?object.subscription:object.subscription?.id;
-    if(subId)await pool.query("UPDATE fantahub.subscriptions SET status='active' WHERE provider='stripe' AND provider_subscription_id=$1",[subId]);
+    if(subId)await db.query("UPDATE fantahub.subscriptions SET status='active' WHERE provider='stripe' AND provider_subscription_id=$1",[subId]);
   }
 }
 const getToken = req => (req.headers.cookie || '').split(';').map(x => x.trim()).find(x => x.startsWith('fh_session='))?.slice(11);
@@ -297,7 +299,7 @@ async function route(req, res) {
     try{
       await client.query('BEGIN');
       const inserted=await client.query('INSERT INTO fantahub.billing_events(provider_event_id,event_type) VALUES($1,$2) ON CONFLICT DO NOTHING RETURNING provider_event_id',[event.id,event.type]);
-      if(inserted.rowCount){await processStripeEvent(event);}
+      if(inserted.rowCount){await processStripeEvent(event,client);}
       await client.query('COMMIT');
       return send(res,200,{received:true,duplicate:!inserted.rowCount});
     }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
@@ -432,7 +434,7 @@ async function route(req, res) {
       'subscription_data[metadata][user_id]':metadata.user_id,'subscription_data[metadata][league_id]':metadata.league_id,
       'metadata[scope]':metadata.scope,'metadata[plan_code]':metadata.plan_code,'metadata[user_id]':metadata.user_id,'metadata[league_id]':metadata.league_id
     };
-    const session=await stripeApi('/checkout/sessions',params);
+    const session=await stripeApi('/checkout/sessions',params,hash('fantahub-checkout:'+user.id+':'+plan+':'+(leagueId||'')+':'+new Date().toISOString().slice(0,10)));
     return send(res,200,{url:session.url});
   }
   if(req.method==='POST'&&url.pathname==='/api/billing/portal'){
