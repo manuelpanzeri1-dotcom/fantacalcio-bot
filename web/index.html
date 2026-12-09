@@ -118,6 +118,7 @@ function showPage(name){
  const layout=$('.layout');
  layout.className='layout page-'+page;
  $('#dashboard-metrics').style.display=page==='dashboard'?'grid':'none';
+ $('.welcome').style.display=page==='dashboard'?'flex':'none';
  pageContent.innerHTML=templates[page]||templates.dashboard||templates.overview;
  document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
  if(page==='dashboard') loadDashboard();
