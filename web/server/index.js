@@ -219,6 +219,34 @@ async function route(req, res) {
     return send(res,200,{ok:true},{'set-cookie':cookie('',0)});
   }
   const user=await userFor(req);
+  if(req.method==='POST' && url.pathname==='/api/account/password'){
+    const currentPassword=String(body.currentPassword||''),newPassword=String(body.newPassword||'');
+    if(newPassword.length<10||newPassword.length>200)return send(res,400,{error:'La nuova password deve contenere almeno 10 caratteri.'});
+    const account=await pool.query('SELECT password_hash FROM fantahub.users WHERE id=$1',[user.id]);
+    const encoded=account.rows[0]?.password_hash||'';
+    let valid=false;
+    if(encoded.startsWith('scrypt:')){
+      const [,saltHex,keyHex]=encoded.split(':');
+      const actual=await new Promise((resolve,reject)=>crypto.scrypt(currentPassword,Buffer.from(saltHex,'hex'),64,(err,key)=>err?reject(err):resolve(key)));
+      const expected=Buffer.from(keyHex,'hex');
+      valid=expected.length===actual.length&&crypto.timingSafeEqual(expected,actual);
+    }
+    if(!valid)return send(res,401,{error:'La password attuale non è corretta.'});
+    if(currentPassword===newPassword)return send(res,400,{error:'Scegli una password diversa da quella attuale.'});
+    const salt=crypto.randomBytes(16),derived=await new Promise((resolve,reject)=>crypto.scrypt(newPassword,salt,64,(err,key)=>err?reject(err):resolve(key)));
+    const passwordHash='scrypt:'+salt.toString('hex')+':'+Buffer.from(derived).toString('hex');
+    const oldTokenHash=hash(getToken(req)),newToken=crypto.randomBytes(32).toString('base64url'),newTokenHash=hash(newToken),client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      await client.query('UPDATE fantahub.users SET password_hash=$1,updated_at=now() WHERE id=$2',[passwordHash,user.id]);
+      const refreshed=await client.query("UPDATE fantahub.sessions SET token_hash=$1,expires_at=now()+interval '14 days' WHERE user_id=$2 AND token_hash=$3 RETURNING id",[newTokenHash,user.id,oldTokenHash]);
+      if(!refreshed.rowCount)throw new Error('Sessione non valida. Accedi di nuovo.');
+      await client.query('DELETE FROM fantahub.sessions WHERE user_id=$1 AND token_hash<>$2',[user.id,newTokenHash]);
+      await client.query('COMMIT');
+      return send(res,200,{ok:true,message:'Password aggiornata. Le altre sessioni sono state chiuse.'},{'set-cookie':cookie(newToken,SESSION_DAYS*86400)});
+    }catch(e){await client.query('ROLLBACK');return send(res,401,{error:e.message||'Impossibile aggiornare la password.'});}
+    finally{client.release();}
+  }
   if(req.method==='GET' && url.pathname==='/api/me') return user ? send(res,200,{user}) : send(res,401,{error:'Non autenticato.'});
   if(!user) return send(res,401,{error:'Accedi per continuare.'});
 
