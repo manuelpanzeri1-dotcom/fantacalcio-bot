@@ -198,6 +198,10 @@ CREATE TABLE IF NOT EXISTS fantahub.subscriptions (
   ends_at timestamptz,
   provider text,
   provider_reference text,
+  provider_customer_id text,
+  provider_subscription_id text,
+  provider_price_id text,
+  cancel_at_period_end boolean NOT NULL DEFAULT false,
   created_at timestamptz NOT NULL DEFAULT now(),
   CHECK ((scope='user' AND user_id IS NOT NULL AND league_id IS NULL) OR (scope='league' AND league_id IS NOT NULL AND user_id IS NULL))
 );
@@ -215,3 +219,19 @@ INSERT INTO fantahub.plan_features(plan_code,feature_code,enabled) VALUES
   ('individual_premium','advanced_ai',true),('individual_premium','personal_analytics',true),('individual_premium','trade_advisor',true),
   ('league_premium','advanced_ai',true),('league_premium','personal_analytics',true),('league_premium','trade_advisor',true),('league_premium','fantalegends',true),('league_premium','league_reports',true)
 ON CONFLICT(plan_code,feature_code) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS fantahub.billing_events (
+  provider_event_id text PRIMARY KEY,
+  event_type text NOT NULL,
+  processed_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS fantahub.ai_usage (
+  user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+  league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
+  usage_date date NOT NULL DEFAULT current_date,
+  request_count integer NOT NULL DEFAULT 0 CHECK(request_count>=0),
+  PRIMARY KEY(user_id,league_id,usage_date)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS subscriptions_provider_subscription_idx
+  ON fantahub.subscriptions(provider,provider_subscription_id) WHERE provider_subscription_id IS NOT NULL;
+
