@@ -320,7 +320,7 @@ async function route(req, res) {
       WHERE (scope='user' AND user_id=$1) OR (scope='league' AND league_id=$2) ORDER BY created_at DESC LIMIT 10`,[user.id,leagueId||null]);
     const customer=await pool.query(`SELECT provider_customer_id FROM fantahub.subscriptions WHERE provider='stripe'
       AND ((scope='user' AND user_id=$1) OR (scope='league' AND league_id=$2)) AND provider_customer_id IS NOT NULL ORDER BY created_at DESC LIMIT 1`,[user.id,leagueId||null]);
-    return send(res,200,{...access,subscriptions:subs.rows,portalAvailable:!!customer.rowCount,billingConfigured:!!stripeSecret()&&!!process.env.STRIPE_WEBHOOK_SECRET});
+    return send(res,200,{...access,subscriptions:subs.rows,portalAvailable:!!customer.rowCount,billingConfigured:!!stripeSecret()&&!!stripeWebhookSecret(),aiConfigured:!!process.env.OPENAI_API_KEY});
   }
   if(req.method==='POST'&&url.pathname==='/api/billing/checkout'){
     if(!stripeSecret()||!stripeWebhookSecret())return send(res,503,{error:'Pagamenti non ancora attivati: mancano le chiavi Stripe o il webhook.'});
