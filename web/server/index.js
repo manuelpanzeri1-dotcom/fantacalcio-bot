@@ -319,28 +319,31 @@ async function route(req, res) {
     if(req.method==='POST'||req.method==='PUT'){
       const player=String(body.player||body.player_name||'').trim(),role=String(body.role||'').toUpperCase(),price=Number(body.price??body.purchase_price);
       if(!player||player.length>100||!['P','D','C','A'].includes(role)||!Number.isInteger(price)||price<0||price>100000)return send(res,400,{error:'Inserisci nome, ruolo e prezzo intero valido (da 0 a 100.000 crediti).'});
+      const client=await pool.connect();
       try{
+        await client.query('BEGIN');
         let r;
         if(req.method==='POST'){
-          r=await pool.query("INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) RETURNING id,player_name,role,purchase_price",[teamId,player,role,price]);
-          await pool.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,teamId,r.rows[0].id,player,JSON.stringify(r.rows[0]),user.id]);
-          return send(res,201,{player:r.rows[0]});
+          r=await client.query("INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) RETURNING id,player_name,role,purchase_price",[teamId,player,role,price]);
+          await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,teamId,r.rows[0].id,player,JSON.stringify(r.rows[0]),user.id]);
+          await client.query('COMMIT');return send(res,201,{player:r.rows[0]});
         }
-        if(!entryId)return send(res,400,{error:'Giocatore da modificare non specificato.'});
-        const old=await pool.query("SELECT id,player_name,role,purchase_price FROM fantahub.roster_entries WHERE id=$1 AND team_id=$2",[entryId,teamId]);
-        if(!old.rowCount)return send(res,404,{error:'Giocatore non trovato.'});
-        r=await pool.query("UPDATE fantahub.roster_entries SET player_name=$1,role=$2,purchase_price=$3 WHERE id=$4 AND team_id=$5 RETURNING id,player_name,role,purchase_price",[player,role,price,entryId,teamId]);
-        await pool.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'update',$5::jsonb,$6::jsonb,$7)",[leagueId,teamId,entryId,player,JSON.stringify(old.rows[0]),JSON.stringify(r.rows[0]),user.id]);
-        return send(res,200,{player:r.rows[0]});
-      }catch(e){if(e.code==='23505')return send(res,409,{error:'Questo giocatore è già presente nella rosa.'});throw e;}
-    }
-    if(req.method==='DELETE'){
-      if(!entryId)return send(res,400,{error:'Giocatore da eliminare non specificato.'});
-      const old=await pool.query("SELECT id,player_name,role,purchase_price FROM fantahub.roster_entries WHERE id=$1 AND team_id=$2",[entryId,teamId]);
-      if(!old.rowCount)return send(res,404,{error:'Giocatore non trovato.'});
-      await pool.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'delete',$5::jsonb,NULL,$6)",[leagueId,teamId,entryId,old.rows[0].player_name,JSON.stringify(old.rows[0]),user.id]);
-      await pool.query('DELETE FROM fantahub.roster_entries WHERE id=$1 AND team_id=$2',[entryId,teamId]);
-      return send(res,200,{ok:true});
+        if(!entryId){await client.query('ROLLBACK');return send(res,400,{error:'Giocatore da modificare non specificato.'});}
+        const old=await client.query("SELECT id,player_name,role,purchase_price FROM fantahub.roster_entries WHERE id=$1 AND team_id=$2 FOR UPDATE",[entryId,teamId]);
+        if(!old.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Giocatore non trovato.'});}
+        if(req.method==='PUT'){
+          r=await client.query("UPDATE fantahub.roster_entries SET player_name=$1,role=$2,purchase_price=$3 WHERE id=$4 AND team_id=$5 RETURNING id,player_name,role,purchase_price",[player,role,price,entryId,teamId]);
+          await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'update',$5::jsonb,$6::jsonb,$7)",[leagueId,teamId,entryId,player,JSON.stringify(old.rows[0]),JSON.stringify(r.rows[0]),user.id]);
+          await client.query('COMMIT');return send(res,200,{player:r.rows[0]});
+        }
+        if(req.method==='DELETE'){
+          await client.query('DELETE FROM fantahub.roster_entries WHERE id=$1 AND team_id=$2',[entryId,teamId]);
+          await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'delete',$5::jsonb,NULL,$6)",[leagueId,teamId,entryId,old.rows[0].player_name,JSON.stringify(old.rows[0]),user.id]);
+          await client.query('COMMIT');return send(res,200,{ok:true});
+        }
+        await client.query('ROLLBACK');
+      }catch(e){await client.query('ROLLBACK');if(e.code==='23505')return send(res,409,{error:'Questo giocatore è già presente nella rosa.'});throw e;}
+      finally{client.release();}
     }
   }
   const teamEditMatch=url.pathname.match(/^\/api\/teams\/([0-9a-f-]+)$/i);
