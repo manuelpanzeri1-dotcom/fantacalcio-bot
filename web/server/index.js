@@ -369,6 +369,8 @@ async function route(req, res) {
     return send(res,200,{ok:true},{'set-cookie':cookie('',0)});
   }
   const user=await userFor(req);
+  if(req.method==='GET' && url.pathname==='/api/me') return user ? send(res,200,{user}) : send(res,401,{error:'Non autenticato.'});
+  if(!user) return send(res,401,{error:'Accedi per continuare.'});
   if(req.method==='POST'&&url.pathname==='/api/account/verification'){
     if(!emailReady())return send(res,503,{error:'Verifica email non disponibile: servizio email non configurato.'});
     if(user.email_verified_at)return send(res,200,{ok:true,message:'Il tuo indirizzo email è già verificato.'});
@@ -376,8 +378,7 @@ async function route(req, res) {
     await sendAccountEmail(user.email,'Conferma la tua email su FantaHub','<p>Conferma il tuo indirizzo email.</p><p><a href="'+link+'">Verifica email</a></p><p>Il link scade tra 24 ore.</p>');
     return send(res,200,{ok:true,message:'Ti abbiamo inviato una nuova email di verifica.'});
   }
-  if(req.method==='GET' && url.pathname==='/api/me') return user ? send(res,200,{user}) : send(res,401,{error:'Non autenticato.'});
-  if(!user) return send(res,401,{error:'Accedi per continuare.'});
+
   if(req.method==='GET'&&url.pathname==='/api/billing/status'){
     const leagueId=String(url.searchParams.get('leagueId')||'');
     if(leagueId){const m=await pool.query('SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);if(!m.rowCount)return send(res,404,{error:'Lega non trovata.'});}
