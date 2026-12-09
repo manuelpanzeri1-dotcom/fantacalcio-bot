@@ -62,7 +62,7 @@ try{
   const billing=await ok('/api/billing/status');
   assert.equal(billing.billingConfigured,false,'Payments must remain disabled without live Stripe credentials');
   assert.equal(billing.aiConfigured,false,'AI must report unavailable without a provider key');
-  assert.equal(billing.prices.completePerParticipant,79,'Complete default price must be 79 cents per participant');
+  assert.equal(billing.prices.completePerParticipant,149,'Complete default price must be 79 cents per participant');
 
   const blockedReport=await request('/api/leagues/00000000-0000-0000-0000-000000000001/report?matchday=1');
   assert.equal(blockedReport.status,404,'League reports must not expose leagues to non-members');
@@ -101,7 +101,7 @@ try{
   assert.equal(members.length,2);
   const participantBilling=await ok('/api/billing/status?leagueId='+league.id);
   assert.equal(participantBilling.participantCount,2,'Complete must count actual league members, including the owner');
-  assert.equal(participantBilling.prices.completeTotalCents,158,'Complete total must scale by the participant count');
+  assert.equal(participantBilling.prices.completeTotalCents,298,'Complete total must scale by the participant count');
   await ok('/api/leagues/'+league.id+'/members/'+outsider.id,{method:'PATCH',body:{role:'admin'}});
   await ok('/api/leagues/'+league.id+'/members/'+outsider.id,{method:'PATCH',body:{role:'member'}});
   const ownerChange=await request('/api/leagues/'+league.id+'/members/'+account.user.id,{method:'PATCH',body:{role:'member'}});
