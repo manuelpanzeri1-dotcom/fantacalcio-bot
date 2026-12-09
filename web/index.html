@@ -537,7 +537,7 @@ function detectImportKind(file,workbook,override){
  return'';
 }
 function parseImportWorkbook(workbook,kind){
- let rows=[],sheetUsed='',excludedZero=0;
+ let rows=[],sheetUsed='',excludedZero=0,autoLoansCount=0;
  const parseNum=importNumber,norm=importNorm;
  if(kind==='rosters'){
   const rosterSheetNames=workbook.SheetNames.filter(n=>!/(prestiti|prestito|loans?)/i.test(norm(n)));
@@ -605,7 +605,21 @@ function parseImportWorkbook(workbook,kind){
     }
    }
   }
-  // If the export repeats a loaned player under both teams, keep one record of ownership.
+  // In the Fantafulcho export, a loan is represented twice: the owner's row
+  // keeps the positive purchase price, while the receiving team's copy is 0 CR.
+  // Infer only unambiguous pairs (same name exactly twice, one positive and one zero).
+  const duplicateGroups=new Map();
+  rows.forEach(row=>{const key=norm(row.player);if(!duplicateGroups.has(key))duplicateGroups.set(key,[]);duplicateGroups.get(key).push(row);});
+  for(const [playerKey,group] of duplicateGroups){
+   if(group.length!==2||group.some(row=>row.loanTo))continue;
+   const owners=group.filter(row=>Number(row.price)>0),borrowers=group.filter(row=>Number(row.price)===0);
+   if(owners.length===1&&borrowers.length===1&&owners[0].role===borrowers[0].role&&norm(owners[0].team)!==norm(borrowers[0].team)){
+    owners[0].loanTo=borrowers[0].team;
+    autoLoansCount++;
+   }
+  }
+  // Keep the borrower copy out of storage: the owner's single player record is
+  // returned by the API in the recipient's effective squad.
   const loanedCopies=new Set(rows.filter(r=>r.loanTo).map(r=>norm(r.loanTo)+'|'+norm(r.player)));
   rows=rows.filter(r=>!loanedCopies.has(norm(r.team)+'|'+norm(r.player)));
   rows=rows.map(r=>({...r,price:r.price===null?null:Math.round(Number(r.price)),loanTo:String(r.loanTo||'').trim()}));
@@ -614,7 +628,7 @@ function parseImportWorkbook(workbook,kind){
   const invalidLoan=rows.find(r=>r.loanTo&&norm(r.loanTo)===norm(r.team));
   if(invalidLoan)throw new Error(invalidLoan.player+' risulta in prestito alla stessa squadra proprietaria.');
   const flags=rows.filter(r=>r.loanTo).length;
-  return{kind,rows,sheetUsed,excludedZero,loansCount:flags};
+  return{kind,rows,sheetUsed,excludedZero,loansCount:flags,autoLoansCount};
  }else{
   const aliases={
    team:['squadra','nomesquadra','team','teams','fantasquadra','squadrafantacalcio','nomeclub','club'],
@@ -998,7 +1012,7 @@ $('#files').addEventListener('change',async e=>{
   for(const file of files){const wb=XLSX.read(await file.arrayBuffer(),{type:'array'}),kind=detectImportKind(file,wb,override);if(!kind)throw new Error('Non riconosco il file '+file.name+'. Scegli il tipo manualmente.');prepared.push({...parseImportWorkbook(wb,kind),fileName:file.name});}
   const kinds=prepared.map(x=>x.kind);if(new Set(kinds).size!==kinds.length)throw new Error('Hai selezionato più file dello stesso tipo.');
   const labels={rosters:'Rose',standings:'Classifica',calendar:'Calendario',results:'Risultati'};
-  const preview=prepared.map(x=>labels[x.kind]+': '+x.rows.length+' righe ('+x.fileName+')'+(x.loansCount?' · '+x.loansCount+' prestiti riconosciuti':'')+(x.excludedZero?' · '+x.excludedZero+' giocatori a zero esclusi':'')).join('\n');
+  const preview=prepared.map(x=>labels[x.kind]+': '+x.rows.length+' righe ('+x.fileName+')'+(x.autoLoansCount?' · '+x.autoLoansCount+' prestiti ricostruiti dai doppioni a 0 CR':'')+(x.loansCount?' · '+x.loansCount+' prestiti totali riconosciuti':'')+(x.excludedZero?' · '+x.excludedZero+' giocatori a zero esclusi':'')).join('\n');
   if(!confirm('ANTEPRIMA IMPORTAZIONE\n\n'+preview+'\n\nConfermi?')){status.textContent='Importazione annullata.';return;}
   status.textContent='Importo il pacchetto in un’unica operazione…';const batch=await api('/api/leagues/'+selectedLeague+'/import/batch',methodBody('POST',{imports:prepared.map(({kind,rows})=>({kind,rows}))}));
   status.textContent='Importazione completata senza movimenti parziali: '+batch.totalSaved+' righe salvate. '+preview.replace(/\n/g,' · ');await loadTeams();await showPage(activePage);
