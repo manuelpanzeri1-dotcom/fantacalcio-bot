@@ -8,7 +8,7 @@ const DATABASE_URL = process.env.FANTAHUB_DATABASE_URL || process.env.DATABASE_U
 const APP_ORIGIN = process.env.FANTAHUB_APP_ORIGIN || '';
 const pool = DATABASE_URL ? new Pool({ connectionString: DATABASE_URL, ssl: process.env.PGSSL === 'require' ? { rejectUnauthorized: false } : undefined, max: 5 }) : null;
 const SESSION_DAYS = 14;
-const MAX_BODY = 64 * 1024;
+const MAX_BODY = 2 * 1024 * 1024;
 const attempts = new Map();
 
 // Inviti: nel database viene conservato solo l'hash del token, mai il link segreto.
@@ -232,6 +232,76 @@ async function route(req, res) {
       await client.query('COMMIT');
       return send(res,200,{ok:true,saved,excludedZero});
     }catch(e){await client.query('ROLLBACK');return send(res,400,{error:e.message||'Importazione non riuscita.'});}
+    finally{client.release();}
+  }
+  // Importazione multi-file: una sola transazione PostgreSQL per l'intero pacchetto.
+  const importBatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/import\/batch$/i);
+  if(importBatch&&req.method==='POST'){
+    const leagueId=importBatch[1],items=body.imports;
+    const member=await pool.query("SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2",[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    if(!['owner','admin'].includes(member.rows[0].role))return send(res,403,{error:'Solo il proprietario o un amministratore può importare dati.'});
+    if(!Array.isArray(items)||items.length<1||items.length>4)return send(res,400,{error:'Seleziona da 1 a 4 file, uno per categoria.'});
+    const kinds=items.map(x=>String(x?.kind||''));
+    if(new Set(kinds).size!==kinds.length||kinds.some(k=>!['rosters','standings','calendar','results'].includes(k)))return send(res,400,{error:'Categorie duplicate o non riconosciute.'});
+    for(const item of items)if(!Array.isArray(item.rows)||item.rows.length<1||item.rows.length>1000)return send(res,400,{error:'Ogni file deve contenere da 1 a 1.000 righe.'});
+    const client=await pool.connect(),summary=[];
+    try{
+      await client.query('BEGIN');
+      for(const item of items){
+        const {kind,rows}=item;let saved=0;
+        if(kind==='rosters'){
+          const clean=[],seen=new Set();
+          for(let i=0;i<rows.length;i++){
+            const row=rows[i]||{},team=String(row.team||'').trim(),player=String(row.player||'').trim(),role=String(row.role||'').trim().toUpperCase();
+            if(!team&&!player&&!role&&(row.price===''||row.price==null))continue;
+            if(!team||!player||team.length>80||player.length>100||!['P','D','C','A'].includes(role)||player.toLowerCase()==='totale')throw new Error('Rose, riga '+(i+1)+': squadra, calciatore o ruolo non valido.');
+            const price=row.price===''||row.price==null?null:Number(row.price);
+            if(price!==null&&(!Number.isInteger(price)||price<0||price>100000))throw new Error('Rose, riga '+(i+1)+': il prezzo deve essere un numero intero tra 0 e 100.000.');
+            const key=team.toLocaleLowerCase('it')+'|'+player.toLocaleLowerCase('it');
+            if(seen.has(key))throw new Error('Rose, riga '+(i+1)+': '+player+' è duplicato nella squadra '+team+'.');
+            seen.add(key);clean.push({team,player,role,price});
+          }
+          if(!clean.length)throw new Error('Il file rose non contiene calciatori validi.');
+          await client.query(`INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by)
+            SELECT $1,t.id,re.id,re.player_name,'delete',jsonb_build_object('role',re.role,'purchase_price',re.purchase_price),NULL,$2
+            FROM fantahub.roster_entries re JOIN fantahub.teams t ON t.id=re.team_id WHERE t.league_id=$1`,[leagueId,user.id]);
+          await client.query('DELETE FROM fantahub.roster_entries re USING fantahub.teams t WHERE re.team_id=t.id AND t.league_id=$1',[leagueId]);
+          const teamIds=new Map();
+          for(const row of clean){
+            let teamId=teamIds.get(row.team);
+            if(!teamId){const tr=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,row.team]);teamId=tr.rows[0].id;teamIds.set(row.team,teamId);}
+            const added=await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) RETURNING id,player_name,role,purchase_price',[teamId,row.player,row.role,row.price]);
+            await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,teamId,added.rows[0].id,row.player,JSON.stringify(added.rows[0]),user.id]);
+            saved++;
+          }
+        }else if(kind==='standings'){
+          const clean=[],seen=new Set();
+          for(let i=0;i<rows.length;i++){
+            const r=rows[i]||{},team=String(r.team||'').trim(),position=Number(r.position),points=Number(r.points??0),fantasy=Number(r.fantasyPoints??0),games=Number(r.gamesPlayed??0),wins=Number(r.wins??0),draws=Number(r.draws??0),losses=Number(r.losses??0),gf=Number(r.goalsFor??0),ga=Number(r.goalsAgainst??0),gd=Number(r.goalDifference??(gf-ga));
+            if(!team||team.length>80||!Number.isInteger(position)||position<1||!Number.isFinite(points)||points<0||!Number.isFinite(fantasy)||fantasy<0||![games,wins,draws,losses,gf,ga,gd].every(Number.isInteger)||[games,wins,draws,losses,gf,ga].some(v=>v<0))throw new Error('Classifica, riga '+(i+1)+': dati non validi.');
+            if(seen.has(team.toLocaleLowerCase('it'))||clean.some(x=>x.position===position))throw new Error('Classifica: squadra o posizione duplicata ('+team+').');
+            seen.add(team.toLocaleLowerCase('it'));clean.push({team,position,points,fantasy,games,wins,draws,losses,gf,ga,gd});
+          }
+          const snap=await client.query('INSERT INTO fantahub.standings_snapshots(league_id) VALUES($1) RETURNING id',[leagueId]);
+          for(const row of clean){const tr=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,row.team]);await client.query('INSERT INTO fantahub.standings_rows(snapshot_id,team_id,position,points,fantasy_points,games_played,wins,draws,losses,goals_for,goals_against,goal_difference) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',[snap.rows[0].id,tr.rows[0].id,row.position,row.points,row.fantasy,row.games,row.wins,row.draws,row.losses,row.gf,row.ga,row.gd]);saved++;}
+        }else{
+          for(let i=0;i<rows.length;i++){
+            const row=rows[i]||{},matchday=Number(row.matchday),home=String(row.home||'').trim(),away=String(row.away||'').trim();
+            if(!Number.isInteger(matchday)||matchday<1||matchday>60||!home||!away||home.length>80||away.length>80||home.toLocaleLowerCase('it')===away.toLocaleLowerCase('it'))throw new Error((kind==='calendar'?'Calendario':'Risultati')+', riga '+(i+1)+': giornata o squadre non valide.');
+            const hs=row.homeScore===''||row.homeScore==null?null:Number(row.homeScore),as=row.awayScore===''||row.awayScore==null?null:Number(row.awayScore);
+            if((hs===null)!==(as===null)||(hs!==null&&(!Number.isFinite(hs)||!Number.isFinite(as)||hs<0||as<0))||(kind==='results'&&hs===null))throw new Error((kind==='results'?'Risultati':'Calendario')+', riga '+(i+1)+': punteggi non validi o incompleti.');
+            const h=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,home]),a=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,away]),md=await client.query('INSERT INTO fantahub.matchdays(league_id,number) VALUES($1,$2) ON CONFLICT(league_id,number) DO UPDATE SET number=EXCLUDED.number RETURNING id',[leagueId,matchday]);
+            await client.query(`INSERT INTO fantahub.matches(matchday_id,home_team_id,away_team_id,home_score,away_score,played) VALUES($1,$2,$3,$4,$5,$6)
+              ON CONFLICT(matchday_id,home_team_id,away_team_id) DO UPDATE SET home_score=COALESCE(EXCLUDED.home_score,matches.home_score),away_score=COALESCE(EXCLUDED.away_score,matches.away_score),played=matches.played OR EXCLUDED.played`,[md.rows[0].id,h.rows[0].id,a.rows[0].id,hs,as,hs!==null]);saved++;
+          }
+        }
+        if(!saved)throw new Error('Il file '+kind+' non contiene righe valide.');
+        await client.query('INSERT INTO fantahub.imports(league_id,user_id,kind,status,row_count) VALUES($1,$2,$3,\'completed\',$4)',[leagueId,user.id,kind,saved]);
+        summary.push({kind,saved});
+      }
+      await client.query('COMMIT');return send(res,200,{ok:true,atomic:true,imports:summary,totalSaved:summary.reduce((n,x)=>n+x.saved,0)});
+    }catch(e){await client.query('ROLLBACK');return send(res,400,{error:(e.message||'Importazione non riuscita.')+' Nessun file del pacchetto è stato applicato.'});}
     finally{client.release();}
   }
   // Modifica manuale delle rose: lettura per tutti i membri, scrittura solo per owner/admin.
