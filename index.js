@@ -1670,22 +1670,14 @@ sock.ev.on("messages.upsert", async ({ messages, type }) => {
             if (!team.rowCount) {
               risposta = "Non trovo questa squadra tra quelle attive. Controlla il nome e riprova.";
             } else {
-              const occupied = await pool.query(`
-                SELECT whatsapp_jid FROM legends_profiles
-                WHERE team_id=$1 AND whatsapp_jid<>$2 LIMIT 1
-              `, [team.rows[0].id, targetJid]);
-              if (occupied.rowCount) {
-                risposta = `La squadra ${team.rows[0].name} risulta già collegata a un altro profilo. Nessuna modifica effettuata.`;
-              } else {
-                await pool.query(`
-                  INSERT INTO legends_profiles(whatsapp_jid,team_id,group_jid)
-                  VALUES ($1,$2,$3)
-                  ON CONFLICT (whatsapp_jid) DO UPDATE
-                  SET team_id=EXCLUDED.team_id,group_jid=EXCLUDED.group_jid,updated_at=NOW()
-                `, [targetJid, team.rows[0].id, chat]);
-                risposta = `Collegamento completato: ${team.rows[0].name} è ora associata alla persona menzionata. 🎉`;
-                processLegendsFinalizedMatchdays(chat, sock).catch(error => console.error("Aggiornamento Legends dopo collegamento:", error?.message || error));
-              }
+              await pool.query(`
+                INSERT INTO legends_profiles(whatsapp_jid,team_id,group_jid)
+                VALUES ($1,$2,$3)
+                ON CONFLICT (whatsapp_jid) DO UPDATE
+                SET team_id=EXCLUDED.team_id,group_jid=EXCLUDED.group_jid,updated_at=NOW()
+              `, [targetJid, team.rows[0].id, chat]);
+              risposta = `Collegamento completato: ${team.rows[0].name} è ora associata alla persona menzionata. La squadra può avere più allenatori collegati. 🎉`;
+              processLegendsFinalizedMatchdays(chat, sock).catch(error => console.error("Aggiornamento Legends dopo collegamento:", error?.message || error));
             }
           }
         }
