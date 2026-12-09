@@ -44,6 +44,7 @@ CREATE TABLE IF NOT EXISTS fantahub.teams (
   badge_emoji text NOT NULL DEFAULT '⚽',
   primary_color text NOT NULL DEFAULT '#8ed65b',
   secondary_color text NOT NULL DEFAULT '#173528',
+  kit_pattern text NOT NULL DEFAULT 'solid',
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(league_id, name)
 );
