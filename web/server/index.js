@@ -192,7 +192,7 @@ async function route(req, res) {
           saved++;
         }
       } else if(kind==='standings'){
-        const clean=rows.map(r=>({team:String(r.team||'').trim(),position:Number(r.position),points:Number(r.points)||0,fantasyPoints:Number(r.fantasyPoints)||0,gamesPlayed:Number(r.gamesPlayed)||0,wins:Number(r.wins)||0,draws:Number(r.draws)||0,losses:Number(r.losses)||0,goalsFor:Number(r.goalsFor)||0,goalsAgainst:Number(r.goalsAgainst)||0,goalDifference:Number(r.goalDifference)||0})).filter(r=>r.team&&Number.isInteger(r.position)&&r.position>0&&Number.isFinite(r.points)&&Number.isFinite(r.fantasyPoints));
+        const clean=rows.map(r=>({team:String(r.team||'').trim(),position:Number(r.position),points:Number(r.points??0),fantasyPoints:Number(r.fantasyPoints??0),gamesPlayed:Number(r.gamesPlayed??0),wins:Number(r.wins??0),draws:Number(r.draws??0),losses:Number(r.losses??0),goalsFor:Number(r.goalsFor??0),goalsAgainst:Number(r.goalsAgainst??0),goalDifference:Number(r.goalDifference??0)})).filter(r=>r.team&&Number.isInteger(r.position)&&r.position>0&&Number.isFinite(r.points)&&r.points>=0&&Number.isFinite(r.fantasyPoints)&&r.fantasyPoints>=0&&[r.gamesPlayed,r.wins,r.draws,r.losses,r.goalsFor,r.goalsAgainst].every(v=>Number.isInteger(v)&&v>=0)&&Number.isInteger(r.goalDifference));
         if(!clean.length)throw new Error('Classifica non riconosciuta: servono squadra, posizione e punti.');
         const snap=await client.query('INSERT INTO fantahub.standings_snapshots(league_id) VALUES($1) RETURNING id',[leagueId]);
         for(const row of clean){
