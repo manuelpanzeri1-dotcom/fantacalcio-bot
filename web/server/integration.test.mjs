@@ -56,6 +56,11 @@ try{
   const league=(await ok('/api/leagues',{method:'POST',body:{name:'Integration League',season:'2026/27'}})).league;
   const teamA=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Alpha'}})).team;
   const teamB=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Beta'}})).team;
+  const ownerCookie=cookie;
+  await ok('/api/register',{method:'POST',body:{email:'outsider-'+Date.now()+'@example.test',displayName:'Outside User',password:'outside-password-123'}});
+  const isolation=await request('/api/leagues/'+league.id+'/rosters');
+  assert.equal(isolation.status,404,'Users outside a league must not read its rosters');
+  cookie=ownerCookie;
   await ok('/api/leagues/'+league.id+'/join-team',{method:'POST',body:{teamId:teamA.id}});
 
   const imported=await ok('/api/leagues/'+league.id+'/import/batch',{method:'POST',body:{imports:[
