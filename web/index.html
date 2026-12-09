@@ -41,7 +41,32 @@ league:'<section class="panel"><h2>🏆 La tua lega</h2><div class="empty">Gesti
 function showPage(name){pageContent.innerHTML=templates[name]||templates.overview;document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.view)));
-document.querySelector('#files').addEventListener('change',async e=>{const files=[...e.target.files];if(!files.length)return;const messages=[];for(const f of files){try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const sheets=wb.SheetNames.map(n=>{const rows=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:''});return n+': '+rows.length+' righe'});messages.push('✓ '+f.name+' ('+sheets.join(', ')+')')}catch(err){messages.push('⚠ '+f.name+': file non leggibile')}}document.querySelector('#import-status').textContent=messages.join(' · ')+' | Anteprima: file letti solo sul dispositivo, non ancora salvati.';});
+document.querySelector('#files').addEventListener('change',async e=>{
+ const files=[...e.target.files];if(!files.length)return;
+ const status=document.querySelector('#import-status');
+ if(!currentUser||!selectedLeague){status.textContent='Accedi e seleziona una lega prima di importare.';return;}
+ const file=files[0];
+ try{
+  const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+  const sheet=wb.Sheets[wb.SheetNames[0]];
+  const raw=XLSX.utils.sheet_to_json(sheet,{defval:''});
+  if(!raw.length)throw new Error('Il foglio è vuoto.');
+  const norm=x=>String(x||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const headers=Object.keys(raw[0]),find=names=>headers.find(h=>names.includes(norm(h)));
+  const teamKey=find(['nomesquadra','squadra','team','teams']);
+  const playerKey=find(['giocatore','nomegiocatore','calciatore','player']);
+  const roleKey=find(['ruolo','role']);
+  const priceKey=find(['prezzo','prezzoacquisto','crediti','price']);
+  if(!teamKey||!playerKey||!roleKey)throw new Error('Intestazioni non riconosciute. Per le rose servono: Nome squadra, Giocatore, Ruolo. Prezzo è facoltativo.');
+  const rows=raw.map(r=>({team:String(r[teamKey]||'').trim(),player:String(r[playerKey]||'').trim(),role:String(r[roleKey]||'').trim().toUpperCase(),price:priceKey?r[priceKey]:null})).filter(r=>r.team&&r.player);
+  if(!rows.length)throw new Error('Non trovo righe con squadra e giocatore.');
+  const valid=rows.filter(r=>['P','D','C','A'].includes(r.role));
+  if(!valid.length)throw new Error('Ruoli non riconosciuti. Usa P, D, C, A.');
+  if(!confirm('Ho riconosciuto '+valid.length+' giocatori per '+new Set(valid.map(r=>r.team)).size+' squadre. Importarli nella lega selezionata?'))return;
+  const result=await api('/api/leagues/'+selectedLeague+'/import',{method:'POST',body:JSON.stringify({kind:'rosters',rows:valid})});
+  status.textContent='Importazione completata: '+result.saved+' giocatori salvati. Puoi aprire la rosa dalla sezione squadre.';
+ }catch(err){status.textContent='Importazione non riuscita: '+err.message;}
+});
 document.querySelector('#league').addEventListener('change',e=>{if(e.target.value.startsWith('＋')){alert('Creazione lega e account saranno disponibili nella prossima fase.')}});
 
 const api = async (path, options={}) => { const r=await fetch(path,{credentials:'same-origin',headers:{'content-type':'application/json'},...options}); const d=await r.json().catch(()=>({error:'Risposta server non valida.'})); if(!r.ok) throw new Error(d.error||'Errore server'); return d; };
