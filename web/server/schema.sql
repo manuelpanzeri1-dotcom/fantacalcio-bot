@@ -5,9 +5,21 @@ CREATE TABLE IF NOT EXISTS fantahub.users (
   email text NOT NULL UNIQUE,
   password_hash text NOT NULL,
   display_name text NOT NULL,
+  email_verified_at timestamptz,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS fantahub.account_tokens (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+  token_hash text NOT NULL UNIQUE,
+  purpose text NOT NULL CHECK(purpose IN ('verify_email','password_reset')),
+  expires_at timestamptz NOT NULL,
+  used_at timestamptz,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS account_tokens_user_purpose_idx ON fantahub.account_tokens(user_id,purpose,expires_at);
 
 CREATE TABLE IF NOT EXISTS fantahub.sessions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
