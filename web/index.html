@@ -173,11 +173,18 @@ $('#season').addEventListener('change',async e=>{
  if(match){$('#league').value=match.id;$('#league').dispatchEvent(new Event('change'));}
  else{alert('Non hai ancora una lega per la stagione '+e.target.value+'.');const current=d.leagues.find(l=>l.id===selectedLeague);if(current)e.target.value=current.season;}
 });
-$('#team').addEventListener('change',async e=>{
- if(!e.target.value||!selectedLeague||!currentUser)return;
- try{await api('/api/leagues/'+selectedLeague+'/join-team',{method:'POST',body:JSON.stringify({teamId:e.target.value})});$('#account-status').textContent='Squadra collegata al tuo account.';if(document.querySelector('[data-view="rose"].active')||document.querySelector('[data-page="rose"].active'))loadRoster();}
- catch(err){alert(err.message);}
+$('#team').addEventListener('change',e=>{
+ pendingTeamId=e.target.value;
+ $('#confirm-team').disabled=!currentUser||!selectedLeague||!pendingTeamId||pendingTeamId===linkedTeamId;
+ $('#team-link-status').textContent=pendingTeamId===linkedTeamId?'Questa è già la tua squadra collegata.':'Hai selezionato una squadra. Premi Conferma per salvarla.';
 });
+$('#confirm-team').onclick=async()=>{
+ const teamId=pendingTeamId||$('#team').value;if(!currentUser||!selectedLeague||!teamId)return;
+ const b=$('#confirm-team');b.disabled=true;b.textContent='Collegamento…';
+ try{await api('/api/leagues/'+selectedLeague+'/join-team',{method:'POST',body:JSON.stringify({teamId})});linkedTeamId=teamId;pendingTeamId='';$('#team-link-status').textContent='Collegamento confermato! Ora puoi visualizzare la tua rosa.';$('#account-status').textContent='Squadra collegata al tuo account.';if(document.querySelector('[data-page="rose"].active')||document.querySelector('[data-view="rose"].active'))loadRoster();}
+ catch(err){$('#team-link-status').textContent=err.message;}
+ finally{b.textContent='Squadra collegata ✓';b.disabled=true;}
+};
 async function loadRoster(){
  const teamId=$('#team').value;
  if(!currentUser||!teamId){pageContent.innerHTML='<section class="panel"><h2>👥 La tua rosa</h2><div class="empty">Accedi, importa le rose e seleziona la tua squadra nel menu a sinistra.</div></section>';return;}
