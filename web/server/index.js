@@ -101,7 +101,7 @@ async function route(req, res) {
     if(!r.rowCount)return send(res,404,{error:'Questo invito non è valido, è scaduto o è stato revocato.'});
     const x=r.rows[0];return send(res,200,{league:{id:x.league_id,name:x.name,season:x.season,teams:x.teams}});
   }
-  if (['POST','PUT','PATCH','DELETE'].includes(req.method) && req.headers.origin) { const expected=APP_ORIGIN || ((req.headers['x-forwarded-proto'] || 'http') + '://' + req.headers.host); if(req.headers.origin !== expected) return send(res, 403, { error: 'Origine non autorizzata.' }); }
+  if (['POST','PUT','PATCH','DELETE'].includes(req.method)) { const expected=APP_ORIGIN || ((req.headers['x-forwarded-proto'] || 'http') + '://' + req.headers.host); if(req.headers.origin && req.headers.origin !== expected)return send(res,403,{error:'Origine non autorizzata.'}); if(process.env.NODE_ENV==='production'&&getToken(req)&&!req.headers.origin)return send(res,403,{error:'Richiesta senza origine verificabile.'}); }
   const ip = req.socket.remoteAddress || 'unknown';
   if (req.method === 'POST' && ['/api/register','/api/login'].includes(url.pathname) && limited(ip + url.pathname, 8)) return send(res, 429, { error: 'Troppi tentativi. Riprova tra qualche minuto.' });
   let body = {};
