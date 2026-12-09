@@ -154,30 +154,112 @@ async function route(req, res) {
   }
   const importMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/import$/i);
   if(importMatch && req.method==='POST') {
-    const leagueId=importMatch[1];
+    const leagueId=importMatch[1], kind=String(body.kind||''), rows=body.rows;
     const member=await pool.query('SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
-    if(!['owner','admin'].includes(member.rows[0].role))return send(res,403,{error:'Solo il proprietario o un amministratore può importare e aggiornare i dati della lega.'});
-    if(body.kind!=='rosters' || !Array.isArray(body.rows) || body.rows.length<1 || body.rows.length>500)return send(res,400,{error:'Importazione rose non valida: massimo 500 righe per volta.'});
-    const client=await pool.connect();let saved=0;
-    try{await client.query('BEGIN');
-      for(const row of body.rows){
-        const team=String(row.team||'').trim(),player=String(row.player||'').trim(),role=String(row.role||'').trim().toUpperCase(),price=row.price===''||row.price==null?null:Number(row.price);
-        if(!team||!player||!['P','D','C','A'].includes(role)|| (price!==null && (!Number.isFinite(price)||price<0||price>100000)))continue;
-        const tr=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,team]);
-        await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) ON CONFLICT(team_id,player_name) DO UPDATE SET role=EXCLUDED.role,purchase_price=EXCLUDED.purchase_price',[tr.rows[0].id,player,role,price]);
-        saved++;
+    if(!['owner','admin'].includes(member.rows[0].role))return send(res,403,{error:'Solo il proprietario o un amministratore può aggiornare i dati della lega.'});
+    if(!['rosters','standings','calendar','results'].includes(kind)||!Array.isArray(rows)||rows.length<1||rows.length>1000)return send(res,400,{error:'Importazione non valida. Controlla il tipo di dati e il numero di righe.'});
+    const client=await pool.connect();let saved=0,excludedZero=0;
+    try{
+      await client.query('BEGIN');
+      if(kind==='rosters'){
+        const clean=[];
+        for(const row of rows){
+          const team=String(row.team||'').trim(),player=String(row.player||'').trim(),role=String(row.role||'').trim().toUpperCase();
+          const rawPrice=row.price===''||row.price==null?null:Number(row.price);
+          if(!team||!player||!['P','D','C','A'].includes(role)||player.toLowerCase()==='totale')continue;
+          if(rawPrice!==null&&(!Number.isFinite(rawPrice)||rawPrice<0||rawPrice>100000))continue;
+          if(rawPrice===0){excludedZero++;continue;}
+          const price=rawPrice===null?null:Math.round(rawPrice);
+          clean.push({team,player,role,price});
+        }
+        if(!clean.length)throw new Error('Non ci sono giocatori validi da importare. I giocatori a 0 crediti vengono esclusi.');
+        await client.query('DELETE FROM fantahub.roster_entries re USING fantahub.teams t WHERE re.team_id=t.id AND t.league_id=$1',[leagueId]);
+        for(const row of clean){
+          const tr=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,row.team]);
+          await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) ON CONFLICT(team_id,player_name) DO UPDATE SET role=EXCLUDED.role,purchase_price=EXCLUDED.purchase_price',[tr.rows[0].id,row.player,row.role,row.price]);
+          saved++;
+        }
+      } else if(kind==='standings'){
+        const clean=rows.map(r=>({team:String(r.team||'').trim(),position:Number(r.position),points:Number(r.points)||0,fantasyPoints:Number(r.fantasyPoints)||0})).filter(r=>r.team&&Number.isInteger(r.position)&&r.position>0&&Number.isFinite(r.points)&&Number.isFinite(r.fantasyPoints));
+        if(!clean.length)throw new Error('Classifica non riconosciuta: servono squadra, posizione e punti.');
+        const snap=await client.query('INSERT INTO fantahub.standings_snapshots(league_id) VALUES($1) RETURNING id',[leagueId]);
+        for(const row of clean){
+          const tr=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,row.team]);
+          await client.query('INSERT INTO fantahub.standings_rows(snapshot_id,team_id,position,points,fantasy_points) VALUES($1,$2,$3,$4,$5)',[snap.rows[0].id,tr.rows[0].id,row.position,row.points,row.fantasyPoints]);
+          saved++;
+        }
+      } else {
+        for(const row of rows){
+          const matchday=Number(row.matchday),home=String(row.home||'').trim(),away=String(row.away||'').trim();
+          if(!Number.isInteger(matchday)||matchday<1||!home||!away||home.toLowerCase()===away.toLowerCase())continue;
+          const h=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,home]);
+          const a=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,away]);
+          const md=await client.query('INSERT INTO fantahub.matchdays(league_id,number) VALUES($1,$2) ON CONFLICT(league_id,number) DO UPDATE SET number=EXCLUDED.number RETURNING id',[leagueId,matchday]);
+          const hs=row.homeScore===''||row.homeScore==null?null:Number(row.homeScore),as=row.awayScore===''||row.awayScore==null?null:Number(row.awayScore);
+          const played=kind==='results'||(hs!==null&&as!==null);
+          if((hs!==null&&!Number.isFinite(hs))||(as!==null&&!Number.isFinite(as)))continue;
+          await client.query(`INSERT INTO fantahub.matches(matchday_id,home_team_id,away_team_id,home_score,away_score,played)
+            VALUES($1,$2,$3,$4,$5,$6)
+            ON CONFLICT(matchday_id,home_team_id,away_team_id) DO UPDATE SET
+            home_score=COALESCE(EXCLUDED.home_score,fantahub.matches.home_score),
+            away_score=COALESCE(EXCLUDED.away_score,fantahub.matches.away_score),
+            played=fantahub.matches.played OR EXCLUDED.played`,[md.rows[0].id,h.rows[0].id,a.rows[0].id,hs,as,played]);
+          saved++;
+        }
+        if(!saved)throw new Error('Non ho trovato partite valide. Servono giornata, squadra casa e squadra ospite.');
       }
-      if(!saved)throw new Error('Nessuna riga valida. Servono squadra, giocatore e ruolo P/D/C/A.');
-      await client.query("INSERT INTO fantahub.imports(league_id,user_id,kind,status,row_count) VALUES($1,$2,'rosters','completed',$3)",[leagueId,user.id,saved]);
-      await client.query('COMMIT');return send(res,200,{ok:true,saved});
-    }catch(e){await client.query('ROLLBACK');return send(res,400,{error:e.message||'Importazione non riuscita.'});}finally{client.release();}
+      await client.query('INSERT INTO fantahub.imports(league_id,user_id,kind,status,row_count) VALUES($1,$2,$3,\'completed\',$4)',[leagueId,user.id,kind,saved]);
+      await client.query('COMMIT');
+      return send(res,200,{ok:true,saved,excludedZero});
+    }catch(e){await client.query('ROLLBACK');return send(res,400,{error:e.message||'Importazione non riuscita.'});}
+    finally{client.release();}
   }
   const rosterMatch=url.pathname.match(/^\/api\/teams\/([0-9a-f-]+)\/roster$/i);
   if(rosterMatch && req.method==='GET'){
     const teamId=rosterMatch[1];
-    const r=await pool.query(`SELECT re.player_name,re.role,re.purchase_price,t.name AS team_name FROM fantahub.roster_entries re JOIN fantahub.teams t ON t.id=re.team_id JOIN fantahub.league_members lm ON lm.league_id=t.league_id WHERE re.team_id=$1 AND lm.user_id=$2 ORDER BY CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 ELSE 4 END,re.player_name`,[teamId,user.id]);
+    const r=await pool.query(`SELECT re.player_name,re.role,re.purchase_price,t.name AS team_name FROM fantahub.roster_entries re JOIN fantahub.teams t ON t.id=re.team_id JOIN fantahub.league_members lm ON lm.league_id=t.league_id WHERE re.team_id=$1 AND lm.user_id=$2 AND (re.purchase_price IS NULL OR re.purchase_price<>0) ORDER BY CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 ELSE 4 END,re.player_name`,[teamId,user.id]);
     if(!r.rowCount)return send(res,404,{error:'Rosa non trovata o vuota.'});return send(res,200,{players:r.rows});
+  }
+  const standingsMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/standings$/i);
+  if(req.method==='GET'&&standingsMatch){
+    const leagueId=standingsMatch[1],m=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!m.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    const r=await pool.query(`SELECT sr.position,t.name AS team_name,sr.points,sr.fantasy_points,s.imported_at
+      FROM fantahub.standings_rows sr JOIN fantahub.standings_snapshots s ON s.id=sr.snapshot_id
+      JOIN fantahub.teams t ON t.id=sr.team_id
+      WHERE s.league_id=$1 AND s.imported_at=(SELECT max(imported_at) FROM fantahub.standings_snapshots WHERE league_id=$1)
+      ORDER BY sr.position`,[leagueId]);
+    return send(res,200,{rows:r.rows,imported_at:r.rows[0]?.imported_at||null});
+  }
+  const calendarMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/calendar$/i);
+  if(req.method==='GET'&&calendarMatch){
+    const leagueId=calendarMatch[1],m=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!m.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    const r=await pool.query(`SELECT md.number AS matchday,h.name AS home_team,a.name AS away_team,m.home_score,m.away_score,m.played
+      FROM fantahub.matches m JOIN fantahub.matchdays md ON md.id=m.matchday_id
+      JOIN fantahub.teams h ON h.id=m.home_team_id JOIN fantahub.teams a ON a.id=m.away_team_id
+      WHERE md.league_id=$1 ORDER BY md.number,h.name,a.name`,[leagueId]);
+    return send(res,200,{matches:r.rows});
+  }
+  const transactionsMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/transactions$/i);
+  if(transactionsMatch){
+    const leagueId=transactionsMatch[1],m=await pool.query('SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!m.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    if(req.method==='GET'){
+      const r=await pool.query(`SELECT x.id,x.player_name,x.credits,x.kind,x.confirmed,x.created_at,tf.name AS team_from,tt.name AS team_to
+        FROM fantahub.transactions x LEFT JOIN fantahub.teams tf ON tf.id=x.team_from_id LEFT JOIN fantahub.teams tt ON tt.id=x.team_to_id
+        WHERE x.league_id=$1 ORDER BY x.created_at DESC LIMIT 100`,[leagueId]);
+      return send(res,200,{transactions:r.rows});
+    }
+    if(req.method==='POST'){
+      const player=String(body.player||'').trim(),credits=Number(body.credits),kind=String(body.kind||'scambio');
+      if(!player||player.length>100||!Number.isFinite(credits)||credits<0||credits>100000||!['scambio','acquisto','svincolo','plusvalenza'].includes(kind))return send(res,400,{error:'Inserisci giocatore, crediti validi e tipo di operazione.'});
+      const from=body.teamFrom||null,to=body.teamTo||null;
+      for(const id of [from,to].filter(Boolean)){const t=await pool.query('SELECT 1 FROM fantahub.teams WHERE id=$1 AND league_id=$2',[id,leagueId]);if(!t.rowCount)return send(res,400,{error:'Una delle squadre indicate non appartiene a questa lega.'});}
+      const r=await pool.query('INSERT INTO fantahub.transactions(league_id,team_from_id,team_to_id,player_name,credits,kind,confirmed) VALUES($1,$2,$3,$4,$5,$6,true) RETURNING id',[leagueId,from,to,player,Math.round(credits),kind]);
+      return send(res,201,{ok:true,id:r.rows[0].id});
+    }
   }
   const teamsMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/teams$/i);
   if(teamsMatch) {
