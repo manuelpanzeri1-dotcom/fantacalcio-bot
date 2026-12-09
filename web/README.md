@@ -10,7 +10,7 @@ Piattaforma web multi-lega per gestire un campionato di fantacalcio. Il bot What
 - Classifica con posizione, punti, fantapunti, partite giocate, vittorie, pareggi, sconfitte, gol fatti/subiti, differenza reti e forma recente.
 - Modifica manuale di posizione, punti e fantapunti con creazione di uno snapshot storico.
 - Calendario diviso per giornata, filtro giornata, inserimento partite, modifica risultati e cancellazione.
-- Mercato con acquisti, scambi, svincoli e plusvalenze; le operazioni che modificano la rosa aggiornano i dati condivisi.
+- Mercato con acquisti, scambi, svincoli e plusvalenze; ogni operazione che modifica una rosa aggiorna anche lo storico audit. La plusvalenza registra la cessione e rimuove il calciatore dalla rosa.
 - Centro analisi con strumenti equivalenti alle funzioni statistiche del bot: classifica, rose, calendario, ultimi risultati, attacco, difesa, forma, confronto, giornata e stato della lega.
 - Gestione squadre, rinomina, stemma emoji e colori principali/secondari salvati nel database, inviti e importazione di file XLSX/XLS/CSV.
 - Interfaccia responsive, con navigazione ottimizzata per telefono.
@@ -41,8 +41,8 @@ Il workflow GitHub Actions `FantaHub Web Check` controlla la sintassi JavaScript
 ## Funzioni e limiti prima della pubblicazione
 
 - La personalizzazione delle squadre salva simbolo e due colori nel database; non è ancora un sistema di upload di stemmi o kit grafici.
-- La pagina Legends resta una presentazione: missioni, XP, trofei e Coach AI non sono ancora funzioni attive.
-- I piani Premium e i pagamenti non sono attivi; non sono presenti prezzi ufficiali né addebiti.
+- Legends, missioni, XP, trofei, report automatici e Coach AI non sono ancora attivi. La pagina è solo una presentazione e non deve essere venduta come funzione disponibile.
+- Premium e pagamenti sono disattivati. Non esistono prezzi, prove gratuite o rinnovi attivi. Il piano individuale potrà essere proposto solo con Coach AI reale, analisi e simulazioni verificate; il piano lega solo con Legends automatica completa. Le funzioni gratuite principali resteranno utilizzabili.
 - L'importazione delle rose valida tutte le righe prima della sostituzione, rifiuta duplicati e registra le righe rimosse/aggiunte nello storico delle modifiche.
 
 ## Limiti da completare prima di una beta pubblica
@@ -53,10 +53,12 @@ Il workflow GitHub Actions `FantaHub Web Check` controlla la sintassi JavaScript
 - Configurazione e test di verifica email, recupero password e procedura di cancellazione account.
 - Backup automatici PostgreSQL e prova documentata di ripristino.
 - Informativa privacy, termini di servizio, contatti del titolare e procedure GDPR prima dell'apertura pubblica.
-- Importazione batch realmente atomica per più file in un'unica operazione.
+- Test end-to-end con PostgreSQL reale per l'importazione batch atomica, incluso rollback su errore nel secondo o successivo file.
 - Gestione ruoli amministratore da interfaccia e storico/audit completo di ogni modifica.
 - Backup e ripristino, verifica email, recupero password, privacy policy e termini.
-- Integrazione AI solo dopo aver configurato un provider, quote e isolamento dei dati.
+- Integrazione AI solo dopo aver configurato un provider, quote e isolamento dei dati. Non mostrare consigli AI fittizi o statistiche non presenti nelle fonti.
 - Verifica completa di sicurezza e permessi prima di aprire il servizio a utenti esterni.
+- Configurazione di un provider di pagamento solo dopo avere definito prezzo, valore effettivo, rinnovi, cancellazione e rimborsi. Fino ad allora nessun acquisto deve essere possibile.
+- Pubblicazione di privacy policy e termini definitivi con i dati reali del titolare del servizio.
 
 Non inserire credenziali Leghe.it o chiavi segrete nel repository o nelle chat.
