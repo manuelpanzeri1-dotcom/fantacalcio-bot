@@ -224,6 +224,7 @@ async function renderPage(page){
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b){e.preventDefault();showPage(b.dataset.page);}});
 function computeStats(standings,matches,teamList=[]){
+ const hasImportedStats=(standings||[]).some(r=>Number(r.games_played||0)>0);
  const map=new Map();
  (teamList||[]).forEach(t=>map.set(t.id,{team_id:t.id,team_name:t.name,position:999,points:0,fantasy:0,played:0,w:0,d:0,l:0,gf:0,ga:0,form:[]}));
  (standings||[]).forEach(r=>map.set(r.team_id,{team_id:r.team_id,team_name:r.team_name,position:Number(r.position),points:Number(r.points||0),fantasy:Number(r.fantasy_points||0),played:Number(r.games_played||0),w:Number(r.wins||0),d:Number(r.draws||0),l:Number(r.losses||0),gf:Number(r.goals_for||0),ga:Number(r.goals_against||0),form:[]}));
@@ -231,9 +232,9 @@ function computeStats(standings,matches,teamList=[]){
   for(const [id,name] of [[m.home_team_id,m.home_team],[m.away_team_id,m.away_team]])if(!map.has(id))map.set(id,{team_id:id,team_name:name,position:999,points:0,fantasy:0,played:0,w:0,d:0,l:0,gf:0,ga:0,form:[]});
   const h=map.get(m.home_team_id),a=map.get(m.away_team_id),hs=Number(m.home_score),as=Number(m.away_score);
   const hw=hs>as,aw=as>hs;
-  if(hw){h.form.push('W');a.form.push('L');if(!h.played&&!h.w&&!h.d&&!h.l&&!a.played&&!a.w&&!a.d&&!a.l){h.played++;a.played++;h.w++;a.l++;}}
-  else if(aw){a.form.push('W');h.form.push('L');if(!h.played&&!h.w&&!h.d&&!h.l&&!a.played&&!a.w&&!a.d&&!a.l){a.played++;h.played++;a.w++;h.l++;}}
-  else{h.form.push('D');a.form.push('D');if(!h.played&&!h.w&&!h.d&&!h.l&&!a.played&&!a.w&&!a.d&&!a.l){h.played++;a.played++;h.d++;a.d++;}}
+  if(hw){h.form.push('W');a.form.push('L');if(!hasImportedStats){h.played++;a.played++;h.w++;a.l++;}}
+  else if(aw){a.form.push('W');h.form.push('L');if(!hasImportedStats){a.played++;h.played++;a.w++;h.l++;}}
+  else{h.form.push('D');a.form.push('D');if(!hasImportedStats){h.played++;a.played++;h.d++;a.d++;}}
  });
  return [...map.values()].map(x=>({...x,gd:x.gf-x.ga,form:x.form.slice(-5)})).sort((a,b)=>a.position-b.position||b.points-a.points);
 }
