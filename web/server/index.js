@@ -139,8 +139,6 @@ async function ensureSubscriptionTables(){
     ADD COLUMN IF NOT EXISTS cancel_at_period_end boolean NOT NULL DEFAULT false`);
   await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS subscriptions_provider_subscription_idx
     ON fantahub.subscriptions(provider,provider_subscription_id) WHERE provider_subscription_id IS NOT NULL`);
-  await pool.query(`CREATE UNIQUE INDEX IF NOT EXISTS subscriptions_provider_customer_idx
-    ON fantahub.subscriptions(provider,provider_customer_id) WHERE provider_customer_id IS NOT NULL AND status IN ('active','past_due')`);
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.billing_events (
     provider_event_id text PRIMARY KEY,
     event_type text NOT NULL,
@@ -320,7 +318,7 @@ async function route(req, res) {
       WHERE (scope='user' AND user_id=$1) OR (scope='league' AND league_id=$2) ORDER BY created_at DESC LIMIT 10`,[user.id,leagueId||null]);
     const customer=await pool.query(`SELECT provider_customer_id FROM fantahub.subscriptions WHERE provider='stripe'
       AND ((scope='user' AND user_id=$1) OR (scope='league' AND league_id=$2)) AND provider_customer_id IS NOT NULL ORDER BY created_at DESC LIMIT 1`,[user.id,leagueId||null]);
-    return send(res,200,{...access,subscriptions:subs.rows,portalAvailable:!!customer.rowCount,billingConfigured:!!stripeSecret()&&!!stripeWebhookSecret(),aiConfigured:!!process.env.OPENAI_API_KEY});
+    const prices=stripePrices();return send(res,200,{...access,subscriptions:subs.rows,portalAvailable:!!customer.rowCount,billingConfigured:!!stripeSecret()&&!!stripeWebhookSecret(),aiConfigured:!!process.env.OPENAI_API_KEY,prices:{individual:prices.individual,league:prices.league}});
   }
   if(req.method==='POST'&&url.pathname==='/api/billing/checkout'){
     if(!stripeSecret()||!stripeWebhookSecret())return send(res,503,{error:'Pagamenti non ancora attivati: mancano le chiavi Stripe o il webhook.'});
@@ -882,11 +880,11 @@ async function route(req, res) {
   if(req.method==='POST'&&coachMatch){
     const leagueId=coachMatch[1],question=String(body.question||'').trim();
     if(question.length<3||question.length>1200)return send(res,400,{error:'Scrivi una domanda tra 3 e 1.200 caratteri.'});
-    if(!process.env.OPENAI_API_KEY)return send(res,503,{error:'Coach AI non attivo: manca OPENAI_API_KEY nella configurazione del server.'});
     const member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
     const access=await hasPremium(user.id,leagueId);
     if(!access.individual&&!access.league)return send(res,403,{error:'Il Coach AI è una funzione Premium. Puoi continuare a usare gratuitamente tutte le funzioni base.'});
+    if(!process.env.OPENAI_API_KEY)return send(res,503,{error:'Coach AI non attivo: manca OPENAI_API_KEY nella configurazione del server.'});
     const quota=await pool.query(`INSERT INTO fantahub.ai_usage(user_id,league_id,usage_date,request_count)
       VALUES($1,$2,current_date,1) ON CONFLICT(user_id,league_id,usage_date)
       DO UPDATE SET request_count=fantahub.ai_usage.request_count+1
@@ -900,12 +898,12 @@ async function route(req, res) {
       pool.query(`SELECT md.number,m.home_score,m.away_score,h.name AS home_team,a.name AS away_team,m.played FROM fantahub.matches m JOIN fantahub.matchdays md ON md.id=m.matchday_id JOIN fantahub.teams h ON h.id=m.home_team_id JOIN fantahub.teams a ON a.id=m.away_team_id WHERE md.league_id=$1 ORDER BY md.number DESC LIMIT 40`,[leagueId])
     ]);
     const context={league:league.rows[0],teams:teams.rows,rosters:rosters.rows,standings:standings.rows,latestMatches:calendar.rows};
-    const response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{authorization:'Bearer '+process.env.OPENAI_API_KEY,'content-type':'application/json'},body:JSON.stringify({model:process.env.OPENAI_MODEL||'gpt-4o-mini',temperature:0.25,max_tokens:900,messages:[
+    const response=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',signal:AbortSignal.timeout(25000),headers:{authorization:'Bearer '+process.env.OPENAI_API_KEY,'content-type':'application/json'},body:JSON.stringify({model:process.env.OPENAI_MODEL||'gpt-4o-mini',temperature:0.25,max_tokens:900,messages:[
       {role:'system',content:'Sei il Coach di FantaHub. Rispondi in italiano, in modo concreto e sintetico, usando soltanto i dati della lega inclusi nel contesto. Non inventare giocatori, ruoli, prezzi, statistiche, infortuni, squalifiche, titolarità, probabili formazioni o dati di Serie A. Se i dati non bastano, dillo chiaramente. Distingui sempre fatti registrati da valutazioni. Non fingere di avere dati live. Per consigli di mercato spiega rischi e ipotesi.'},
       {role:'user',content:'DATI REALI DELLA LEGA:\n'+JSON.stringify(context)+'\n\nDOMANDA:\n'+question}
     ]})});
     const data=await response.json().catch(()=>({}));
-    if(!response.ok)return send(res,502,{error:'Il Coach AI non è riuscito a rispondere. La richiesta non è stata addebitata come utilizzo.'});
+    if(!response.ok){await pool.query('UPDATE fantahub.ai_usage SET request_count=GREATEST(0,request_count-1) WHERE user_id=$1 AND league_id=$2 AND usage_date=current_date',[user.id,leagueId]);return send(res,502,{error:'Il Coach AI non è riuscito a rispondere. Il tentativo non è conteggiato nel limite giornaliero.'});}
     return send(res,200,{answer:data.choices?.[0]?.message?.content||'Non sono riuscito a generare una risposta.',remainingToday:Math.max(0,20-Number(quota.rows[0].request_count))});
   }
   const joinTeam=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/join-team$/i);
