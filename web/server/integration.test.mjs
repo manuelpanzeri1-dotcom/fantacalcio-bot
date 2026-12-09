@@ -57,6 +57,7 @@ try{
   assert.ok(pageHtml.includes('#team-cell b')||pageHtml.includes('.team-cell b'),'Theme must explicitly style team names for contrast');
   assert.ok(pageHtml.includes('.roster-player-main strong')&&pageHtml.includes('.calendar-team strong'),'Theme must explicitly style roster and calendar player/team names');
   assert.ok(pageHtml.includes('id="fantahub-theme-final"'),'Final dark palette overrides must load after legacy inline styles');
+  assert.ok(pageHtml.includes('Hall of Legends')&&pageHtml.includes('data-legend-filter')&&pageHtml.includes('legend-podium-card'),'Legends must render the competitive career, podium, and working mission filters');
   assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
   assert.ok(pageHtml.includes('autoLoansCount')&&pageHtml.includes('borrowers.length===1'),'Excel import must reconstruct unambiguous duplicate zero-cost loan copies');
   assert.ok(pageHtml.includes('cellStyles:true')&&pageHtml.includes('importRoleFromCell'),'Roster imports must read source role colors instead of relying only on row position');
@@ -234,6 +235,7 @@ try{
   assert.ok(!afterSale.rows.some(x=>x.player_name==='Player One'),'Plusvalenza must remove the player from the seller roster');
 
   const legends=await ok('/api/leagues/'+league.id+'/legends');
+  assert.equal(typeof legends.individualPremium,'boolean','Legends must expose individual premium access accurately');
   const me=legends.leaderboard.find(x=>x.user_id===account.user.id);
   assert.ok(Number(me.xp)>=120,'Expected at least the original first-win, win-streak and first-profit XP');
   assert.ok(Number(me.trophies)>=3);
