@@ -33,6 +33,8 @@ function methodError(path,result){return path+' returned '+result.status+': '+JS
 try{
   await db.query('DROP SCHEMA IF EXISTS fantahub CASCADE');
   await db.query(await readFile(new URL('./schema.sql',import.meta.url),'utf8'));
+  // Simulate an existing Render database created before market profit columns were introduced.
+  await db.query('ALTER TABLE fantahub.transactions DROP COLUMN IF EXISTS purchase_price_at_sale, DROP COLUMN IF EXISTS profit');
   server=spawn(process.execPath,['web/server/index.js'],{
     cwd:process.cwd(),
     env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin,FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_ADMIN_EMAILS:'promo-admin@example.test',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',MAILJET_API_KEY:'',MAILJET_SECRET_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:''},
@@ -48,6 +50,8 @@ try{
   assert.ok(ready,'Server did not become healthy: '+lastError);
   const health=await ok('/api/health');
   assert.equal(health.database,'connected');
+  const marketColumns=await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='transactions' AND column_name IN ('purchase_price_at_sale','profit')");
+  assert.deepEqual(marketColumns.rows.map(row=>row.column_name).sort(),['profit','purchase_price_at_sale'],'Startup must migrate legacy transaction columns before serving requests');
   const resetUnavailable=await request('/api/account/password-reset',{method:'POST',body:{email:'nobody@example.test'}});
   assert.equal(resetUnavailable.status,503,'Password reset must not pretend to send email without a provider');
   const invalidWebhook=await request('/api/webhooks/stripe',{method:'POST',body:{id:'evt_invalid',type:'customer.subscription.updated'}});
