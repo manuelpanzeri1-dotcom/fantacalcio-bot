@@ -684,8 +684,8 @@ $('#files').addEventListener('change',async e=>{
   const labels={rosters:'Rose',standings:'Classifica',calendar:'Calendario',results:'Risultati'};
   const preview=prepared.map(x=>labels[x.kind]+': '+x.rows.length+' righe ('+x.fileName+')'+(x.excludedZero?' · '+x.excludedZero+' giocatori a zero esclusi':'')).join('\n');
   if(!confirm('ANTEPRIMA IMPORTAZIONE\n\n'+preview+'\n\nConfermi?')){status.textContent='Importazione annullata.';return;}
-  for(const item of prepared){status.textContent='Importo '+labels[item.kind]+'…';await api('/api/leagues/'+selectedLeague+'/import',methodBody('POST',{kind:item.kind,rows:item.rows}));}
-  status.textContent='Importazione completata! '+preview.replace(/\n/g,' · ');await loadTeams();await showPage(activePage);
+  status.textContent='Importo il pacchetto in un’unica operazione…';const batch=await api('/api/leagues/'+selectedLeague+'/import/batch',methodBody('POST',{imports:prepared.map(({kind,rows})=>({kind,rows}))}));
+  status.textContent='Importazione completata senza movimenti parziali: '+batch.totalSaved+' righe salvate. '+preview.replace(/\n/g,' · ');await loadTeams();await showPage(activePage);
  }catch(err){status.textContent='Errore: '+err.message;status.classList.add('error');}
  finally{e.target.value='';}
 });
