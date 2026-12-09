@@ -127,7 +127,7 @@ async function refreshLegendsForLeague(leagueId){
         lastDay=result.matchday;
         if(streak===3){await award(teamId,'win_streak_3','win_streak_3:'+teamId+':'+result.id,60,'Tre vittorie consecutive','Tre vittorie consecutive completate alla giornata '+result.matchday+'.');streak=0;}
       }
-      if(leaguePremium){
+      if(leaguePremium||launchUsers.size){
       if(ordered.filter(x=>x.won).length>=5)await award(teamId,'five_wins','five_wins:'+teamId,30,'Cinque vittorie','Hai raggiunto cinque vittorie nella stagione.',true);
       if(ordered.some(x=>x.awayWin))await award(teamId,'away_win','away_win:'+teamId,20,'Colpo in trasferta','Hai vinto almeno una partita fuori casa.',true);
       for(let i=0;i<=ordered.length-3;i++){const trio=ordered.slice(i,i+3);if(trio[2].matchday===trio[0].matchday+2&&trio.every(x=>!x.lost)){await award(teamId,'unbeaten_three','unbeaten_three:'+teamId+':'+trio[2].id,35,'Tre giornate senza sconfitte','Tre giornate consecutive senza sconfitte.',true);break;}}
@@ -137,7 +137,7 @@ async function refreshLegendsForLeague(leagueId){
       FROM fantahub.standings_rows sr JOIN fantahub.standings_snapshots ss ON ss.id=sr.snapshot_id
       JOIN fantahub.teams t ON t.id=sr.team_id
       WHERE ss.league_id=$1 AND ss.imported_at=(SELECT max(imported_at) FROM fantahub.standings_snapshots WHERE league_id=$1)`,[leagueId]);
-    if(leaguePremium){
+    if(leaguePremium||launchUsers.size){
     for(const row of latestStandings.rows){if(Number(row.position)<=3)await award(row.team_id,'podium_finish','podium_finish:'+row.team_id,25,'Zona podio','La squadra occupa una posizione sul podio nella classifica registrata.',true);}
     if(latestStandings.rowCount){
       const maxAttack=Math.max(...latestStandings.rows.map(x=>Number(x.goals_for||0)));
