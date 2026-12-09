@@ -2,338 +2,47 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FantaHub | Il tuo fantacalcio</title>
-<meta name="description" content="Rose, classifica, calendario, scambi e AI Coach in un'unica piattaforma.">
+<title>FantaHub | La piattaforma della tua lega</title>
+<meta name="description" content="Gestisci rose, mercato, calendario, classifiche e statistiche della tua lega fantacalcio.">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <style>
-:root{--bg:#080f1c;--surface:#101b2c;--surface2:#15243a;--surface3:#1b2e48;--line:#263b56;--muted:#91a5bd;--text:#f4f7fb;--green:#9be15d;--green2:#53c77a;--blue:#6bb7f2;--gold:#f2c66d;--red:#ef7d7d;--radius:18px;--shadow:0 18px 50px #0003}
-*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:radial-gradient(ellipse at 70% -15%,#183b43 0,transparent 36%),linear-gradient(180deg,#0b1725 0,#080f1c 48%);color:var(--text);font:15px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.55;cursor:not-allowed}.app{max-width:1580px;margin:auto;padding:20px 28px 34px}.top{display:flex;align-items:center;justify-content:space-between;gap:18px;padding:8px 0 18px;border-bottom:1px solid #ffffff16;flex-wrap:wrap}.brand{display:flex;align-items:center;gap:11px;font-size:25px;font-weight:950;letter-spacing:-1.3px;white-space:nowrap}.ball{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#c3f77e,#51c58b);display:grid;place-items:center;color:#0b1b19;font-size:23px;box-shadow:0 8px 24px #70dc8b35}.brand em{font-style:normal;color:var(--green)}.nav{display:flex;align-items:center;gap:4px;flex:1;justify-content:center;flex-wrap:wrap}.nav button,.tab{border:1px solid transparent;background:transparent;color:#a8b8cb;padding:9px 12px;border-radius:11px;font-size:13px;font-weight:750;transition:.18s}.nav button:hover,.nav button.active,.tab.active{color:var(--green);background:#9be15d13;border-color:#9be15d27}.account{border:1px solid #ffffff24;background:#122137;border-radius:999px;padding:9px 15px;color:#e5edf7;font-size:13px;font-weight:700;white-space:nowrap}.layout{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin-top:24px}.layout .side{display:none}.layout.page-league{grid-template-columns:minmax(260px,330px) minmax(0,1fr)}.layout.page-league .side{display:flex;flex-direction:column;gap:14px}.main{min-width:0}.welcome{display:flex;justify-content:space-between;align-items:end;gap:18px;margin:0 0 18px}.welcome h1{font-size:clamp(28px,3vw,42px);line-height:1.12;letter-spacing:-1.6px;margin:0}.welcome p{color:var(--muted);margin:7px 0 0}.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:13px;margin:0 0 19px}.metric,.card,.panel{background:linear-gradient(145deg,#14243a,#0e1929);border:1px solid #ffffff12;border-radius:var(--radius);box-shadow:var(--shadow)}.metric{padding:17px 19px;position:relative;overflow:hidden}.metric:after{content:"";position:absolute;width:90px;height:90px;border-radius:50%;right:-30px;top:-40px;background:#9be15d0d}.metric small{display:block;color:var(--muted);font-size:12px;font-weight:750;text-transform:uppercase;letter-spacing:.6px}.metric b{display:block;font-size:27px;line-height:1.25;margin-top:7px;letter-spacing:-.7px}.panel,.card{padding:21px;margin:0 0 16px}.panel h2,.card h2{margin:0;font-size:20px;letter-spacing:-.45px}.panel h3{margin:20px 0 10px}.head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}.muted,.empty{color:var(--muted)}.empty{padding:22px;text-align:center;border:1px dashed #ffffff22;border-radius:14px}.notice,.status{font-size:12px;color:#a9bdd2;background:#15263b;border:1px solid #ffffff0e;padding:10px 12px;border-radius:11px;margin-top:12px}.status{white-space:pre-line}.btn{border:1px solid transparent;border-radius:11px;padding:10px 15px;font-weight:800;font-size:13px;transition:transform .15s,background .15s}.btn:hover{transform:translateY(-1px)}.primary{background:linear-gradient(135deg,#b6ed72,#72d28c);color:#102117;box-shadow:0 8px 20px #6dd68a20}.secondary{background:#1b304a;color:#e3edf8;border-color:#ffffff18}.danger{background:#47232c;color:#ffc3c3;border-color:#9e4c5c55}.field{display:block;margin:11px 0 0}.field label,.form-field label{display:block;color:#9eb0c4;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.55px;margin-bottom:6px}.field select,.field input,.form-field input,.form-field select,.form-field textarea{width:100%;background:#0b1726;color:var(--text);border:1px solid #ffffff20;padding:11px 12px;border-radius:10px;outline:none}.field select:focus,.field input:focus,.form-field input:focus,.form-field select:focus{border-color:#9be15d88;box-shadow:0 0 0 3px #9be15d12}.upload{border:1px dashed #6e8aa7;text-align:left}.upload .cloud{font-size:30px;color:var(--green)}.premium{background:linear-gradient(145deg,#352f1d,#18253a);border-color:#c49d4d55}.premium strong{color:var(--gold)}.table-wrap{overflow:auto;border:1px solid #ffffff12;border-radius:13px}.table{width:100%;border-collapse:collapse;min-width:560px}.table th{background:#172a41;color:#9fb3ca;font-size:11px;text-transform:uppercase;letter-spacing:.55px;text-align:left;padding:12px 13px;white-space:nowrap}.table td{padding:12px 13px;border-top:1px solid #ffffff0d;font-size:13px;white-space:nowrap}.table tbody tr:hover{background:#ffffff06}.table .rank{font-weight:900;color:var(--green);font-size:15px}.pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:4px 9px;background:#24364b;color:#b8c9da;font-size:11px;font-weight:800}.pill.done{background:#183c32;color:#9be4bb}.pill.live{background:#3d3420;color:#f1d18a}.pill.red{background:#442832;color:#ffb1b1}.role{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;font-size:11px;font-weight:900}.role.P{background:#315c8d;color:#d9ecff}.role.D{background:#24704f;color:#c9ffe3}.role.C{background:#8c6a20;color:#fff0bc}.role.A{background:#8b3c48;color:#ffe0e4}.team-name{font-weight:850}.team-sub{font-size:11px;color:var(--muted)}.grid-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}.stat-card{padding:16px;border:1px solid #ffffff12;border-radius:14px;background:#0d1929}.stat-card small{color:var(--muted);font-size:11px;text-transform:uppercase;font-weight:800}.stat-card b{display:block;font-size:24px;margin-top:4px}.fixture{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 15px;border:1px solid #ffffff12;border-radius:12px;background:#0d1929;margin:8px 0}.versus{color:#71869d;font-size:11px;font-weight:900}.form-strip{display:flex;gap:4px}.form-dot{width:23px;height:23px;border-radius:7px;display:grid;place-items:center;font-size:10px;font-weight:900}.form-dot.V{background:#1e674a;color:#bff6d8}.form-dot.N{background:#5c512b;color:#f6e5a9}.form-dot.P{background:#67313a;color:#ffd2d5}.matchday{border:1px solid #ffffff15;background:#101e30;border-radius:15px;margin:12px 0;overflow:hidden}.matchday-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:15px 17px;background:#172a40}.matchday-head strong{font-size:15px}.matchday-body{padding:10px 14px}.match-row{display:grid;grid-template-columns:minmax(0,1fr) 100px minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #ffffff0d}.match-row:last-child{border-bottom:0}.match-team{font-weight:750;overflow:hidden;text-overflow:ellipsis}.match-team.right{text-align:right}.score{font-weight:950;font-size:17px;text-align:center;letter-spacing:1px}.match-tools{display:flex;gap:5px}.match-tools input{width:48px;background:#0a1524;color:var(--text);border:1px solid #ffffff20;border-radius:7px;padding:6px;text-align:center}.form-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.form-grid .wide{grid-column:1/-1}.toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;margin:0 0 15px}.toolbar input,.toolbar select{background:#0b1726;color:var(--text);border:1px solid #ffffff20;padding:10px 12px;border-radius:10px}.toolbar input{flex:1;min-width:180px}.section-title{font-size:12px;color:var(--muted);font-weight:900;text-transform:uppercase;letter-spacing:.8px;margin:20px 0 9px}.player-row{display:grid;grid-template-columns:34px minmax(0,1fr) 75px 90px auto;gap:10px;align-items:center;padding:11px 12px;border:1px solid #ffffff10;border-radius:11px;background:#0d1929;margin:7px 0}.player-name{font-weight:800}.player-price{font-weight:800;color:#d5e5f3;text-align:right}.player-actions{display:flex;gap:5px}.icon-btn{border:1px solid #ffffff1b;background:#192d44;color:#dbe8f5;border-radius:8px;padding:6px 9px;font-size:12px}.help{position:relative;border:0;border-radius:50%;width:18px;height:18px;background:#29435c;color:#d5e5f3;font-size:11px}.help-tip{display:none;position:absolute;z-index:10;left:0;top:24px;width:230px;padding:10px;background:#233850;color:#fff;border:1px solid #ffffff22;border-radius:9px;text-align:left;font-size:12px;font-weight:500}.help.open .help-tip{display:block}.invite-box{display:flex;gap:8px;margin-top:10px}.invite-box input{flex:1;min-width:0;background:#0b1726;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px}.trade-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:16px 0}.trade-form label{font-size:12px;color:var(--muted)}.trade-form input,.trade-form select{display:block;width:100%;margin-top:5px;background:#0b1726;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:10px}.trade-form .btn{align-self:end}.command-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.command-card{border:1px solid #ffffff12;background:#0d1929;border-radius:13px;padding:13px}.command-card code{display:inline-block;color:var(--green);font-weight:900;margin-bottom:5px}.command-card p{font-size:12px;color:var(--muted);margin:0}.footer{text-align:center;color:#657b93;font-size:12px;padding:26px 0 4px}.demo{border:1px solid #806c31;color:#f6d77a;border-radius:8px;padding:4px 8px;font-size:11px}.page-league .welcome{display:none}.page-league .side .premium{display:none}.page-league .side .card{padding:16px}.page-league .side .upload{min-height:0}.tabs{display:none!important}
-@media(max-width:1100px){.app{padding:16px}.nav{order:3;flex-basis:100%;justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;padding-bottom:3px}.nav button{white-space:nowrap;flex:0 0 auto}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.layout.page-league{grid-template-columns:1fr}.layout.page-league .side{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.layout.page-league .side .card:first-child{grid-row:span 2}}
-@media(max-width:680px){.app{padding:12px}.top{gap:10px}.brand{font-size:22px}.account{margin-left:auto}.nav{gap:2px}.nav button{padding:9px 10px;font-size:12px}.welcome h1{font-size:29px}.metrics{gap:8px}.metric{padding:13px}.metric b{font-size:23px}.panel,.card{padding:15px;border-radius:14px}.grid-2,.grid-3{grid-template-columns:1fr}.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.trade-form{grid-template-columns:repeat(2,minmax(0,1fr))}.match-row{grid-template-columns:minmax(0,1fr) 72px minmax(0,1fr);gap:6px}.match-tools{grid-column:1/-1;justify-content:center}.match-team{font-size:12px}.score{font-size:15px}.player-row{grid-template-columns:30px minmax(0,1fr) 58px auto;gap:7px}.player-price{font-size:12px}.player-actions{grid-column:2/-1;justify-content:flex-end}.command-grid{grid-template-columns:1fr}.layout.page-league .side{grid-template-columns:1fr}.layout.page-league .side .card:first-child{grid-row:auto}.invite-box{flex-wrap:wrap}.invite-box input{flex-basis:100%}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;scroll-behavior:auto!important}}
-</style></head>
-<body><div class="app">
-<header class="top"><div class="brand"><div class="ball">⚽</div>Fanta<em>Hub</em></div><nav class="nav" aria-label="Navigazione principale"><button class="active" data-page="dashboard">⌂ Panoramica</button><button data-page="rose">👥 Rose</button><button data-page="standings">🏆 Classifica</button><button data-page="calendar">▦ Calendario</button><button data-page="trades">⇄ Mercato</button><button data-page="stats">▤ Statistiche</button><button data-page="compare">⚖ Confronti</button><button data-page="ai">✦ Coach</button><button data-page="commands">⌘ Comandi</button><button data-page="league">⚙ Gestione lega</button></nav><button class="account" id="account-btn">Accedi / Registrati</button></header>
-<div class="layout"><aside class="side">
-<section class="card"><b>🏆 La tua lega</b><div class="field"><label>LEGA <button class="help" type="button" aria-label="Aiuto lega">?<span class="help-tip">Qui scegli la lega su cui stai lavorando. I dati e le squadre sono condivisi con tutti i partecipanti invitati.</span></button></label><select id="league"><option>La mia lega (demo)</option><option>Fantalega Amici (demo)</option><option>＋ Aggiungi una lega</option></select></div><div class="field"><label>STAGIONE <button class="help" type="button" aria-label="Aiuto stagione">?<span class="help-tip">Indica la stagione fantacalcistica a cui appartengono rose, calendario e classifica.</span></button></label><select id="season"><option>2026/27</option><option>2025/26</option></select></div><div class="field"><label>LA TUA SQUADRA <button class="help" type="button" aria-label="Aiuto squadra">?<span class="help-tip">Dopo aver accettato un invito, scegli qui la squadra che gestisci. Più partecipanti possono collegarsi alla stessa squadra.</span></button></label><select id="team"><option value="">Seleziona squadra…</option></select><button class="btn primary" id="confirm-team" type="button" style="width:100%;margin-top:9px" disabled>Conferma collegamento squadra</button><div id="team-link-status" class="notice">Scegli la tua squadra e conferma il collegamento per visualizzare i giocatori.</div></div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn secondary" id="new-league" type="button">＋ Crea lega</button><button class="btn secondary" id="new-team" type="button">＋ Crea squadra</button></div><div id="account-status" class="notice">Accedi per salvare i tuoi dati online.</div></section>
-<section class="card upload"><div class="cloud">⇧</div><b>Importa i tuoi dati <button class="help" type="button" aria-label="Aiuto importazione">?<span class="help-tip">L’importazione aggiorna i dati condivisi della lega. Per evitare modifiche accidentali, può farla solo il proprietario o un amministratore.</span></button></b><p class="muted" style="font-size:13px">Seleziona insieme i file di rose, classifica e calendario: FantaHub riconosce il contenuto, mostra un riepilogo e chiede conferma prima di aggiornare. Solo amministratori.</p><div class="field"><label for="import-kind">COSA VUOI AGGIORNARE?</label><select id="import-kind"><option value="auto">Riconoscimento automatico</option><option value="rosters">Solo rose</option><option value="standings">Solo classifica</option><option value="calendar">Solo calendario</option><option value="results">Solo risultati</option></select></div><button class="btn primary" onclick="document.querySelector('#files').click()">Scegli file da caricare</button><input id="files" type="file" accept=".xlsx,.xls,.csv" multiple hidden><div class="notice">Supportati: XLSX, XLS, CSV</div><div id="import-status" class="status">Nessun file caricato.</div></section>
-<section class="card" id="invite-tools" style="display:none"><b>🔗 Invita i partecipanti <button class="help" type="button" aria-label="Aiuto inviti">?<span class="help-tip">Solo proprietario e amministratori possono creare inviti. Condividi il link nel gruppo WhatsApp: ogni partecipante entra con il proprio account e sceglie la propria squadra.</span></button></b><p class="muted" style="font-size:13px">Crea un link valido 14 giorni, utilizzabile fino a 50 volte. Puoi revocarlo quando vuoi.</p><button class="btn secondary" id="make-invite" type="button">＋ Crea link invito</button><div class="invite-box" id="invite-result" style="display:none"><input id="invite-url" readonly aria-label="Link invito"><button class="btn primary" id="copy-invite" type="button">Copia</button><button class="btn secondary" id="revoke-invite" type="button">Revoca</button></div><div id="invite-status" class="notice"></div></section><section class="card premium"><strong>♛ FantaHub Premium</strong><p class="muted" style="font-size:13px">In futuro: più analisi AI, report avanzati e strumenti esclusivi. La versione base resterà gratuita.</p><span class="notice">Piano non ancora attivo</span></section>
-</aside>
-<main class="main"><div class="welcome"><div><h1>La tua lega. Tutta sotto controllo.</h1><p>Rose, risultati, mercato e statistiche in un’unica piattaforma.</p></div></div>
-<div class="metrics" id="dashboard-metrics"><div class="metric"><small>La tua posizione</small><b id="dash-position">—</b></div><div class="metric"><small>Punti classifica</small><b id="dash-points">—</b></div><div class="metric"><small>Fantapunti</small><b id="dash-fantapoints">—</b></div><div class="metric"><small>Prossima giornata</small><b id="dash-matchday">—</b></div></div>
-<div id="page-content"><section class="panel"><h2>Benvenuto su FantaHub</h2><p class="muted">Seleziona una lega. Se sei amministratore, importa rose, classifica, calendario e risultati. Tutte le sezioni useranno gli stessi dati.</p></section></div>
-</main></div><footer class="footer">FantaHub · Tutta la tua lega, una sola regia.</footer></div>
-<div id="auth-modal" style="display:none;position:fixed;inset:0;z-index:1000;background:#020916dd;place-items:center;padding:18px">
- <section class="panel" style="width:min(440px,100%);box-shadow:0 20px 70px #0009">
-  <div class="head"><h2>Accedi a FantaHub</h2><button class="btn secondary" id="auth-close" type="button" aria-label="Chiudi">✕</button></div>
-  <div style="display:flex;gap:8px;margin:12px 0"><button class="btn secondary" id="login-tab" type="button">Accedi</button><button class="btn secondary" id="register-tab" type="button">Registrati</button></div>
-  <form id="auth-form">
-   <div id="name-wrap" class="field" style="display:none"><label for="auth-name">Nome</label><input id="auth-name" autocomplete="name" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:#0d1b31;color:var(--txt)"></div>
-   <div class="field"><label for="auth-email">Email</label><input id="auth-email" type="email" required autocomplete="email" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:#0d1b31;color:var(--txt)"></div>
-   <div class="field"><label for="auth-password">Password</label><input id="auth-password" type="password" required minlength="10" autocomplete="current-password" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:#0d1b31;color:var(--txt)"></div>
-   <button class="btn primary" id="auth-submit" type="submit" style="width:100%;margin-top:16px">Accedi</button>
-   <p id="auth-message" class="status" role="status"></p>
-  </form>
- </section>
+:root{color-scheme:dark;--bg:#08111f;--surface:#101d2e;--surface2:#14253a;--surface3:#1a3049;--line:#263c55;--text:#f4f7fb;--muted:#9aabc0;--green:#a6e66e;--green2:#79cb55;--blue:#6bc9e9;--red:#ff7585;--amber:#f2c56b;--purple:#b19aff;--shadow:0 18px 50px #0003}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 75% -10%,#1b3853 0,transparent 35%),var(--bg);color:var(--text);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,sans-serif}button,input,select{font:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:not-allowed}a{color:inherit}.shell{max-width:1600px;margin:auto;padding:0 24px 40px}.topbar{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:22px;min-height:76px;padding:12px 0;background:#08111feF;border-bottom:1px solid #ffffff12;backdrop-filter:blur(18px)}.brand{display:flex;align-items:center;gap:10px;font-size:23px;font-weight:950;letter-spacing:-1.2px;white-space:nowrap}.brand-mark{width:39px;height:39px;border-radius:13px;background:linear-gradient(135deg,#c1f18a,#58bd81);display:grid;place-items:center;color:#0b1b19;font-size:22px;box-shadow:0 6px 22px #9fe76b24}.brand em{font-style:normal;color:var(--green)}.top-select{display:flex;align-items:center;gap:9px;min-width:190px;margin-left:auto}.top-select label{font-size:10px;color:var(--muted);font-weight:800;letter-spacing:.1em}.top-select select{max-width:240px}.nav{display:flex;align-items:center;gap:5px;overflow-x:auto;scrollbar-width:none}.nav::-webkit-scrollbar{display:none}.nav button{flex:0 0 auto;border:1px solid transparent;background:transparent;color:#aab8ca;padding:10px 12px;border-radius:11px;font-size:12px;font-weight:750;transition:.18s}.nav button:hover,.nav button.active{background:#a6e66e17;border-color:#a6e66e2c;color:#c5f49a}.account{border:1px solid #344b65;background:#14253a;color:#e9f1fb;border-radius:30px;padding:9px 14px;white-space:nowrap;font-size:12px;font-weight:750}.mobile-nav{display:none}.layout{display:grid;grid-template-columns: minmax(0,1fr);gap:20px;padding-top:24px}.main{min-width:0}.page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;margin:6px 0 22px}.eyebrow{font-size:10px;text-transform:uppercase;letter-spacing:.15em;color:var(--green);font-weight:900}.page-head h1{font-size:clamp(27px,3vw,39px);line-height:1.08;letter-spacing:-1.4px;margin:6px 0}.page-head p{margin:7px 0 0;color:var(--muted);font-size:13px}.head-actions{display:flex;gap:8px;flex-wrap:wrap}.btn{border:1px solid transparent;border-radius:11px;padding:10px 14px;min-height:40px;font-size:12px;font-weight:850;transition:.15s}.btn:hover{transform:translateY(-1px);filter:brightness(1.07)}.primary{background:linear-gradient(135deg,#b9ee83,#8bd35e);color:#14230e;box-shadow:0 7px 18px #9de46a18}.secondary{background:#1b3049;border-color:#38536f;color:#eaf2fc}.ghost{background:transparent;border-color:#344b65;color:#b8c7d9}.danger{background:#482634;border-color:#754052;color:#ffdce1}.small{padding:7px 10px;min-height:32px;font-size:11px}.grid{display:grid;gap:15px}.grid.kpis{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:16px}.grid.two{grid-template-columns:1.15fr .85fr}.grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}.card{background:linear-gradient(155deg,#14263c,#0e1a2b);border:1px solid #8da7c01c;border-radius:18px;padding:19px;min-width:0;box-shadow:0 10px 28px #00000012}.card h2,.card h3{margin:0;font-size:16px;letter-spacing:-.25px}.card h3{font-size:14px}.card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:15px}.card-head .sub{font-size:11px;color:var(--muted)}.kpi{padding:17px 19px;position:relative;overflow:hidden}.kpi:after{content:'';position:absolute;right:-20px;top:-28px;width:95px;height:95px;border-radius:50%;background:#a6e66e0c}.kpi-label{font-size:11px;color:#a8b8cb;font-weight:700}.kpi-value{font-size:30px;font-weight:950;letter-spacing:-1.2px;margin-top:8px}.kpi-foot{font-size:10px;color:var(--muted);margin-top:4px}.accent{color:var(--green)}.muted{color:var(--muted)}.tiny{font-size:11px}.notice{border:1px solid #6c8ba52e;background:#132840;border-radius:12px;padding:11px 13px;color:#b8c9dc;font-size:11px;line-height:1.5}.notice.warn{border-color:#9c79423d;background:#332b1c;color:#f1dba9}.notice.success{border-color:#7eaf5c42;background:#1a3026;color:#c4efaa}.table-wrap{overflow:auto;width:100%;border:1px solid #8da7c01c;border-radius:13px}.table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:12px}.table th{padding:12px 13px;text-align:left;background:#182b41;color:#9eb0c5;font-size:9px;text-transform:uppercase;letter-spacing:.1em;font-weight:900}.table td{padding:12px 13px;border-top:1px solid #ffffff0d}.table tr:hover td{background:#ffffff05}.table .mine td{background:#a6e66e0c}.rank{color:var(--green);font-weight:950}.team-cell{display:flex;align-items:center;gap:9px;font-weight:800}.team-avatar{width:27px;height:27px;border-radius:9px;display:grid;place-items:center;background:#243c56;color:#c6e7ad;font-size:11px;font-weight:900}.badge{display:inline-flex;align-items:center;gap:5px;border:1px solid #ffffff18;background:#ffffff08;border-radius:30px;padding:4px 8px;font-size:10px;font-weight:800;color:#b9c9dc}.badge.good{color:#c4f29b;background:#a6e66e12;border-color:#a6e66e2a}.badge.bad{color:#ffabb5;background:#ff758512;border-color:#ff75852a}.badge.blue{color:#9fe0f3;background:#6bc9e912;border-color:#6bc9e92a}.form-dots{display:flex;gap:4px}.dot{width:19px;height:19px;border-radius:50%;display:grid;place-items:center;font-size:9px;font-weight:900;background:#34465b;color:#d4deeb}.dot.W{background:#285b3c;color:#c7f5a9}.dot.D{background:#66522d;color:#ffe1a0}.dot.L{background:#67313c;color:#ffc2cb}.fixture{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(0,1fr) 90px;align-items:center;gap:12px;padding:13px 10px;border-bottom:1px solid #ffffff0e}.fixture:last-child{border-bottom:0}.fixture-team{font-size:12px;font-weight:800;overflow:hidden;text-overflow:ellipsis}.fixture-team.right{text-align:right}.scorebox{text-align:center;font-weight:950;color:var(--green);font-size:15px}.scorebox.pending{color:#72859c;font-size:10px}.fixture-meta{font-size:9px;color:var(--muted);text-align:right}.section-label{font-size:10px;color:var(--muted);font-weight:900;text-transform:uppercase;letter-spacing:.12em;margin:4px 0 10px}.empty{padding:36px 15px;text-align:center;color:var(--muted);font-size:12px;line-height:1.7}.empty strong{display:block;color:#e8eff8;font-size:14px;margin-bottom:4px}.field{display:grid;gap:5px;min-width:0}.field label{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:#9eafc3;font-weight:850}.field input,.field select,.field textarea,.control{width:100%;min-width:0;min-height:40px;border:1px solid #344c67;border-radius:10px;background:#0b1929;color:var(--text);padding:9px 11px;outline:none}.field input:focus,.field select:focus,.field textarea:focus,.control:focus{border-color:var(--green);box-shadow:0 0 0 3px #a6e66e14}.field textarea{min-height:90px;resize:vertical}.form-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.form-grid.three{grid-template-columns:repeat(3,minmax(0,1fr))}.form-grid .span2{grid-column:span 2}.form-actions{display:flex;align-items:end;gap:8px}.toolbar{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:14px}.toolbar .control{width:auto;min-width:150px}.toolbar .search{min-width:220px;flex:1}.role-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.role-card{background:#102239;border:1px solid #8da7c01b;border-radius:15px;overflow:hidden}.role-title{padding:10px 13px;display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:900}.role-title.P{background:#66552a;color:#ffe5a7}.role-title.D{background:#245b3a;color:#c5f3ad}.role-title.C{background:#1e5268;color:#b6edff}.role-title.A{background:#653344;color:#ffc1cc}.role-body{padding:4px 12px 10px}.player-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid #ffffff0c}.player-row:last-child{border:0}.player-name{font-size:12px;font-weight:800}.player-price{font-size:10px;color:var(--muted);white-space:nowrap}.player-actions{display:flex;gap:5px}.calendar-day{margin-bottom:14px}.day-head{display:flex;justify-content:space-between;align-items:center;padding:12px 15px;background:#1a3048;border-bottom:1px solid #ffffff10}.day-head strong{font-size:13px}.day-head span{font-size:10px;color:var(--muted)}.match-row{display:grid;grid-template-columns:44px minmax(0,1fr) 76px minmax(0,1fr) auto;align-items:center;gap:10px;padding:12px 14px;border-bottom:1px solid #ffffff0c}.match-row:last-child{border:0}.match-number{font-size:9px;color:var(--muted);font-weight:800}.match-team{font-size:11px;font-weight:800;min-width:0;overflow:hidden;text-overflow:ellipsis}.match-team.right{text-align:right}.match-score{display:flex;align-items:center;justify-content:center;gap:5px}.match-score input{width:29px;height:31px;border:1px solid #38516d;background:#0b1929;border-radius:7px;color:#fff;text-align:center;font-weight:900}.match-score b{color:var(--green);font-size:13px}.match-actions{display:flex;gap:5px}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.tab{border:1px solid #334b66;background:#12243a;color:#aebdd0;border-radius:9px;padding:8px 11px;font-size:11px;font-weight:800}.tab.active{border-color:#a6e66e55;background:#a6e66e14;color:#c7f39f}.progress{height:7px;border-radius:9px;background:#ffffff12;overflow:hidden}.progress span{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#7cc95a,#c3ed8c)}.tool-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.tool{padding:15px;border:1px solid #8da7c01c;background:#12243a;border-radius:14px}.tool strong{display:block;font-size:12px;margin-bottom:5px}.tool p{font-size:10px;color:var(--muted);margin:0;line-height:1.5}.team-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.team-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 12px;border:1px solid #ffffff12;background:#11243a;border-radius:12px}.team-item strong{font-size:11px}.modal-backdrop{position:fixed;inset:0;z-index:1000;background:#020916d9;display:none;place-items:center;padding:16px}.modal-backdrop.open{display:grid}.modal{width:min(560px,100%);max-height:90vh;overflow:auto;background:#12243a;border:1px solid #3c5874;border-radius:18px;padding:21px;box-shadow:var(--shadow)}.modal-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:15px}.modal-head h2{margin:0;font-size:18px}.status{font-size:11px;color:var(--green);margin-top:9px;overflow-wrap:anywhere;line-height:1.5}.status.error{color:#ff9eaa}.footer{border-top:1px solid #ffffff10;margin-top:32px;padding:20px 0 5px;text-align:center;color:#70839a;font-size:10px}.hidden{display:none!important}.mobile-only{display:none}
+@media(max-width:1100px){.topbar{flex-wrap:wrap;gap:12px}.top-select{margin-left:auto}.nav{order:4;width:100%;justify-content:flex-start}.account{margin-left:0}.grid.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.grid.two{grid-template-columns:1fr}.grid.three{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.shell{padding:0 12px 86px}.topbar{position:relative;min-height:0;padding:13px 0;gap:10px}.brand{font-size:20px}.brand-mark{width:34px;height:34px}.top-select{order:3;width:100%;margin:0}.top-select select{max-width:none;flex:1}.nav{display:none}.account{margin-left:auto;font-size:10px;padding:8px 10px}.layout{padding-top:18px}.page-head{align-items:flex-start;flex-direction:column;margin-bottom:16px}.head-actions{width:100%}.head-actions .btn{flex:1}.grid.kpis{gap:9px}.kpi{padding:13px}.kpi-value{font-size:25px}.card{padding:14px;border-radius:15px}.grid.three{grid-template-columns:1fr}.role-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.form-grid,.form-grid.three{grid-template-columns:repeat(2,minmax(0,1fr))}.form-grid .span2{grid-column:span 2}.fixture{grid-template-columns:minmax(0,1fr) 48px minmax(0,1fr);gap:7px}.fixture-meta{display:none}.match-row{grid-template-columns:30px minmax(0,1fr) 70px minmax(0,1fr);gap:6px;padding:11px 8px}.match-actions{grid-column:2/-1;justify-content:flex-end}.match-team{font-size:10px}.tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.team-list{grid-template-columns:1fr}.toolbar .control{min-width:120px}.toolbar .search{min-width:100%;}.mobile-nav{position:fixed;z-index:100;bottom:0;left:0;right:0;display:flex;justify-content:space-around;gap:2px;padding:7px 5px calc(7px + env(safe-area-inset-bottom));background:#0b1929f5;border-top:1px solid #ffffff19;backdrop-filter:blur(16px)}.mobile-nav button{flex:1;border:0;background:transparent;color:#90a2b8;padding:6px 2px;border-radius:9px;font-size:9px;font-weight:800}.mobile-nav button span{display:block;font-size:17px;margin-bottom:2px}.mobile-nav button.active{background:#a6e66e14;color:#c4f29a}.table{font-size:11px}.table th,.table td{padding:10px}.role-title{padding:8px 10px}.role-body{padding:3px 9px 8px}.player-row{padding:8px 0}.modal{padding:16px}}
+</style>
+</head>
+<body>
+<div class="shell">
+<header class="topbar">
+  <div class="brand"><div class="brand-mark">⚽</div><span>Fanta<em>Hub</em></span></div>
+  <div class="top-select"><label for="league-select">LEGA ATTIVA</label><select id="league-select" class="control"><option value="">Accedi per scegliere una lega</option></select><button class="btn primary small" id="create-league">＋</button></div>
+  <nav class="nav" aria-label="Navigazione principale">
+    <button class="active" data-page="dashboard">⌂ Panoramica</button><button data-page="rose">♟ Rose</button><button data-page="standings">🏆 Classifica</button><button data-page="calendar">▦ Calendario</button><button data-page="market">⇄ Mercato</button><button data-page="analysis">✦ Analisi</button><button data-page="league">⚙ Gestione lega</button>
+  </nav>
+  <button class="account" id="account-btn">Accedi / Registrati</button>
+</header>
+<div class="layout"><main class="main">
+<div id="page-content"></div>
+</main></div>
+<footer class="footer">FantaHub · La tua lega, tutti i dati sotto controllo · Dati gestiti dai partecipanti e dagli amministratori</footer>
 </div>
+<nav class="mobile-nav" aria-label="Navigazione mobile">
+<button class="active" data-page="dashboard"><span>⌂</span>Home</button><button data-page="rose"><span>♟</span>Rose</button><button data-page="standings"><span>🏆</span>Classifica</button><button data-page="calendar"><span>▦</span>Calendario</button><button data-page="market"><span>⇄</span>Mercato</button><button data-page="analysis"><span>✦</span>Analisi</button>
+</nav>
+<div class="modal-backdrop" id="auth-modal"><section class="modal">
+<div class="modal-head"><h2 id="auth-title">Accedi a FantaHub</h2><button class="btn ghost small" id="auth-close">✕</button></div>
+<div class="tabs"><button class="tab active" id="login-tab">Accedi</button><button class="tab" id="register-tab">Registrati</button></div>
+<form id="auth-form" class="grid">
+<div class="field hidden" id="name-wrap"><label>Nome visualizzato</label><input id="auth-name" maxlength="60" autocomplete="name"></div>
+<div class="field"><label>Email</label><input id="auth-email" type="email" required autocomplete="email"></div>
+<div class="field"><label>Password</label><input id="auth-password" type="password" required minlength="10" autocomplete="current-password"></div>
+<button class="btn primary" id="auth-submit">Accedi</button><div class="status" id="auth-message"></div>
+</form>
+</section></div>
+<div class="modal-backdrop" id="edit-modal"><section class="modal"><div class="modal-head"><h2 id="edit-title">Modifica</h2><button class="btn ghost small" id="edit-close">✕</button></div><div id="edit-content"></div></section></div>
+<input id="files" type="file" accept=".xlsx,.xls,.csv" multiple hidden>
 <script>
-const $ = (s) => document.querySelector(s);
-const pageContent = $('#page-content');
-const api = async (path, options={}) => {
-  const r = await fetch(path,{credentials:'same-origin',headers:{'content-type':'application/json'},...options});
-  const d = await r.json().catch(()=>({error:'Risposta server non valida.'}));
-  if(!r.ok) throw new Error(d.error||'Errore server');
-  return d;
-};
-let currentUser=null, authMode='login', selectedLeague='', currentRole='member', activeInviteId='', linkedTeamId='', pendingTeamId='';
-const modal=$('#auth-modal');
-const templates={
- overview:pageContent.innerHTML,
- dashboard:pageContent.innerHTML,
- standings:'<section class="panel"><h2>🏆 Classifica</h2><div class="empty">Caricamento classifica…</div></section>',
- calendar:'<section class="panel"><h2>▦ Calendario</h2><div class="empty">Caricamento calendario…</div></section>',
- rose:'<section class="panel"><h2>👥 Rose</h2><div class="empty">Caricamento rose…</div></section>',
- trades:'<section class="panel"><h2>⇄ Mercato</h2><div class="empty">Caricamento mercato…</div></section>',
- stats:'<section class="panel"><h2>▤ Statistiche</h2><div class="empty">Caricamento statistiche…</div></section>',
- compare:'<section class="panel"><h2>⚖ Confronti</h2><div class="empty">Caricamento confronti…</div></section>',
- ai:'<section class="panel"><h2>✦ Fanta Coach</h2><div class="empty">Caricamento analisi…</div></section>',
- commands:'<section class="panel"><h2>⌘ Centro comandi</h2><div class="empty">Caricamento comandi…</div></section>',
- league:'<section class="panel"><h2>⚙ Gestione lega</h2><div class="empty">Gestione partecipanti, squadre, inviti e importazioni.</div></section>'
-};
-function showPage(name){
- const page=name==='overview'?'dashboard':name;
- $('.layout').className='layout page-'+page;
- $('#dashboard-metrics').style.display=page==='dashboard'?'grid':'none';
- $('.welcome').style.display=page==='dashboard'?'flex':'none';
- pageContent.innerHTML=templates[page]||templates.dashboard;
- document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));
- const loaders={dashboard:loadDashboard,rose:loadRoster,standings:loadStandings,calendar:loadCalendar,trades:loadTrades,stats:loadStats,compare:loadCompare,ai:loadAI,commands:loadCommands,league:loadLeaguePage};
- if(loaders[page])loaders[page]();
- window.scrollTo({top:0,behavior:'smooth'});
-}
-document.addEventListener('click',e=>{
- const nav=e.target.closest('[data-page],[data-view]');
- if(!nav)return;
- const page=nav.dataset.page||nav.dataset.view;
- if(page)showPage(page);
-});
-function openAuth(){modal.style.display='grid';}
-function authTab(mode){
- authMode=mode;
- $('#name-wrap').style.display=mode==='register'?'block':'none';
- $('#auth-name').required=mode==='register';
- $('#auth-submit').textContent=mode==='register'?'Crea account':'Accedi';
- $('#login-tab').classList.toggle('active',mode==='login');
- $('#register-tab').classList.toggle('active',mode==='register');
-}
-async function loadTeams(){
- const select=$('#team');select.innerHTML='';
- if(!selectedLeague){select.add(new Option('Seleziona prima una lega',''));return;}
- const d=await api('/api/leagues/'+selectedLeague+'/teams');
- select.add(new Option('Seleziona la tua squadra…',''));
- let mine='';
- d.teams.forEach(t=>{select.add(new Option(t.name+(t.coaches?' · '+t.coaches+' partecipanti':''),t.id));if(t.selected_by_me)mine=t.id;});
- linkedTeamId=mine||'';pendingTeamId='';if(mine){select.value=mine;$('#team-link-status').textContent='Squadra già collegata al tuo account.';$('#confirm-team').textContent='Squadra collegata ✓';}else{$('#team-link-status').textContent='Nessuna squadra collegata: scegline una e premi Conferma.';$('#confirm-team').textContent='Conferma collegamento squadra';}$('#confirm-team').disabled=!select.value||select.value===linkedTeamId;
- if(!d.teams.length)select.options[0].text='Nessuna squadra importata: carica il file delle rose';
-}
-async function loadLeagues(preferredId=''){
- const d=await api('/api/leagues'),select=$('#league');select.innerHTML='';
- d.leagues.forEach(l=>select.add(new Option(l.name+' · '+l.season,l.id)));
- if(!d.leagues.length){select.add(new Option('Nessuna lega: creane una',''));selectedLeague='';currentRole='member';}
- else{selectedLeague=d.leagues.some(l=>l.id===preferredId)?preferredId:d.leagues[0].id;select.value=selectedLeague;currentRole=d.leagues.find(l=>l.id===selectedLeague)?.role||'member';}
- const current=d.leagues.find(l=>l.id===selectedLeague);
- const season=$('#season');if(current){if(![...season.options].some(o=>o.value===current.season))season.add(new Option(current.season,current.season));season.value=current.season;}
- updateAdminUI();await loadTeams();
-}
-function updateAdminUI(){
- const admin=['owner','admin'].includes(currentRole);
- $('#invite-tools').style.display=admin?'block':'none';
- $('.upload').style.display=admin?'block':'none';
- $('#new-team').style.display=admin?'inline-block':'none';
-}
-async function session(){
- try{
-  const d=await api('/api/me');currentUser=d.user;
-  $('#account-btn').textContent=d.user.display_name+' · Esci';
-  $('#account-status').textContent='Account collegato. Dati salvati online.';
-  await loadLeagues();
-  showPage('dashboard');
- }catch(e){
-  currentUser=null;selectedLeague='';currentRole='member';linkedTeamId='';pendingTeamId='';
-  $('#account-btn').textContent='Accedi / Registrati';
-  $('#account-status').textContent='Accedi per collegare il tuo account e caricare i dati.';
-  $('#league').innerHTML='<option value="">Accedi per vedere le tue leghe</option>';
-  $('#team').innerHTML='<option value="">Seleziona una lega</option>';
-  updateAdminUI();
-  showPage('dashboard');
- }
-}
-async function handleInviteLink(){
- const token=new URLSearchParams(location.search).get('invite');if(!token)return;
- if(!currentUser){$('#account-status').textContent='Hai ricevuto un invito: accedi o registrati per entrare nella lega.';openAuth();return;}
- const status=$('#account-status');
- try{
-  const preview=await api('/api/invites/'+encodeURIComponent(token));
-  const l=preview.league;
-  if(!confirm('Vuoi entrare nella lega '+l.name+' ('+l.season+')?'))return;
-  const joined=await api('/api/invites/'+encodeURIComponent(token)+'/accept',{method:'POST',body:'{}'});
-  await loadLeagues(joined.league_id);
-  await loadTeams();
-  status.textContent='Sei entrato nella lega '+l.name+'.';history.replaceState({},'',location.pathname);
- }catch(e){status.textContent=e.message;}
-}
-$('#account-btn').onclick=async()=>{
- if(!currentUser){openAuth();return;}
- try{await api('/api/logout',{method:'POST',body:'{}'});await session();}
- catch(e){alert(e.message);}
-};
-$('#auth-close').onclick=()=>modal.style.display='none';
-$('#login-tab').onclick=()=>authTab('login');$('#register-tab').onclick=()=>authTab('register');
-$('#auth-form').onsubmit=async e=>{
- e.preventDefault();
- const body={email:$('#auth-email').value,password:$('#auth-password').value};
- if(authMode==='register')body.displayName=$('#auth-name').value;
- const m=$('#auth-message');m.textContent='Attendi…';
- try{await api('/api/'+(authMode==='register'?'register':'login'),{method:'POST',body:JSON.stringify(body)});modal.style.display='none';await session();await handleInviteLink();}
- catch(err){m.textContent=err.message;}
-};
-$('#new-league').onclick=async()=>{
- if(!currentUser){openAuth();return;}
- const name=prompt('Nome della lega');if(!name)return;
- const season=prompt('Stagione (es. 2026/27)','2026/27');if(!season)return;
- try{const d=await api('/api/leagues',{method:'POST',body:JSON.stringify({name,season})});await loadLeagues(d.league.id);showPage('dashboard');}
- catch(e){alert(e.message);}
-};
-$('#new-team').onclick=async()=>{
- if(!currentUser){openAuth();return;}if(!selectedLeague){alert('Crea prima una lega.');return;}
- const name=prompt('Nome della squadra');if(!name)return;
- try{await api('/api/leagues/'+selectedLeague+'/teams',{method:'POST',body:JSON.stringify({name})});await loadTeams();}
- catch(e){alert(e.message);}
-};
-$('#league').addEventListener('change',async e=>{
- selectedLeague=e.target.value;
- try{const d=await api('/api/leagues');currentRole=d.leagues.find(l=>l.id===selectedLeague)?.role||'member';const l=d.leagues.find(l=>l.id===selectedLeague);if(l){if(![...$('#season').options].some(o=>o.value===l.season))$('#season').add(new Option(l.season,l.season));$('#season').value=l.season;}updateAdminUI();await loadTeams();showPage('dashboard');}
- catch(err){alert(err.message);}
-});
-$('#season').addEventListener('change',async e=>{
- const d=await api('/api/leagues');const match=d.leagues.find(l=>l.season===e.target.value);
- if(match){$('#league').value=match.id;$('#league').dispatchEvent(new Event('change'));}
- else{alert('Non hai ancora una lega per la stagione '+e.target.value+'.');const current=d.leagues.find(l=>l.id===selectedLeague);if(current)e.target.value=current.season;}
-});
-$('#team').addEventListener('change',e=>{
- pendingTeamId=e.target.value;
- $('#confirm-team').disabled=!currentUser||!selectedLeague||!pendingTeamId||pendingTeamId===linkedTeamId;
- $('#team-link-status').textContent=pendingTeamId===linkedTeamId?'Questa è già la tua squadra collegata.':'Hai selezionato una squadra. Premi Conferma per salvarla.';$('#confirm-team').textContent=pendingTeamId===linkedTeamId?'Squadra collegata ✓':'Conferma collegamento squadra';
-});
-$('#confirm-team').onclick=async()=>{
- const teamId=pendingTeamId||$('#team').value;if(!currentUser||!selectedLeague||!teamId)return;
- const b=$('#confirm-team');b.disabled=true;b.textContent='Collegamento…';
- try{await api('/api/leagues/'+selectedLeague+'/join-team',{method:'POST',body:JSON.stringify({teamId})});linkedTeamId=teamId;pendingTeamId='';$('#team-link-status').textContent='Collegamento confermato! Ora puoi visualizzare la tua rosa.';$('#account-status').textContent='Squadra collegata al tuo account.';const active=document.querySelector('[data-page].active')?.dataset.page||'dashboard';if(active==='rose')loadRoster();else if(active==='dashboard')loadDashboard();}
- catch(err){$('#team-link-status').textContent=err.message;}
- finally{b.textContent=linkedTeamId===teamId?'Squadra collegata ✓':'Conferma collegamento squadra';b.disabled=linkedTeamId===teamId||!pendingTeamId;}
-};
-function matchStats(matches){
- const stats={};
- const get=name=>stats[name]||(stats[name]={played:0,w:0,d:0,l:0,gf:0,ga:0,form:[]});
- (matches||[]).filter(m=>m.played&&m.home_score!=null&&m.away_score!=null).forEach(m=>{
-  const h=get(m.home_team),a=get(m.away_team),hs=Number(m.home_score),as=Number(m.away_score);
-  h.played++;a.played++;h.gf+=hs;h.ga+=as;a.gf+=as;a.ga+=hs;
-  if(hs>as){h.w++;a.l++;h.form.push('V');a.form.push('P');}
-  else if(hs<as){a.w++;h.l++;a.form.push('V');h.form.push('P');}
-  else{h.d++;a.d++;h.form.push('N');a.form.push('N');}
- });
- Object.values(stats).forEach(s=>s.form=s.form.slice(-5));
- return stats;
-}
-function roleLabel(role){return({P:'Portiere',D:'Difensore',C:'Centrocampista',A:'Attaccante'})[role]||role;}
-function selectOptions(teams,selected){return (teams||[]).map(t=>'<option value="'+safeText(t.id)+'" '+(t.id===selected?'selected':'')+'>'+safeText(t.name)+'</option>').join('');}
-async function loadRoster(){
- if(!selectedLeague){pageContent.innerHTML='<section class="panel"><h2>👥 Rose</h2><div class="empty">Accedi e seleziona una lega per visualizzare le rose.</div></section>';return;}
- try{
-  const [teamData,all]=await Promise.all([api('/api/leagues/'+selectedLeague+'/teams'),api('/api/leagues/'+selectedLeague+'/rosters')]);
-  const teams=teamData.teams||[],available=teams.filter(t=>currentRole==='owner'||currentRole==='admin'||t.id===linkedTeamId);
-  let selected=available.some(t=>t.id===rosterViewingTeam)?rosterViewingTeam:(linkedTeamId||available[0]?.id||'');
-  rosterViewingTeam=selected;
-  const players=(all.rows||[]).filter(p=>p.team_id===selected&&p.player_name);
-  const admin=['owner','admin'].includes(currentRole);
-  const groups=['P','D','C','A'].map(role=>{
-   const list=players.filter(p=>p.role===role);
-   return '<div class="section-title">'+roleLabel(role)+' <span class="pill">'+list.length+'</span></div>'+
-    (list.length?list.map(p=>'<div class="player-row"><span class="role '+role+'">'+role+'</span><span class="player-name">'+safeText(p.player_name)+'</span><span class="player-price">'+(p.purchase_price==null?'—':fmtCredits(p.purchase_price)+' cr')+'</span><span class="team-sub">'+roleLabel(role)+'</span>'+(admin?'<span class="player-actions"><button class="icon-btn" data-edit-player="'+safeText(p.player_name)+'" data-role="'+role+'" data-price="'+(p.purchase_price??'')+'">Modifica</button><button class="icon-btn" data-remove-player="'+safeText(p.player_name)+'">✕</button></span>':'')+'</div>').join(''):'<div class="muted" style="padding:5px 2px 10px;font-size:12px">Nessun '+roleLabel(role).toLowerCase()+' inserito.</div>');
-  }).join('');
-  pageContent.innerHTML='<section class="panel"><div class="head"><div><h2>👥 Gestione rose</h2><div class="muted">Tutte le rose della lega, ordinate per ruolo e prezzo d’acquisto.</div></div><span class="pill">'+players.length+' calciatori</span></div><div class="toolbar"><select id="roster-team" aria-label="Seleziona squadra">'+selectOptions(available,selected)+'</select><input id="roster-search" placeholder="Cerca un calciatore…" aria-label="Cerca calciatore"></div><div class="grid-3"><div class="stat-card"><small>Portieri</small><b>'+players.filter(p=>p.role==='P').length+'</b></div><div class="stat-card"><small>Difensori + Centrocampisti</small><b>'+players.filter(p=>p.role==='D'||p.role==='C').length+'</b></div><div class="stat-card"><small>Attaccanti</small><b>'+players.filter(p=>p.role==='A').length+'</b></div></div><div id="roster-groups">'+(groups||'<div class="empty">Questa squadra non ha ancora giocatori.</div>')+'</div>'+(admin?'<div class="panel" style="margin-top:18px;background:#0d1929"><div class="head"><h3 id="roster-form-title">＋ Aggiungi calciatore</h3><span class="muted">Modifica manuale</span></div><form id="roster-form" class="form-grid"><input type="hidden" name="originalPlayer"><div class="form-field"><label>Nome calciatore</label><input name="player" required maxlength="100" placeholder="Es. Lautaro Martínez"></div><div class="form-field"><label>Ruolo</label><select name="role"><option value="P">Portiere</option><option value="D">Difensore</option><option value="C">Centrocampista</option><option value="A">Attaccante</option></select></div><div class="form-field"><label>Prezzo d’acquisto (crediti)</label><input name="price" type="number" min="1" max="100000" step="1" placeholder="Es. 35"></div><div class="wide"><button class="btn primary" type="submit">Salva calciatore</button> <button class="btn secondary" type="button" id="roster-reset">Pulisci</button></div></form></div>':'<p class="notice">La modifica delle rose è riservata al proprietario e agli amministratori della lega.</p>')+'</section>';
-  $('#roster-team').onchange=e=>{rosterViewingTeam=e.target.value;loadRoster();};
-  $('#roster-search').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('#roster-groups .player-row').forEach(row=>row.style.display=row.innerText.toLowerCase().includes(q)?'grid':'none');};
-  if(admin){
-   const form=$('#roster-form');
-   form.onsubmit=async e=>{e.preventDefault();const fd=new FormData(form);try{await api('/api/teams/'+selected+'/roster',{method:'PUT',body:JSON.stringify({player:fd.get('player'),role:fd.get('role'),price:fd.get('price')||null,originalPlayer:fd.get('originalPlayer')})});await loadRoster();}catch(err){alert(err.message);}};
-   $('#roster-reset').onclick=()=>{form.reset();$('#roster-form-title').textContent='＋ Aggiungi calciatore';};
-   document.querySelectorAll('[data-edit-player]').forEach(btn=>btn.onclick=()=>{form.elements.originalPlayer.value=btn.dataset.editPlayer;form.elements.player.value=btn.dataset.editPlayer;form.elements.role.value=btn.dataset.role;form.elements.price.value=btn.dataset.price;$('#roster-form-title').textContent='Modifica '+btn.dataset.editPlayer;form.scrollIntoView({behavior:'smooth',block:'center'});});
-   document.querySelectorAll('[data-remove-player]').forEach(btn=>btn.onclick=async()=>{if(!confirm('Rimuovere '+btn.dataset.removePlayer+' dalla rosa?'))return;try{await api('/api/teams/'+selected+'/roster/remove',{method:'POST',body:JSON.stringify({player:btn.dataset.removePlayer})});loadRoster();}catch(err){alert(err.message);}});
-  }
- }catch(e){pageContent.innerHTML='<section class="panel"><h2>👥 Rose</h2><div class="empty">'+safeText(e.message)+'</div></section>';}
-}
-let rosterViewingTeam='';
-async function loadStandings(){
- if(!selectedLeague){pageContent.innerHTML='<section class="panel"><h2>🏆 Classifica</h2><div class="empty">Seleziona una lega.</div></section>';return;}
- try{
-  const [s,c,t]=await Promise.all([api('/api/leagues/'+selectedLeague+'/standings'),api('/api/leagues/'+selectedLeague+'/calendar'),api('/api/leagues/'+selectedLeague+'/teams')]);
-  const stats=matchStats(c.matches||[]),rows=s.rows||[],admin=['owner','admin'].includes(currentRole);
-  const decorated=rows.map(r=>({...r,stats:stats[r.team_name]||{played:0,w:0,d:0,l:0,gf:0,ga:0,form:[]}}));
-  const table=decorated.map((r,i)=>'<tr><td class="rank">'+(r.position<=3?['🥇','🥈','🥉'][r.position-1]:r.position)+'</td><td><span class="team-name">'+safeText(r.team_name)+'</span>'+(r.team_id===linkedTeamId?'<div class="team-sub">La tua squadra</div>':'')+'</td><td>'+r.stats.played+'</td><td>'+r.stats.w+'</td><td>'+r.stats.d+'</td><td>'+r.stats.l+'</td><td>'+r.stats.gf+'</td><td>'+r.stats.ga+'</td><td>'+(r.stats.gf-r.stats.ga>0?'+':'')+(r.stats.gf-r.stats.ga)+'</td><td><b>'+fmtCredits(r.points)+'</b></td><td>'+Number(r.fantasy_points||0).toLocaleString('it-IT',{maximumFractionDigits:1})+'</td><td><div class="form-strip">'+r.stats.form.map(x=>'<span class="form-dot '+x+'">'+x+'</span>').join('')+'</div></td></tr>').join('');
-  const average=rows.length?rows.reduce((n,r)=>n+Number(r.fantasy_points||0),0)/rows.length:0;
-  pageContent.innerHTML='<section class="panel"><div class="head"><div><h2>🏆 Classifica generale</h2><div class="muted">Punteggio lega, rendimento negli scontri diretti e forma recente.</div></div><span class="pill">'+rows.length+' squadre</span></div><div class="grid-3"><div class="stat-card"><small>Leader</small><b style="font-size:17px">'+safeText(rows[0]?.team_name||'—')+'</b></div><div class="stat-card"><small>Fantapunti medi</small><b>'+average.toFixed(1)+'</b></div><div class="stat-card"><small>Ultimo aggiornamento</small><b style="font-size:15px">'+(s.imported_at?new Date(s.imported_at).toLocaleDateString('it-IT'):'—')+'</b></div></div><div class="table-wrap" style="margin-top:16px"><table class="table"><thead><tr><th>Pos.</th><th>Squadra</th><th>G</th><th>V</th><th>N</th><th>P</th><th>GF</th><th>GS</th><th>DR</th><th>Pt.</th><th>Fantapunti</th><th>Ultime 5</th></tr></thead><tbody>'+(table||'<tr><td colspan="12" class="empty">Classifica non ancora caricata.</td></tr>')+'</tbody></table></div><p class="notice">G/V/N/P, GF/GS e differenza reti sono calcolati dai risultati presenti nel calendario. I punti e i fantapunti sono quelli importati o inseriti manualmente.</p></section>';
-  if(admin){
-   const base=rows.length?rows:t.teams.map((x,i)=>({team_name:x.name,position:i+1,points:0,fantasy_points:0}));
-   pageContent.innerHTML+='<section class="panel"><div class="head"><h2>✎ Modifica classifica</h2><span class="pill">Solo amministratori</span></div><form id="standings-form"><div class="table-wrap"><table class="table"><thead><tr><th>Squadra</th><th>Posizione</th><th>Punti</th><th>Fantapunti</th></tr></thead><tbody>'+base.map(r=>'<tr><td><input name="team" value="'+safeText(r.team_name)+'" required></td><td><input name="position" type="number" min="1" step="1" value="'+r.position+'" required></td><td><input name="points" type="number" step="0.5" value="'+r.points+'" required></td><td><input name="fantasyPoints" type="number" step="0.1" value="'+r.fantasy_points+'" required></td></tr>').join('')+'</tbody></table></div><button class="btn primary" style="margin-top:13px" type="submit">Salva classifica</button></form></section>';
-   $('#standings-form').onsubmit=async e=>{e.preventDefault();const trs=[...e.target.querySelectorAll('tbody tr')],clean=trs.map(tr=>{const v=[...tr.querySelectorAll('input')].map(x=>x.value);return{team:v[0],position:Number(v[1]),points:Number(v[2]),fantasyPoints:Number(v[3])};});try{await api('/api/leagues/'+selectedLeague+'/standings/manual',{method:'POST',body:JSON.stringify({rows:clean})});loadStandings();}catch(err){alert(err.message);}};
-  }
- }catch(e){pageContent.innerHTML='<section class="panel"><h2>Classifica</h2><div class="empty">'+safeText(e.message)+'</div></section>';}
-}
-async function loadCalendar(){
- if(!selectedLeague){pageContent.innerHTML='<section class="panel"><h2>▦ Calendario</h2><div class="empty">Seleziona una lega.</div></section>';return;}
- try{
-  const [d,t]=await Promise.all([api('/api/leagues/'+selectedLeague+'/calendar'),api('/api/leagues/'+selectedLeague+'/teams')]);
-  const matches=d.matches||[],teams=t.teams||[],days=[...new Set(matches.map(m=>Number(m.matchday)))].sort((a,b)=>a-b),admin=['owner','admin'].includes(currentRole);
-  const current=calendarDay&&days.includes(calendarDay)?calendarDay:(days.find(day=>matches.some(m=>Number(m.matchday)===day&&!m.played))||days[0]||1);
-  calendarDay=current;
-  const dayMatches=matches.filter(m=>Number(m.matchday)===current);
-  const cards=dayMatches.map(m=>'<div class="match-row"><div class="match-team">'+safeText(m.home_team)+'</div><div class="score">'+(m.home_score==null?'—':fmtCredits(m.home_score))+' : '+(m.away_score==null?'—':fmtCredits(m.away_score))+'</div><div class="match-team right">'+safeText(m.away_team)+'</div><div class="match-tools">'+(admin?'<input type="number" min="0" max="999" step="0.5" id="hs-'+m.id+'" value="'+(m.home_score??'')+'" aria-label="Punteggio casa"><span>:</span><input type="number" min="0" max="999" step="0.5" id="as-'+m.id+'" value="'+(m.away_score??'')+'" aria-label="Punteggio trasferta"><button class="icon-btn" data-save-match="'+m.id+'">Salva</button><button class="icon-btn" data-delete-match="'+m.id+'">✕</button>':'<span class="pill '+(m.played?'done':'live')+'">'+(m.played?'Conclusa':'Da giocare')+'</span>')+'</div></div>').join('');
-  pageContent.innerHTML='<section class="panel"><div class="head"><div><h2>▦ Calendario della lega</h2><div class="muted">Ogni giornata è separata, con risultati e stato delle partite.</div></div><span class="pill">'+matches.length+' partite · '+days.length+' giornate</span></div><div class="toolbar"><button class="btn secondary" id="day-prev">‹ Precedente</button><select id="day-select">'+days.map(n=>'<option value="'+n+'" '+(n===current?'selected':'')+'>'+n+'ª giornata</option>').join('')+'</select><button class="btn secondary" id="day-next">Successiva ›</button><span class="pill">'+dayMatches.filter(m=>m.played).length+'/'+dayMatches.length+' concluse</span></div><div class="matchday"><div class="matchday-head"><strong>'+current+'ª GIORNATA</strong><span class="muted">'+dayMatches.length+' incontri</span></div><div class="matchday-body">'+(cards||'<div class="empty">Nessuna partita in questa giornata.</div>')+'</div></div></section>';
-  if(admin){
-   pageContent.innerHTML+='<section class="panel"><div class="head"><h2>＋ Aggiungi partita</h2><span class="pill">Modifica calendario</span></div><form id="match-add" class="form-grid"><div class="form-field"><label>Giornata</label><input type="number" name="matchday" min="1" max="60" value="'+current+'" required></div><div class="form-field"><label>Squadra casa</label><select name="home">'+selectOptions(teams)+'</select></div><div class="form-field"><label>Squadra ospite</label><select name="away">'+selectOptions(teams)+'</select></div><div class="wide"><button class="btn primary" type="submit">Aggiungi al calendario</button></div></form></section>';
-   document.querySelectorAll('[data-save-match]').forEach(btn=>btn.onclick=async()=>{const id=btn.dataset.saveMatch;try{await api('/api/leagues/'+selectedLeague+'/matches/'+id,{method:'PATCH',body:JSON.stringify({homeScore:$('#hs-'+id).value||null,awayScore:$('#as-'+id).value||null})});loadCalendar();}catch(err){alert(err.message);}});
-   document.querySelectorAll('[data-delete-match]').forEach(btn=>btn.onclick=async()=>{if(!confirm('Eliminare questa partita dal calendario?'))return;try{await api('/api/leagues/'+selectedLeague+'/matches/'+btn.dataset.deleteMatch+'/delete',{method:'POST',body:'{}'});loadCalendar();}catch(err){alert(err.message);}});
-   $('#match-add').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target),home=teams.find(x=>x.id===fd.get('home'))?.name,away=teams.find(x=>x.id===fd.get('away'))?.name;try{await api('/api/leagues/'+selectedLeague+'/matches',{method:'POST',body:JSON.stringify({matchday:Number(fd.get('matchday')),home,away})});loadCalendar();}catch(err){alert(err.message);}};
-  }
-  $('#day-select').onchange=e=>{calendarDay=Number(e.target.value);loadCalendar();};
-  $('#day-prev').onclick=()=>{calendarDay=days[Math.max(0,days.indexOf(current)-1)]||current;loadCalendar();};
-  $('#day-next').onclick=()=>{calendarDay=days[Math.min(days.length-1,days.indexOf(current)+1)]||current;loadCalendar();};
- }catch(e){pageContent.innerHTML='<section class="panel"><h2>Calendario</h2><div class="empty">'+safeText(e.message)+'</div></section>';}
-}
-let calendarDay=0;
-async function loadStats(){
- if(!selectedLeague){pageContent.innerHTML='<section class="panel"><h2>▤ Statistiche</h2><div class="empty">Seleziona una lega.</div></section>';return;}
- try{
-  const [s,c,r]=await Promise.all([api('/api/leagues/'+selectedLeague+'/standings'),api('/api/leagues/'+selectedLeague+'/calendar'),api('/api/leagues/'+selectedLeague+'/transactions')]);
-  const stats=matchStats(c.matches||[]),rows=(s.rows||[]).map(x=>({...x,st:stats[x.team_name]||{played:0,w:0,d:0,l:0,gf:0,ga:0}}));
-  const topFP=[...rows].sort((a,b)=>Number(b.fantasy_points)-Number(a.fantasy_points))[0],bestAttack=[...rows].sort((a,b)=>(b.st.gf-a.st.gf))[0],bestDefense=[...rows].filter(x=>x.st.played).sort((a,b)=>a.st.ga-b.st.ga)[0],mostWins=[...rows].sort((a,b)=>b.st.w-a.st.w)[0];
-  const cards=[['Partite disputate',(c.matches||[]).filter(x=>x.played).length],['Operazioni di mercato',(r.transactions||[]).length],['Miglior attacco',bestAttack?.team_name||'—'],['Miglior difesa',bestDefense?.team_name||'—'],['Più vittorie',mostWins?.team_name||'—'],['Più fantapunti',topFP?.team_name||'—']];
-  pageContent.innerHTML='<section class="panel"><div class="head"><div><h2>▤ Centro statistiche</h2><div class="muted">Indicatori calcolati dai dati importati nella tua lega.</div></div><span class="pill">Dati reali della lega</span></div><div class="grid-3">'+cards.map(x=>'<div class="stat-card"><small>'+x[0]+'</small><b style="font-size:'+(String(x[1]).length>14?'15':'23')+'px">'+safeText(x[1])+'</b></div>').join('')+'</div></section><section class="panel"><h2>📊 Rendimento squadre</h2><div class="table-wrap" style="margin-top:14px"><table class="table"><thead><tr><th>Squadra</th><th>Partite</th><th>Vittorie</th><th>Gol fatti</th><th>Gol subiti</th><th>Media GF</th><th>Fantapunti</th></tr></thead><tbody>'+rows.map(x=>'<tr><td>'+safeText(x.team_name)+'</td><td>'+x.st.played+'</td><td>'+x.st.w+'</td><td>'+x.st.gf+'</td><td>'+x.st.ga+'</td><td>'+(x.st.played?(x.st.gf/x.st.played).toFixed(2):'—')+'</td><td>'+Number(x.fantasy_points||0).toFixed(1)+'</td></tr>').join('')+'</tbody></table></div><p class="notice">Le statistiche di vittorie e gol derivano dai risultati registrati nel calendario; non vengono inventati dati mancanti.</p></section>';
- }catch(e){pageContent.innerHTML='<section class="panel"><h2>Statistiche</h2><div class="empty">'+safeText(e.message)+'</div></section>';}
-}
-async function loadCompare(){
- if(!selectedLeague){pageContent.innerHTML='<section class="panel"><h2>⚖ Confronti</h2><div class="empty">Seleziona una lega.</div></section>';return;}
- try{
-  const [t,s,c]=await Promise.all([api('/api/leagues/'+selectedLeague+'/teams'),api('/api/leagues/'+selectedLeague+'/standings'),api('/api/leagues/'+selectedLeague+'/calendar')]);
-  const teams=t.teams||[],options=selectOptions(teams),rows=s.rows||[];
-  pageContent.innerHTML='<section class="panel"><div class="head"><div><h2>⚖ Confronta due squadre</h2><div class="muted">Classifica, rose e precedenti diretti.</div></div></div><div class="form-grid"><div class="form-field"><label>Prima squadra</label><select id="compare-a">'+options+'</select></div><div class="form-field"><label>Seconda squadra</label><select id="compare-b">'+options+'</select></div><div class="form-field" style="align-self:end"><button class="btn primary" id="compare-run">Confronta</button></div></div><div id="compare-result" style="margin-top:16px"></div></section>';
-  $('#compare-b').selectedIndex=teams.length>1?1:0;
-  const run=()=>{
-   const a=teams.find(x=>x.id===$('#compare-a').value),b=teams.find(x=>x.id===$('#compare-b').value),ra=rows.find(x=>x.team_id===a?.id),rb=rows.find(x=>x.team_id===b?.id),direct=(c.matches||[]).filter(m=>m.played&&((m.home_team===a?.name&&m.away_team===b?.name)||(m.home_team===b?.name&&m.away_team===a?.name)));
-   if(!a||!b||a.id===b.id){$('#compare-result').innerHTML='<div class="empty">Scegli due squadre diverse.</div>';return;}
-   const score=direct.map(m=>'<div class="fixture"><b>'+safeText(m.home_team)+'</b><strong>'+fmtCredits(m.home_score)+' : '+fmtCredits(m.away_score)+'</strong><b>'+safeText(m.away_team)+'</b></div>').join('');
-   $('#compare-result').innerHTML='<div class="grid-2"><div class="stat-card"><small>'+safeText(a.name)+'</small><b>'+(ra?ra.points+' pt':'Classifica n/d')+'</b><div class="muted">'+(ra?Number(ra.fantasy_points).toFixed(1)+' fantapunti':'')+'</div></div><div class="stat-card"><small>'+safeText(b.name)+'</small><b>'+(rb?rb.points+' pt':'Classifica n/d')+'</b><div class="muted">'+(rb?Number(rb.fantasy_points).toFixed(1)+' fantapunti':'')+'</div></div></div><h3>Precedenti diretti · '+direct.length+'</h3>'+(score||'<div class="empty">Nessun precedente con risultato registrato.</div>');
-  };
-  $('#compare-run').onclick=run;run();
- }catch(e){pageContent.innerHTML='<section class="panel"><h2>Confronti</h2><div class="empty">'+safeText(e.message)+'</div></section>';}
-}
-async function loadAI(){
- if(!selectedLeague){pageContent.innerHTML='<section class="panel"><h2>✦ Fanta Coach</h2><div class="empty">Seleziona una lega per analizzare i dati.</div></section>';return;}
- try{
-  const [s,c,t,r]=await Promise.all([api('/api/leagues/'+selectedLeague+'/standings'),api('/api/leagues/'+selectedLeague+'/calendar'),api('/api/leagues/'+selectedLeague+'/teams'),api('/api/leagues/'+selectedLeague+'/transactions')]);
-  const mine=s.rows.find(x=>x.team_id===linkedTeamId),team=t.teams.find(x=>x.id===linkedTeamId),stats=matchStats(c.matches||[]),mineStats=stats[team?.name]||{played:0,w:0,d:0,l:0,gf:0,ga:0},upcoming=(c.matches||[]).filter(m=>!m.played&&((m.home_team===team?.name)||(m.away_team===team?.name))).slice(0,1)[0],roster=team?await api('/api/teams/'+team.id+'/roster').catch(()=>({players:[]})):{players:[]};
-  const roles=['P','D','C','A'].map(role=>({role,count:roster.players.filter(p=>p.role===role).length})),alerts=[];
-  if(roles.find(x=>x.role==='P').count<2)alerts.push('Portieri: rosa corta, valuta di avere almeno due alternative.');
-  if(roles.find(x=>x.role==='D').count<5)alerts.push('Difesa: pochi elementi disponibili per coprire rotazioni e squalifiche.');
-  if(roles.find(x=>x.role==='A').count<3)alerts.push('Attacco: valuta una copertura aggiuntiva nel reparto offensivo.');
-  if(mineStats.played&&mineStats.ga>mineStats.gf)alerts.push('La squadra subisce più gol di quanti ne segna negli scontri registrati: controlla l’equilibrio della rosa.');
-  if(!alerts.length)alerts.push('Non emergono squilibri evidenti dai dati disponibili. Continua a monitorare titolari e coperture.');
-  pageContent.innerHTML='<section class="panel"><div class="head"><div><h2>✦ Fanta Coach</h2><div class="muted">Analisi automatica basata sui dati della tua lega, non su indisponibilità o probabili formazioni esterne.</div></div><span class="pill">Coach dati lega</span></div><div class="grid-3"><div class="stat-card"><small>Squadra</small><b style="font-size:17px">'+safeText(team?.name||'Non collegata')+'</b></div><div class="stat-card"><small>Posizione</small><b>'+(mine?'#'+mine.position:'—')+'</b></div><div class="stat-card"><small>Operazioni mercato</small><b>'+(r.transactions||[]).length+'</b></div></div><h3>Analisi rosa</h3><div class="grid-2">'+roles.map(x=>'<div class="stat-card"><small>'+roleLabel(x.role)+'</small><b>'+x.count+' giocatori</b></div>').join('')+'</div><h3>Consigli operativi</h3>'+alerts.map(x=>'<div class="notice">✦ '+safeText(x)+'</div>').join('')+'<h3>Prossimo incontro</h3>'+(upcoming?'<div class="fixture"><b>'+safeText(upcoming.home_team)+'</b><span class="versus">VS</span><b>'+safeText(upcoming.away_team)+'</b></div>':'<div class="empty">Nessun prossimo incontro trovato nel calendario.</div>')+'<p class="notice">Per consigli su titolarità, infortuni e probabili formazioni servono fonti aggiornate e autorizzate. Questa sezione non inventa tali informazioni.</p></section>';
- }catch(e){pageContent.innerHTML='<section class="panel"><h2>Fanta Coach</h2><div class="empty">'+safeText(e.message)+'</div></section>';}
-}
-function loadCommands(){
- const commands=[
- ['!help','Mostra l’elenco dei comandi disponibili nel gruppo.'],['!bot','Mostra lo stato e le informazioni principali del bot.'],['!67','Comando speciale / easter egg del gruppo.'],['!classifica','Mostra la classifica della lega.'],['!rosa','Mostra la rosa della propria squadra.'],['!rose','Mostra le rose delle squadre partecipanti.'],['!calendario','Mostra il calendario delle giornate.'],['!calendario completo','Mostra l’intero calendario della stagione.'],['!risultati','Mostra i risultati registrati.'],['!ultimi','Mostra gli ultimi risultati disponibili.'],['!attacco','Analizza il reparto offensivo.'],['!difesa','Analizza il reparto difensivo.'],['!forma','Mostra l’andamento recente della squadra.'],['!confronto','Confronta due squadre della lega.'],['!giornata','Mostra il riepilogo della giornata.'],['!stato','Mostra lo stato dei dati e del bot.'],['!profilo','Mostra il profilo Legends della squadra.'],['!livello','Mostra livello ed esperienza Legends.'],['!missioni','Mostra missioni e obiettivi attivi.'],['!trofei','Mostra i trofei conquistati.'],['!halloffame','Mostra la Hall of Fame.'],['!classificalegends','Mostra la classifica XP Legends.'],['!classificatrofei','Classifica per trofei.'],['!eventi','Mostra gli eventi Legends.'],['!soprannome','Gestisce il soprannome Legends.'],['!promemoria','Gestione promemoria, comando amministrativo.']
- ];
- pageContent.innerHTML='<section class="panel"><div class="head"><div><h2>⌘ Centro comandi</h2><div class="muted">Raccolta dei comandi del bot Fantafulcho, organizzati e ricercabili.</div></div><span class="pill">'+commands.length+' comandi</span></div><div class="toolbar"><input id="command-search" placeholder="Cerca un comando o una funzione…"></div><div class="command-grid" id="command-list">'+commands.map(x=>'<div class="command-card"><code>'+safeText(x[0])+'</code><p>'+safeText(x[1])+'</p></div>').join('')+'</div><p class="notice">Questa è una guida ai comandi WhatsApp. Da qui non vengono inviati messaggi al bot e non vengono eseguite operazioni sul gruppo.</p></section>';
- $('#command-search').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('.command-card').forEach(x=>x.style.display=x.innerText.toLowerCase().includes(q)?'block':'none');};
-}
-async function loadTrades(){if(!selectedLeague){pageContent.innerHTML='<section class="panel"><h2>Mercato e scambi</h2><div class="empty">Seleziona una lega.</div></section>';return;}try{const [d,t]=await Promise.all([api('/api/leagues/'+selectedLeague+'/transactions'),api('/api/leagues/'+selectedLeague+'/teams')]);const opts='<option value="">Nessuna squadra</option>'+(t.teams||[]).map(x=>'<option value="'+x.id+'">'+safeText(x.name)+'</option>').join('');const rows=(d.transactions||[]).map(x=>'<tr><td>'+new Date(x.created_at).toLocaleDateString('it-IT')+'</td><td>'+safeText(x.player_name)+'</td><td>'+safeText(x.kind)+'</td><td>'+fmtCredits(x.credits)+' crediti</td><td>'+safeText(x.team_from||'—')+' → '+safeText(x.team_to||'—')+'</td></tr>').join('');pageContent.innerHTML='<section class="panel"><div class="head"><h2>⇄ Mercato e scambi</h2><span class="muted">Registro condiviso della lega</span></div><p class="notice">Scambio, acquisto e svincolo aggiornano anche la rosa. La plusvalenza viene registrata nello storico senza rimuovere il giocatore.</p><form id="trade-form" class="trade-form"><label>Giocatore<input name="player" required maxlength="100" placeholder="Nome calciatore"></label><label>Crediti<input name="credits" type="number" min="0" step="1" value="0" required></label><label>Operazione<select name="kind"><option value="scambio">Scambio</option><option value="acquisto">Acquisto</option><option value="svincolo">Svincolo</option><option value="plusvalenza">Registra plusvalenza</option></select></label><label>Ruolo acquisto<select name="role"><option value="">Non necessario</option><option value="P">Portiere</option><option value="D">Difensore</option><option value="C">Centrocampista</option><option value="A">Attaccante</option></select></label><label>Da<select name="teamFrom">'+opts+'</select></label><label>A<select name="teamTo">'+opts+'</select></label><button class="btn primary" type="submit">Registra operazione</button></form><div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Giocatore</th><th>Tipo</th><th>Valore</th><th>Movimento</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="empty">Nessuna operazione registrata.</td></tr>')+'</tbody></table></div></section>';$('#trade-form').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target);try{await api('/api/leagues/'+selectedLeague+'/transactions',{method:'POST',body:JSON.stringify({player:fd.get('player'),credits:Number(fd.get('credits')),kind:fd.get('kind'),role:fd.get('role'),teamFrom:fd.get('teamFrom')||null,teamTo:fd.get('teamTo')||null})});loadTrades();}catch(err){alert(err.message);}};}catch(e){pageContent.innerHTML='<section class="panel"><h2>Mercato e scambi</h2><div class="empty">'+safeText(e.message)+'</div></section>';}}
-async function loadDashboard(){
- if(!selectedLeague){pageContent.innerHTML='<section class="panel"><h2>Benvenuto su FantaHub</h2><div class="empty">Accedi o registrati, poi crea una lega o entra con un link invito.</div></section>';return;}
- try{
-  const [s,c,t,x]=await Promise.all([api('/api/leagues/'+selectedLeague+'/standings'),api('/api/leagues/'+selectedLeague+'/calendar'),api('/api/leagues/'+selectedLeague+'/teams'),api('/api/leagues/'+selectedLeague+'/transactions')]);
-  const rows=s.rows||[],matches=c.matches||[],teams=t.teams||[],mine=rows.find(x=>x.team_id===linkedTeamId),team=teams.find(x=>x.id===linkedTeamId),upcoming=matches.filter(m=>!m.played),nextDay=upcoming.length?Math.min(...upcoming.map(m=>Number(m.matchday))):null;
-  const stats=matchStats(matches),myStats=stats[team?.name]||{played:0,w:0,d:0,l:0,gf:0,ga:0};
-  $('#dash-position').textContent=mine?'#'+mine.position:'—';$('#dash-points').textContent=mine?fmtCredits(mine.points):'—';$('#dash-fantapoints').textContent=mine?Number(mine.fantasy_points||0).toFixed(1):'—';$('#dash-matchday').textContent=nextDay?nextDay+'ª':'—';
-  const top=rows.slice(0,5).map(x=>'<tr><td class="rank">'+(x.position<=3?['🥇','🥈','🥉'][x.position-1]:x.position)+'</td><td><b>'+safeText(x.team_name)+'</b></td><td>'+fmtCredits(x.points)+'</td><td>'+Number(x.fantasy_points||0).toFixed(1)+'</td></tr>').join('');
-  const next=nextDay?matches.filter(m=>Number(m.matchday)===nextDay).map(m=>'<div class="fixture"><b>'+safeText(m.home_team)+'</b><span class="versus">'+(m.played?fmtCredits(m.home_score)+' : '+fmtCredits(m.away_score):'VS')+'</span><b>'+safeText(m.away_team)+'</b></div>').join(''):'<div class="empty">Non ci sono partite future caricate.</div>';
-  const last=matches.filter(m=>m.played).slice(-5).reverse().map(m=>'<div class="fixture"><b>'+safeText(m.home_team)+'</b><strong>'+fmtCredits(m.home_score)+' : '+fmtCredits(m.away_score)+'</strong><b>'+safeText(m.away_team)+'</b></div>').join('');
-  pageContent.innerHTML='<section class="grid-2"><div class="panel"><div class="head"><div><h2>🏆 Classifica</h2><div class="muted">Le prime cinque della lega</div></div><button class="btn secondary" data-page="standings">Apri classifica</button></div>'+(top?'<div class="table-wrap"><table class="table"><thead><tr><th>#</th><th>Squadra</th><th>Pt</th><th>Fantapunti</th></tr></thead><tbody>'+top+'</tbody></table></div>':'<div class="empty">Importa la classifica per vedere la graduatoria.</div>')+'</div><div class="panel"><div class="head"><div><h2>▦ Prossima giornata</h2><div class="muted">'+(nextDay?nextDay+'ª giornata':'Calendario')+'</div></div><button class="btn secondary" data-page="calendar">Calendario</button></div>'+next+'</div></section><section class="grid-2"><div class="panel"><div class="head"><div><h2>👤 La tua squadra</h2><div class="muted">'+safeText(team?.name||'Nessuna squadra collegata')+'</div></div><button class="btn secondary" data-page="rose">Apri rosa</button></div><div class="grid-3"><div class="stat-card"><small>Vittorie</small><b>'+myStats.w+'</b></div><div class="stat-card"><small>Gol fatti</small><b>'+myStats.gf+'</b></div><div class="stat-card"><small>Gol subiti</small><b>'+myStats.ga+'</b></div></div><p class="notice">'+(mine?'Sei '+mine.position+'° con '+fmtCredits(mine.points)+' punti in classifica.':'Collega la tua squadra in Gestione lega per vedere le tue statistiche.')+'</p></div><div class="panel"><div class="head"><div><h2>🕘 Ultimi risultati</h2><div class="muted">Partite già registrate</div></div><button class="btn secondary" data-page="stats">Statistiche</button></div>'+(last||'<div class="empty">I risultati compariranno qui dopo l’importazione.</div>')+'</div></section><section class="panel"><div class="head"><div><h2>⚡ Accesso rapido</h2><div class="muted">Gli strumenti principali della lega.</div></div></div><div class="grid-3"><button class="btn secondary" data-page="trades">⇄ Registra un’operazione</button><button class="btn secondary" data-page="compare">⚖ Confronta squadre</button><button class="btn secondary" data-page="ai">✦ Apri Fanta Coach</button></div><p class="notice">'+teams.length+' squadre · '+matches.length+' partite in calendario · '+(x.transactions||[]).length+' operazioni di mercato registrate</p></section>';
- }catch(e){pageContent.innerHTML='<section class="panel"><h2>Panoramica</h2><div class="empty">'+safeText(e.message)+'</div></section>';}
-}
-async function loadLeaguePage(){if(!selectedLeague){pageContent.innerHTML='<section class="panel"><h2>La mia lega</h2><div class="empty">Crea una lega o accetta un invito.</div></section>';return;}try{const [l,t]=await Promise.all([api('/api/leagues'),api('/api/leagues/'+selectedLeague+'/teams')]);const league=l.leagues.find(x=>x.id===selectedLeague);pageContent.innerHTML='<section class="panel"><h2>🏆 '+safeText(league?.name||'La tua lega')+'</h2><p class="muted">Stagione '+safeText(league?.season||'')+' · Ruolo: '+safeText(currentRole)+'</p><h3>Squadre partecipanti</h3><div class="table-wrap"><table class="table"><thead><tr><th>Squadra</th><th>Partecipanti collegati</th></tr></thead><tbody>'+(t.teams||[]).map(x=>'<tr><td>'+safeText(x.name)+'</td><td>'+x.coaches+'</td></tr>').join('')+'</tbody></table></div><p class="notice">Solo proprietario e amministratori possono aggiornare i dati condivisi.</p></section>';}catch(e){pageContent.innerHTML='<section class="panel"><h2>La mia lega</h2><div class="empty">'+safeText(e.message)+'</div></section>';}}
 function importNorm(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');}
 function importNumber(value){
  if(value===null||value===undefined||String(value).trim()==='')return null;
@@ -472,63 +181,213 @@ function parseImportWorkbook(workbook,kind){
  }
  return{kind,rows,sheetUsed,excludedZero};
 }
+
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const api=async(path,options={})=>{const r=await fetch(path,{credentials:'same-origin',headers:{'content-type':'application/json'},...options});const d=await r.json().catch(()=>({error:'Risposta del server non valida.'}));if(!r.ok)throw new Error(d.error||'Errore del server.');return d;};
+const safeText=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>Number(v||0).toLocaleString('it-IT',{maximumFractionDigits:0});
+const fmt=v=>Number(v||0).toLocaleString('it-IT',{maximumFractionDigits:1});
+let currentUser=null,authMode='login',selectedLeague='',currentRole='member',linkedTeamId='',teams=[],leagueInfo=null,activePage='dashboard',activeInviteId='',lastData={standings:[],matches:[],transactions:[]},standingsEditing=false;
+const isAdmin=()=>['owner','admin'].includes(currentRole);
+const modalOpen=id=>$('#'+id).classList.add('open'),modalClose=id=>$('#'+id).classList.remove('open');
+const methodBody=(method,body)=>({method,body:JSON.stringify(body)});
+const roleLabel={P:'Portieri',D:'Difensori',C:'Centrocampisti',A:'Attaccanti'};
+function head(kicker,title,desc,actions=''){return '<div class="page-head"><div><div class="eyebrow">'+kicker+'</div><h1>'+title+'</h1><p>'+desc+'</p></div><div class="head-actions">'+actions+'</div></div>';}
+function card(title,body,sub=''){return '<section class="card"><div class="card-head"><h2>'+title+'</h2>'+(sub?'<span class="sub">'+sub+'</span>':'')+'</div>'+body+'</section>';}
+function empty(title,desc){return '<div class="empty"><strong>'+title+'</strong>'+desc+'</div>';}
+function kpi(label,value,foot){return '<div class="card kpi"><div class="kpi-label">'+label+'</div><div class="kpi-value">'+value+'</div><div class="kpi-foot">'+(foot||'')+'</div></div>';}
+function pageError(title,e){$('#page-content').innerHTML=head('FANTAHUB',title,'')+card('Non riesco a caricare i dati','<div class="empty">'+safeText(e.message)+'</div>');}
+async function loadLeagues(preferred=''){
+ if(!currentUser){$('#league-select').innerHTML='<option value="">Accedi per scegliere una lega</option>';selectedLeague='';return;}
+ const d=await api('/api/leagues'),sel=$('#league-select');sel.innerHTML='';
+ (d.leagues||[]).forEach(l=>sel.add(new Option(l.name+' · '+l.season,l.id)));
+ if(!d.leagues.length){sel.add(new Option('Crea la tua prima lega',''));selectedLeague='';currentRole='member';leagueInfo=null;}
+ else{selectedLeague=d.leagues.some(l=>l.id===preferred)?preferred:d.leagues[0].id;sel.value=selectedLeague;leagueInfo=d.leagues.find(l=>l.id===selectedLeague);currentRole=leagueInfo?.role||'member';}
+ await loadTeams();
+}
+async function loadTeams(){
+ teams=[];linkedTeamId='';
+ if(!selectedLeague){return;}
+ const d=await api('/api/leagues/'+selectedLeague+'/teams');teams=d.teams||[];
+ const mine=teams.find(t=>t.selected_by_me);linkedTeamId=mine?.id||'';
+}
+async function refreshData(){if(!selectedLeague)return;await loadTeams();renderPage(activePage);}
+function setActiveNav(page){$$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));}
+async function showPage(page){activePage=page;standingsEditing=false;setActiveNav(page);window.scrollTo({top:0,behavior:'smooth'});await renderPage(page);}
+async function renderPage(page){
+ if(!currentUser){$('#page-content').innerHTML=head('BENVENUTO SU FANTAHUB','Il tuo fantacalcio, finalmente in ordine.','Accedi o registrati per creare una lega, invitare i partecipanti e gestire tutti i dati.')+card('Inizia da qui','<div class="empty"><strong>Una piattaforma, tutta la tua lega.</strong>Rose modificabili, calendario, classifica, mercato e statistiche. I dati sono condivisi solo con i membri della lega.<br><br><button class="btn primary" onclick="document.querySelector(\\'#account-btn\\').click()">Accedi o crea un account</button></div>');return;}
+ if(!selectedLeague){$('#page-content').innerHTML=head('LA TUA AREA','Crea la tua prima lega','Dopo aver creato la lega potrai aggiungere le squadre, invitare gli altri fantallenatori e caricare i dati.')+card('Nuova lega','<div class="form-grid three"><div class="field"><label>Nome lega</label><input id="first-league-name" placeholder="Es. Fantafulcho"></div><div class="field"><label>Stagione</label><input id="first-league-season" value="2026/27"></div><div class="form-actions"><button class="btn primary" id="first-league-create">Crea lega</button></div></div>');$('#first-league-create').onclick=()=>createLeague($('#first-league-name').value,$('#first-league-season').value);return;}
+ const pages={dashboard:loadDashboard,rose:loadRoster,standings:loadStandings,calendar:loadCalendar,market:loadMarket,analysis:loadAnalysis,league:loadLeaguePage};
+ await (pages[page]||loadDashboard)();
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b){e.preventDefault();showPage(b.dataset.page);}});
+function computeStats(standings,matches){
+ const map=new Map();
+ (standings||[]).forEach(r=>map.set(r.team_id,{team_id:r.team_id,team_name:r.team_name,position:Number(r.position),points:Number(r.points||0),fantasy:Number(r.fantasy_points||0),played:0,w:0,d:0,l:0,gf:0,ga:0,form:[]}));
+ (matches||[]).filter(m=>m.played&&m.home_score!=null&&m.away_score!=null).forEach(m=>{
+  for(const [id,name] of [[m.home_team_id,m.home_team],[m.away_team_id,m.away_team]])if(!map.has(id))map.set(id,{team_id:id,team_name:name,position:999,points:0,fantasy:0,played:0,w:0,d:0,l:0,gf:0,ga:0,form:[]});
+  const h=map.get(m.home_team_id),a=map.get(m.away_team_id),hs=Number(m.home_score),as=Number(m.away_score);
+  h.played++;a.played++;h.gf+=hs;h.ga+=as;a.gf+=as;a.ga+=hs;
+  const hw=hs>as,aw=as>hs;
+  if(hw){h.w++;a.l++;h.form.push('W');a.form.push('L');}
+  else if(aw){a.w++;h.l++;a.form.push('W');h.form.push('L');}
+  else{h.d++;a.d++;h.form.push('D');a.form.push('D');}
+ });
+ return [...map.values()].map(x=>({...x,gd:x.gf-x.ga,form:x.form.slice(-5)})).sort((a,b)=>a.position-b.position||b.points-a.points);
+}
+async function fetchLeagueData(){
+ const [s,c,t,x]=await Promise.all([api('/api/leagues/'+selectedLeague+'/standings'),api('/api/leagues/'+selectedLeague+'/calendar'),api('/api/leagues/'+selectedLeague+'/teams'),api('/api/leagues/'+selectedLeague+'/transactions')]);
+ lastData={standings:s.rows||[],matches:c.matches||[],transactions:x.transactions||[]};teams=t.teams||[];return{stats:computeStats(lastData.standings,lastData.matches),matches:lastData.matches,transactions:lastData.transactions};
+}
+function teamAvatar(name){return '<span class="team-avatar">'+safeText(String(name||'?').split(/\\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase())+'</span>';}
+function formDots(form){return '<div class="form-dots">'+(form.length?form.map(x=>'<span class="dot '+x+'">'+x+'</span>').join(''):'<span class="muted tiny">—</span>')+'</div>';}
+function statsTable(stats,limit=stats.length){return '<div class="table-wrap"><table class="table"><thead><tr><th>#</th><th>Squadra</th><th>PG</th><th>V</th><th>N</th><th>P</th><th>GF</th><th>GS</th><th>DR</th><th>Pt</th><th>Fantapunti</th><th>Forma</th></tr></thead><tbody>'+(stats.slice(0,limit).map((x,i)=>'<tr class="'+(x.team_id===linkedTeamId?'mine':'')+'"><td class="rank">'+(x.position===999?i+1:x.position)+'</td><td><div class="team-cell">'+teamAvatar(x.team_name)+safeText(x.team_name)+'</div></td><td>'+x.played+'</td><td>'+x.w+'</td><td>'+x.d+'</td><td>'+x.l+'</td><td>'+x.gf+'</td><td>'+x.ga+'</td><td class="'+(x.gd>0?'accent':'')+'">'+(x.gd>0?'+':'')+x.gd+'</td><td><b>'+fmt(x.points)+'</b></td><td>'+fmt(x.fantasy)+'</td><td>'+formDots(x.form)+'</td></tr>').join('')||'<tr><td colspan="12" class="empty">Nessun dato disponibile.</td></tr>')+'</tbody></table></div>';}
+function fixtureRows(matches,limit=8){return matches.slice(0,limit).map(m=>'<div class="fixture"><div class="fixture-team">'+safeText(m.home_team)+'</div><div class="scorebox '+(!m.played?'pending':'')+'">'+(m.played?fmt(m.home_score)+' - '+fmt(m.away_score):'VS')+'</div><div class="fixture-team right">'+safeText(m.away_team)+'</div><div class="fixture-meta">'+m.matchday+'ª giornata</div></div>').join('')||empty('Nessuna partita caricata','Importa o inserisci manualmente il calendario.');}
+async function loadDashboard(){
+ try{
+  const d=await fetchLeagueData(),stats=d.stats,played=d.matches.filter(x=>x.played),upcoming=d.matches.filter(x=>!x.played),mine=stats.find(x=>x.team_id===linkedTeamId),top=[...stats].sort((a,b)=>b.points-a.points).slice(0,5),nextDay=upcoming[0]?.matchday;
+  const goals=played.reduce((n,m)=>n+Number(m.home_score||0)+Number(m.away_score||0),0),avg=played.length?(goals/(played.length*2)).toFixed(2):'—';
+  $('#page-content').innerHTML=head('CENTRO DI CONTROLLO','Bentornato nella tua lega','Tutto quello che succede nel campionato, aggiornato dagli stessi dati condivisi.', '<button class="btn secondary" data-page="league">Gestisci lega</button>')+
+  '<div class="grid kpis">'+kpi('La tua posizione',mine&&mine.position!==999?'#'+mine.position:'—',mine?mine.team_name:'Collega una squadra')+kpi('Punti in classifica',mine?fmt(mine.points):'—','Punti campionato')+kpi('Fantapunti',mine?fmt(mine.fantasy):'—','Totale importato')+kpi('Prossima giornata',nextDay?nextDay+'ª':'—',upcoming.length+' partite da giocare')+'</div>'+
+  '<div class="grid two">'+card('🏆 Classifica','<div class="tiny muted" style="margin:-6px 0 12px">Prime cinque posizioni · punti e fantapunti</div>'+statsTable(top,5),'<button class="btn ghost small" data-page="standings">Classifica completa →</button>')+
+  card('▦ Prossime partite','<div class="tiny muted" style="margin:-6px 0 8px">Le prossime sfide in calendario</div>'+fixtureRows(upcoming,5),'<button class="btn ghost small" data-page="calendar">Apri calendario →</button>')+'</div>'+
+  '<div class="grid three" style="margin-top:15px">'+card('⚽ Gol segnati','<div class="kpi-value">'+goals+'</div><div class="kpi-foot">In '+played.length+' partite concluse</div>')+card('📊 Media gol','<div class="kpi-value">'+avg+'</div><div class="kpi-foot">Gol per squadra a partita</div>')+card('⇄ Operazioni mercato','<div class="kpi-value">'+d.transactions.length+'</div><div class="kpi-foot">Ultime operazioni registrate</div>')+'</div>'+
+  '<div style="margin-top:15px">'+card('🚀 Accesso rapido','<div class="tool-grid"><button class="tool" data-page="rose"><strong>♟ Gestisci le rose</strong><p>Visualizza giocatori, ruoli e prezzi.</p></button><button class="tool" data-page="standings"><strong>🏆 Classifica completa</strong><p>Statistiche, differenza reti e forma.</p></button><button class="tool" data-page="calendar"><strong>▦ Calendario</strong><p>Giornate ordinate e risultati.</p></button><button class="tool" data-page="market"><strong>⇄ Mercato</strong><p>Scambi, acquisti e plusvalenze.</p></button><button class="tool" data-page="analysis"><strong>✦ Centro analisi</strong><p>Forma, attacco, difesa e confronti.</p></button><button class="tool" data-page="league"><strong>⚙ Gestione lega</strong><p>Inviti, importazioni e modifiche.</p></button></div>')+'</div>';
+ }catch(e){pageError('Panoramica',e);}
+}
+async function loadStandings(){
+ try{
+  const d=await fetchLeagueData(),stats=d.stats;
+  let body=statsTable(stats);
+  if(isAdmin()){
+   body+='<div class="notice" style="margin-top:12px">Le statistiche PG, V, N, P, GF, GS, DR e forma sono calcolate dai risultati inseriti. Puoi correggere manualmente posizione, punti e fantapunti.</div>';
+   body+='<div style="margin-top:12px"><button class="btn secondary" id="toggle-standings-edit">'+(standingsEditing?'Annulla modifica':'✎ Modifica classifica')+'</button></div>';
+   if(standingsEditing){
+    body='<div class="table-wrap"><table class="table"><thead><tr><th>Squadra</th><th>Posizione</th><th>Punti</th><th>Fantapunti</th></tr></thead><tbody>'+stats.map((x,i)=>'<tr><td>'+safeText(x.team_name)+'</td><td><input class="control" style="width:70px" type="number" min="1" data-pos="'+x.team_id+'" value="'+(x.position===999?i+1:x.position)+'"></td><td><input class="control" style="width:90px" type="number" min="0" step="1" data-points="'+x.team_id+'" value="'+x.points+'"></td><td><input class="control" style="width:100px" type="number" min="0" step="0.1" data-fantasy="'+x.team_id+'" value="'+x.fantasy+'"></td></tr>').join('')+'</tbody></table></div><div class="form-actions" style="margin-top:12px"><button class="btn primary" id="save-standings">Salva classifica</button><button class="btn ghost" id="cancel-standings">Annulla</button></div>';
+   }
+  }
+  $('#page-content').innerHTML=head('CAMPIONATO','Classifica generale','Una vista completa della stagione: rendimento, gol fatti e subiti, differenza reti e ultime cinque partite.')+
+  '<div class="grid kpis">'+kpi('Squadre',stats.length,'Squadre presenti nei dati')+kpi('Partite giocate',d.matches.filter(x=>x.played).length,'Su '+d.matches.length+' partite caricate')+kpi('Gol totali',d.matches.filter(x=>x.played).reduce((a,m)=>a+Number(m.home_score||0)+Number(m.away_score||0),0),'Risultati registrati')+kpi('Leader',stats[0]?.team_name||'—','Prima posizione importata')+'</div>'+card('🏆 Classifica · '+safeText(leagueInfo?.name||''),body,'Ultimo aggiornamento: '+(lastData.standings[0]?.imported_at?new Date(lastData.standings[0].imported_at).toLocaleString('it-IT'):'dati correnti'));
+  if(isAdmin()&&standingsEditing){$('#save-standings').onclick=async()=>{const rows=stats.map((x,i)=>({teamId:x.team_id,position:Number($('[data-pos="'+x.team_id+'"]').value),points:Number($('[data-points="'+x.team_id+'"]').value),fantasyPoints:Number($('[data-fantasy="'+x.team_id+'"]').value)}));try{await api('/api/leagues/'+selectedLeague+'/standings',methodBody('PUT',{rows}));standingsEditing=false;await loadStandings();}catch(e){alert(e.message);}};$('#cancel-standings').onclick=()=>{standingsEditing=false;loadStandings();};}
+  if(isAdmin()&&!standingsEditing)$('#toggle-standings-edit').onclick=()=>{standingsEditing=true;loadStandings();};
+ }catch(e){pageError('Classifica',e);}
+}
+async function loadRoster(){
+ try{
+  if(!teams.length)await loadTeams();
+  const defaultTeam=linkedTeamId||teams[0]?.id||'',selected=$('#roster-team')?.value||defaultTeam;
+  const options=teams.map(t=>'<option value="'+t.id+'" '+(t.id===selected?'selected':'')+'>'+safeText(t.name)+'</option>').join('');
+  let players=[];
+  if(selected){const d=await api('/api/teams/'+selected+'/roster');players=d.players||[];}
+  const search=$('#roster-search')?.value||'';
+  const filtered=players.filter(p=>p.player_name.toLowerCase().includes(search.toLowerCase()));
+  const roleCards=['P','D','C','A'].map(role=>'<section class="role-card"><div class="role-title '+role+'"><span>'+roleLabel[role]+'</span><span>'+filtered.filter(p=>p.role===role).length+'</span></div><div class="role-body">'+(filtered.filter(p=>p.role===role).map(p=>'<div class="player-row"><div><div class="player-name">'+safeText(p.player_name)+'</div><div class="player-price">'+(p.purchase_price==null?'Prezzo non indicato':money(p.purchase_price)+' crediti')+'</div></div>'+(isAdmin()?'<div class="player-actions"><button class="btn ghost small" data-edit-player="'+p.id+'" data-team="'+selected+'">Modifica</button><button class="btn danger small" data-delete-player="'+p.id+'" data-team="'+selected+'">×</button></div>':'')+'</div>').join('')||'<div class="empty">Nessun giocatore</div>')+'</div></section>').join('');
+  $('#page-content').innerHTML=head('GESTIONE SQUADRE','Le rose','Controlla ogni rosa, i ruoli e i prezzi d’acquisto. Gli amministratori possono aggiungere, modificare o rimuovere giocatori.')+
+  '<div class="toolbar"><select id="roster-team" class="control">'+options+'</select><input id="roster-search" class="control search" placeholder="Cerca un calciatore…" value="'+safeText(search)+'"><span class="badge">'+players.length+' giocatori</span></div>'+
+  (selected?'<div class="grid kpis">'+kpi('Portieri',players.filter(p=>p.role==='P').length,'P')+kpi('Difensori',players.filter(p=>p.role==='D').length,'D')+kpi('Centrocampisti',players.filter(p=>p.role==='C').length,'C')+kpi('Attaccanti',players.filter(p=>p.role==='A').length,'A')+'</div><div class="role-grid">'+roleCards+'</div>':'<div class="card">'+empty('Nessuna squadra disponibile','Crea o importa le squadre dalla sezione Gestione lega.')+'</div>')+
+  (isAdmin()&&selected?'<div style="margin-top:15px">'+card('＋ Aggiungi un calciatore','<form id="add-player" class="form-grid"><div class="field span2"><label>Nome calciatore</label><input name="player" required maxlength="100" placeholder="Nome e cognome"></div><div class="field"><label>Ruolo</label><select name="role"><option value="P">Portiere</option><option value="D">Difensore</option><option value="C">Centrocampista</option><option value="A">Attaccante</option></select></div><div class="field"><label>Prezzo d’acquisto</label><input name="price" type="number" min="1" step="1" required placeholder="Es. 25"></div><div class="form-actions"><button class="btn primary">Aggiungi alla rosa</button></div></form>')+'</div>':'');
+  $('#roster-team').onchange=()=>loadRoster();$('#roster-search').oninput=()=>{const v=$('#roster-search').value;loadRosterSearch(v);};
+  if(isAdmin()&&selected){$('#add-player').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target);try{await api('/api/teams/'+selected+'/roster',methodBody('POST',{player:fd.get('player'),role:fd.get('role'),price:Number(fd.get('price'))}));await loadRoster();}catch(err){alert(err.message);}};}
+  $$('[data-edit-player]').forEach(b=>b.onclick=()=>editPlayer(b.dataset.team,b.dataset.editPlayer,players.find(p=>p.id===b.dataset.editPlayer)));
+  $$('[data-delete-player]').forEach(b=>b.onclick=async()=>{const p=players.find(x=>x.id===b.dataset.deletePlayer);if(!confirm('Rimuovere '+p.player_name+' dalla rosa? Lo storico non verrà cancellato.'))return;try{await api('/api/teams/'+selected+'/roster/'+p.id,{method:'DELETE'});await loadRoster();}catch(e){alert(e.message);}});
+ }catch(e){pageError('Rose',e);}
+}
+function loadRosterSearch(value){const box=$('#roster-search');if(!box)return;const cards=$$('.role-card');cards.forEach(card=>{let count=0;card.querySelectorAll('.player-row').forEach(row=>{const show=row.querySelector('.player-name').textContent.toLowerCase().includes(value.toLowerCase());row.style.display=show?'flex':'none';if(show)count++;});card.querySelector('.role-title span:last-child').textContent=count;});}
+function editPlayer(teamId,entryId,p){$('#edit-title').textContent='Modifica calciatore';$('#edit-content').innerHTML='<form id="edit-player-form" class="grid"><div class="field"><label>Nome</label><input name="player" required value="'+safeText(p.player_name)+'"></div><div class="form-grid"><div class="field"><label>Ruolo</label><select name="role">'+['P','D','C','A'].map(r=>'<option value="'+r+'" '+(p.role===r?'selected':'')+'>'+roleLabel[r]+'</option>').join('')+'</select></div><div class="field"><label>Prezzo</label><input name="price" type="number" min="1" step="1" required value="'+Number(p.purchase_price||1)+'"></div></div><button class="btn primary">Salva modifiche</button><div class="status" id="edit-player-status"></div></form>';modalOpen('edit-modal');$('#edit-player-form').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target);try{await api('/api/teams/'+teamId+'/roster/'+entryId,methodBody('PUT',{player:fd.get('player'),role:fd.get('role'),price:Number(fd.get('price'))}));modalClose('edit-modal');await loadRoster();}catch(err){$('#edit-player-status').textContent=err.message;}};}
+async function loadCalendar(){
+ try{
+  const d=await fetchLeagueData(),matches=d.matches,days=[...new Set(matches.map(x=>Number(x.matchday)))].sort((a,b)=>a-b),selected=Number($('#calendar-day')?.value||0);
+  const filtered=selected?matches.filter(m=>Number(m.matchday)===selected):matches;
+  const dayGroups=days.filter(n=>!selected||n===selected).map(n=>{const list=filtered.filter(m=>Number(m.matchday)===n);return '<section class="card calendar-day"><div class="day-head"><strong>Giornata '+n+'</strong><span>'+list.filter(x=>x.played).length+'/'+list.length+' partite concluse</span></div>'+list.map(m=>'<div class="match-row"><div class="match-number">#'+String(m.matchday).padStart(2,'0')+'</div><div class="match-team">'+safeText(m.home_team)+'</div>'+(isAdmin()?'<div class="match-score"><input type="number" min="0" step="1" data-hs="'+m.id+'" value="'+(m.home_score??'')+'" placeholder="–"><b>:</b><input type="number" min="0" step="1" data-as="'+m.id+'" value="'+(m.away_score??'')+'" placeholder="–"></div>':'<div class="scorebox '+(!m.played?'pending':'')+'">'+(m.played?fmt(m.home_score)+' - '+fmt(m.away_score):'VS')+'</div>')+'<div class="match-team right">'+safeText(m.away_team)+'</div>'+(isAdmin()?'<div class="match-actions"><button class="btn primary small" data-save-match="'+m.id+'">Salva</button><button class="btn danger small" data-delete-match="'+m.id+'">×</button></div>':'')+'</div>').join('')+'</section>';}).join('');
+  const teamOpts=teams.map(t=>'<option value="'+t.id+'">'+safeText(t.name)+'</option>').join('');
+  $('#page-content').innerHTML=head('IL CAMPIONATO','Calendario e risultati','Giornate ordinate, scontri diretti leggibili e risultati modificabili. Seleziona una giornata per trovare subito le partite.')+
+  '<div class="toolbar"><select id="calendar-day" class="control"><option value="0">Tutte le giornate</option>'+days.map(n=>'<option value="'+n+'" '+(selected===n?'selected':'')+'>'+n+'ª giornata</option>').join('')+'</select><span class="badge">'+matches.length+' partite</span><span class="badge good">'+matches.filter(x=>x.played).length+' concluse</span></div>'+
+  (dayGroups||empty('Calendario vuoto','Importa il calendario oppure aggiungi manualmente le partite dalla sezione qui sotto.'))+
+  (isAdmin()?'<div style="margin-top:15px">'+card('＋ Aggiungi partita','<form id="add-match" class="form-grid"><div class="field"><label>Giornata</label><input name="matchday" type="number" min="1" max="60" required value="'+(days.length?Math.max(...days):1)+'"></div><div class="field"><label>Squadra casa</label><select name="homeTeam">'+teamOpts+'</select></div><div class="field"><label>Squadra ospite</label><select name="awayTeam">'+teamOpts+'</select></div><div class="field"><label>Risultato (facoltativo)</label><div style="display:flex;gap:5px"><input name="homeScore" type="number" min="0" placeholder="0"><input name="awayScore" type="number" min="0" placeholder="0"></div></div><div class="form-actions"><button class="btn primary">Aggiungi partita</button></div></form>')+'</div>':'');
+  $('#calendar-day').onchange=()=>loadCalendar();
+  $$('[data-save-match]').forEach(b=>b.onclick=async()=>{const id=b.dataset.saveMatch,hs=$('[data-hs="'+id+'"]').value,as=$('[data-as="'+id+'"]').value;try{await api('/api/matches/'+id,methodBody('PATCH',{homeScore:hs===''?null:Number(hs),awayScore:as===''?null:Number(as)}));await loadCalendar();}catch(e){alert(e.message);}});
+  $$('[data-delete-match]').forEach(b=>b.onclick=async()=>{if(!confirm('Eliminare questa partita dal calendario?'))return;try{await api('/api/matches/'+b.dataset.deleteMatch,{method:'DELETE'});await loadCalendar();}catch(e){alert(e.message);}});
+  if(isAdmin())$('#add-match').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target);try{await api('/api/leagues/'+selectedLeague+'/matches',methodBody('POST',{matchday:Number(fd.get('matchday')),homeTeamId:fd.get('homeTeam'),awayTeamId:fd.get('awayTeam'),homeScore:fd.get('homeScore')===''?null:Number(fd.get('homeScore')),awayScore:fd.get('awayScore')===''?null:Number(fd.get('awayScore'))}));await loadCalendar();}catch(err){alert(err.message);}};
+ }catch(e){pageError('Calendario',e);}
+}
+async function loadMarket(){
+ try{
+  const d=await fetchLeagueData(),opts='<option value="">Seleziona squadra</option>'+teams.map(t=>'<option value="'+t.id+'">'+safeText(t.name)+'</option>').join('');
+  const rows=d.transactions.map(x=>'<tr><td>'+new Date(x.created_at).toLocaleDateString('it-IT')+'</td><td><b>'+safeText(x.player_name)+'</b></td><td><span class="badge">'+safeText(x.kind)+'</span></td><td>'+money(x.credits)+' crediti</td><td>'+safeText(x.team_from||'—')+' → '+safeText(x.team_to||'—')+'</td></tr>').join('');
+  const form=isAdmin()?card('＋ Registra un’operazione','<form id="market-form" class="form-grid"><div class="field span2"><label>Calciatore</label><input name="player" required maxlength="100" placeholder="Nome e cognome"></div><div class="field"><label>Tipo operazione</label><select name="kind"><option value="scambio">Scambio</option><option value="acquisto">Acquisto</option><option value="svincolo">Svincolo</option><option value="plusvalenza">Plusvalenza</option></select></div><div class="field"><label>Crediti</label><input name="credits" type="number" min="0" step="1" value="0" required></div><div class="field"><label>Ruolo (acquisto)</label><select name="role"><option value="">Non necessario</option><option value="P">Portiere</option><option value="D">Difensore</option><option value="C">Centrocampista</option><option value="A">Attaccante</option></select></div><div class="field"><label>Da</label><select name="teamFrom">'+opts+'</select></div><div class="field"><label>A</label><select name="teamTo">'+opts+'</select></div><div class="form-actions"><button class="btn primary">Registra operazione</button></div></form><div class="notice" style="margin-top:10px">Acquisti, svincoli e scambi aggiornano anche le rose. La plusvalenza viene registrata nello storico senza spostare il giocatore.</div>'):'<div class="notice">Le operazioni di mercato sono registrate dal proprietario o dagli amministratori della lega.</div>';
+  $('#page-content').innerHTML=head('AREA MERCATO','Scambi e movimenti','Tieni traccia di acquisti, cessioni, svincoli e plusvalenze. Ogni movimento resta nello storico condiviso.')+form+card('📜 Storico operazioni','<div class="table-wrap"><table class="table"><thead><tr><th>Data</th><th>Giocatore</th><th>Operazione</th><th>Valore</th><th>Movimento</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" class="empty">Nessuna operazione registrata.</td></tr>')+'</tbody></table></div>',d.transactions.length+' operazioni');
+  if(isAdmin())$('#market-form').onsubmit=async e=>{e.preventDefault();const fd=new FormData(e.target);try{await api('/api/leagues/'+selectedLeague+'/transactions',methodBody('POST',{player:fd.get('player'),credits:Number(fd.get('credits')),kind:fd.get('kind'),role:fd.get('role'),teamFrom:fd.get('teamFrom')||null,teamTo:fd.get('teamTo')||null}));await loadMarket();}catch(err){alert(err.message);}};
+ }catch(e){pageError('Mercato',e);}
+}
+async function loadAnalysis(){
+ try{
+  const d=await fetchLeagueData(),stats=d.stats,played=d.matches.filter(x=>x.played),days=[...new Set(d.matches.map(x=>Number(x.matchday)))].sort((a,b)=>a-b);
+  $('#page-content').innerHTML=head('STRUMENTI DELLA LEGA','Centro analisi','Gli strumenti del bot Fantafulcho, portati sul sito e collegati ai dati effettivi della tua lega.')+
+  '<div class="tool-grid">'+[['!classifica','Classifica completa','Posizioni, punti e differenza reti.'],['!rose','Panoramica rose','Giocatori e composizione delle squadre.'],['!calendario','Calendario','Tutte le giornate e gli scontri diretti.'],['!ultimi','Ultimi risultati','Le partite concluse più recenti.'],['!attacco','Miglior attacco','Squadre con più gol fatti.'],['!difesa','Miglior difesa','Squadre con meno gol subiti.'],['!forma','Forma recente','Ultime cinque partite di ogni squadra.'],['!confronto','Confronto squadre','Confronta rendimento e statistiche.'],['!giornata','Riepilogo giornata','Risultati di una giornata specifica.'],['!stato','Stato della lega','Controllo completezza dei dati.']].map(x=>'<div class="tool"><strong>'+x[0]+' · '+x[1]+'</strong><p>'+x[2]+'</p></div>').join('')+'</div>'+
+  '<section class="card" style="margin-top:15px"><div class="card-head"><h2>▶ Esegui uno strumento</h2><span class="badge blue">Dati della tua lega</span></div><div class="form-grid three"><div class="field"><label>Comando</label><select id="analysis-command"><option value="ultimi">!ultimi · Ultimi risultati</option><option value="attacco">!attacco · Miglior attacco</option><option value="difesa">!difesa · Miglior difesa</option><option value="forma">!forma · Forma recente</option><option value="confronto">!confronto · Confronta squadre</option><option value="giornata">!giornata · Riepilogo giornata</option><option value="stato">!stato · Stato lega</option></select></div><div class="field" id="analysis-team-wrap"><label>Squadra A</label><select id="analysis-team">'+teams.map(t=>'<option value="'+t.id+'">'+safeText(t.name)+'</option>').join('')+'</select></div><div class="field" id="analysis-team2-wrap"><label>Squadra B</label><select id="analysis-team2">'+teams.map(t=>'<option value="'+t.id+'">'+safeText(t.name)+'</option>').join('')+'</select></div><div class="field hidden" id="analysis-day-wrap"><label>Giornata</label><select id="analysis-day">'+days.map(n=>'<option value="'+n+'">'+n+'ª giornata</option>').join('')+'</select></div><div class="form-actions"><button class="btn primary" id="run-analysis">Esegui analisi</button></div></div><div id="analysis-result" style="margin-top:15px">'+empty('Scegli uno strumento','I risultati verranno calcolati sui dati importati nella tua lega.')+'</div></section>'+
+  '<div class="notice warn" style="margin-top:14px">Nota: questi strumenti replicano le analisi statistiche dei comandi del bot. Non inventano probabili formazioni, infortuni o titolarità e non consultano dati esterni della Serie A.</div>';
+  $('#analysis-command').onchange=()=>{const v=$('#analysis-command').value;$('#analysis-team-wrap').classList.toggle('hidden',!['forma','confronto'].includes(v));$('#analysis-team2-wrap').classList.toggle('hidden',v!=='confronto');$('#analysis-day-wrap').classList.toggle('hidden',v!=='giornata');};
+  $('#analysis-command').dispatchEvent(new Event('change'));
+  $('#run-analysis').onclick=()=>runAnalysis(d);
+ }catch(e){pageError('Centro analisi',e);}
+}
+function runAnalysis(d){
+ const command=$('#analysis-command').value,stats=d.stats,played=d.matches.filter(x=>x.played),box=$('#analysis-result');let out='';
+ if(command==='ultimi'){out=fixtureRows([...played].reverse(),10);}
+ if(command==='attacco'){out=stats.slice().sort((a,b)=>b.gf-a.gf).map((x,i)=>'<div class="player-row"><b>'+(i+1)+'. '+safeText(x.team_name)+'</b><span class="badge good">'+x.gf+' gol fatti</span></div>').join('')||empty('Dati insufficienti','Non ci sono ancora risultati.');}
+ if(command==='difesa'){out=stats.filter(x=>x.played).slice().sort((a,b)=>a.ga-b.ga).map((x,i)=>'<div class="player-row"><b>'+(i+1)+'. '+safeText(x.team_name)+'</b><span class="badge blue">'+x.ga+' gol subiti</span></div>').join('')||empty('Dati insufficienti','Non ci sono ancora risultati.');}
+ if(command==='forma'){const t=stats.find(x=>x.team_id===$('#analysis-team').value);out=t?'<div class="grid kpis">'+kpi('Squadra',safeText(t.team_name),'')+kpi('Partite',t.played,'Giocate')+kpi('Punti',fmt(t.points),'Classifica')+kpi('Differenza reti',(t.gd>0?'+':'')+t.gd,'Gol fatti meno subiti')+'</div><p>Ultime cinque: '+formDots(t.form)+'</p>':empty('Squadra non trovata','');}
+ if(command==='confronto'){const a=stats.find(x=>x.team_id===$('#analysis-team').value),b=stats.find(x=>x.team_id===$('#analysis-team2').value);out=a&&b?'<div class="table-wrap"><table class="table"><thead><tr><th>Voce</th><th>'+safeText(a.team_name)+'</th><th>'+safeText(b.team_name)+'</th></tr></thead><tbody>'+[['Posizione',a.position,b.position],['Punti',a.points,b.points],['Partite',a.played,b.played],['Vittorie',a.w,b.w],['Gol fatti',a.gf,b.gf],['Gol subiti',a.ga,b.ga],['Differenza reti',a.gd,b.gd],['Fantapunti',a.fantasy,b.fantasy]].map(r=>'<tr><td>'+r[0]+'</td><td><b>'+fmt(r[1])+'</b></td><td><b>'+fmt(r[2])+'</b></td></tr>').join('')+'</tbody></table></div>':empty('Seleziona due squadre','');}
+ if(command==='giornata'){const n=Number($('#analysis-day').value),list=d.matches.filter(x=>Number(x.matchday)===n);out='<div class="notice">Giornata '+n+' · '+list.filter(x=>x.played).length+' partite concluse su '+list.length+'</div>'+fixtureRows(list,20);}
+ if(command==='stato'){const total=d.matches.length,done=played.length,teamsCount=teams.length,stand=d.standings.length;out='<div class="grid kpis">'+kpi('Squadre',teamsCount,'Squadre registrate')+kpi('Rose',teams.filter(x=>x.id).length,'Squadre censite')+kpi('Partite',total,'Calendario')+kpi('Risultati',done,total?Math.round(done/total*100)+'% completato':'Nessun calendario')+'</div><div class="notice '+(teamsCount&&total&&stand?'success':'warn')+'">'+(teamsCount&&total&&stand?'La lega ha i dati principali caricati.':'Alcune sezioni sono ancora incomplete. Importa o completa manualmente rose, classifica e calendario.')+'</div>';}
+ box.innerHTML=out||empty('Nessun risultato','Non ci sono dati sufficienti per questa analisi.');
+}
+async function loadLeaguePage(){
+ try{
+  const d=await api('/api/leagues'),l=d.leagues.find(x=>x.id===selectedLeague),t=await api('/api/leagues/'+selectedLeague+'/teams');
+  const teamRows=(t.teams||[]).map(x=>'<div class="team-item"><div><strong>'+safeText(x.name)+'</strong><div class="tiny muted">'+x.coaches+' partecipanti collegati</div></div>'+(isAdmin()?'<button class="btn ghost small" data-rename-team="'+x.id+'" data-name="'+safeText(x.name)+'">Rinomina</button>':'')+'</div>').join('');
+  $('#page-content').innerHTML=head('AMMINISTRAZIONE','Gestione della lega','Impostazioni, partecipanti, squadre, inviti e importazione dei dati condivisi.')+
+  '<div class="grid two">'+card('🏆 Dettagli campionato','<div class="grid"><div><div class="eyebrow">Nome</div><b>'+safeText(l?.name||'')+'</b></div><div><div class="eyebrow">Stagione</div><b>'+safeText(l?.season||'')+'</b></div><div><div class="eyebrow">Il tuo ruolo</div><span class="badge '+(isAdmin()?'good':'')+'">'+safeText(currentRole)+'</span></div><div><div class="eyebrow">Squadre</div><b>'+t.teams.length+'</b></div></div>')+
+  card('＋ Crea una squadra','<form id="create-team-form" class="form-grid"><div class="field span2"><label>Nome squadra</label><input name="name" required minlength="2" maxlength="80" placeholder="Es. Super Barciolona"></div><div class="form-actions"><button class="btn primary" '+(!isAdmin()?'disabled':'')+'>Crea squadra</button></div></form><div class="notice" style="margin-top:10px">La creazione e la rinomina delle squadre sono riservate agli amministratori.</div>')+'</div>'+
+  '<div style="margin-top:15px">'+card('👥 Squadre e partecipanti','<div class="team-list">'+(teamRows||empty('Nessuna squadra','Crea una squadra o importa il file delle rose.'))+'</div>')+'</div>'+
+  (isAdmin()?'<div class="grid two" style="margin-top:15px">'+card('🔗 Invita i partecipanti','<p class="muted tiny">Crea un link da condividere. I partecipanti potranno registrarsi e collegarsi alla propria squadra.</p><button class="btn primary" id="make-invite">Crea link invito</button><div id="invite-result" class="hidden" style="margin-top:10px"><input id="invite-url" class="control" readonly><button class="btn secondary small" id="copy-invite" style="margin-top:8px">Copia link</button></div><div id="invite-status" class="status"></div>')+
+  card('⇧ Importa file Excel/CSV','<p class="muted tiny">Seleziona uno o più file. FantaHub riconosce rose, classifica, calendario e risultati, mostra un riepilogo e chiede conferma.</p><div class="field"><label>Tipo di importazione</label><select id="import-kind" class="control"><option value="auto">Riconoscimento automatico</option><option value="rosters">Solo rose</option><option value="standings">Solo classifica</option><option value="calendar">Solo calendario</option><option value="results">Solo risultati</option></select></div><button class="btn primary" id="choose-files" style="margin-top:10px">Scegli file</button><div id="import-status" class="status">Nessun file selezionato.</div>')+'</div>':'<div class="notice warn" style="margin-top:15px">Solo il proprietario o un amministratore può modificare i dati condivisi della lega.</div>');
+  $('#create-team-form').onsubmit=async e=>{e.preventDefault();if(!isAdmin())return;const fd=new FormData(e.target);try{await api('/api/leagues/'+selectedLeague+'/teams',methodBody('POST',{name:fd.get('name')}));await loadTeams();await loadLeaguePage();}catch(err){alert(err.message);}};
+  $$('[data-rename-team]').forEach(b=>b.onclick=async()=>{const name=prompt('Nuovo nome della squadra',b.dataset.name);if(!name||name===b.dataset.name)return;try{await api('/api/teams/'+b.dataset.renameTeam,methodBody('PATCH',{name}));await loadTeams();await loadLeaguePage();}catch(e){alert(e.message);}});
+  if(isAdmin()){$('#make-invite').onclick=async()=>{try{const d=await api('/api/leagues/'+selectedLeague+'/invites',methodBody('POST',{days:14,maxUses:50}));$('#invite-url').value=location.origin+'/?invite='+encodeURIComponent(d.invite.token);$('#invite-result').classList.remove('hidden');$('#invite-status').textContent='Link creato. Copialo e invialo ai partecipanti.';}catch(e){$('#invite-status').textContent=e.message;}};
+  $('#copy-invite').onclick=async()=>{try{await navigator.clipboard.writeText($('#invite-url').value);$('#invite-status').textContent='Link copiato!';}catch(e){$('#invite-url').select();document.execCommand('copy');$('#invite-status').textContent='Link copiato!';}};
+  $('#choose-files').onclick=()=>$('#files').click();}
+ }catch(e){pageError('Gestione lega',e);}
+}
+async function createLeague(name,season){name=String(name||'').trim();season=String(season||'').trim();if(name.length<2||!/^\\d{4}\\/\\d{2}$/.test(season)){alert('Inserisci un nome e una stagione nel formato 2026/27.');return;}try{const d=await api('/api/leagues',methodBody('POST',{name,season}));await loadLeagues(d.league.id);await showPage('league');}catch(e){alert(e.message);}}
+function openAuth(){modalOpen('auth-modal');}
+function authTab(mode){authMode=mode;$('#auth-title').textContent=mode==='login'?'Accedi a FantaHub':'Crea il tuo account';$('#name-wrap').classList.toggle('hidden',mode!=='register');$('#auth-name').required=mode==='register';$('#auth-password').autocomplete=mode==='login'?'current-password':'new-password';$('#auth-submit').textContent=mode==='login'?'Accedi':'Crea account';$('#login-tab').classList.toggle('active',mode==='login');$('#register-tab').classList.toggle('active',mode==='register');}
+async function session(){
+ try{const d=await api('/api/me');currentUser=d.user;$('#account-btn').textContent=d.user.display_name+' · Esci';await loadLeagues();await showPage('dashboard');}
+ catch(e){currentUser=null;selectedLeague='';currentRole='member';$('#account-btn').textContent='Accedi / Registrati';$('#league-select').innerHTML='<option value="">Accedi per scegliere una lega</option>';await showPage('dashboard');}
+}
+async function handleInvite(){const token=new URLSearchParams(location.search).get('invite');if(!token)return;if(!currentUser){openAuth();return;}try{const d=await api('/api/invites/'+encodeURIComponent(token));if(!confirm('Vuoi entrare nella lega '+d.league.name+' ('+d.league.season+')?'))return;const r=await api('/api/invites/'+encodeURIComponent(token)+'/accept',methodBody('POST',{}));await loadLeagues(r.league_id);history.replaceState({},'',location.pathname);await showPage('dashboard');alert('Sei entrato nella lega!');}catch(e){alert(e.message);}}
+$('#account-btn').onclick=async()=>{if(!currentUser){openAuth();return;}if(!confirm('Vuoi uscire da FantaHub?'))return;try{await api('/api/logout',methodBody('POST',{}));await session();}catch(e){alert(e.message);}};
+$('#auth-close').onclick=()=>modalClose('auth-modal');$('#edit-close').onclick=()=>modalClose('edit-modal');$('#login-tab').onclick=()=>authTab('login');$('#register-tab').onclick=()=>authTab('register');$('#create-league').onclick=()=>{if(!currentUser){openAuth();return;}const name=prompt('Nome della lega');if(name)createLeague(name,prompt('Stagione (es. 2026/27)','2026/27'));};
+$('#auth-form').onsubmit=async e=>{e.preventDefault();const body={email:$('#auth-email').value,password:$('#auth-password').value};if(authMode==='register')body.displayName=$('#auth-name').value;$('#auth-message').textContent='Attendi…';try{await api('/api/'+(authMode==='register'?'register':'login'),methodBody('POST',body));modalClose('auth-modal');await session();await handleInvite();}catch(err){$('#auth-message').textContent=err.message;}};
+$('#league-select').onchange=async e=>{selectedLeague=e.target.value;try{const d=await api('/api/leagues');leagueInfo=d.leagues.find(l=>l.id===selectedLeague);currentRole=leagueInfo?.role||'member';await loadTeams();await showPage('dashboard');}catch(err){alert(err.message);}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-edit-player],[data-delete-player]');if(!b)return;});
 $('#files').addEventListener('change',async e=>{
  const files=[...e.target.files];if(!files.length)return;
- const status=$('#import-status');
- if(!currentUser||!selectedLeague){status.textContent='Accedi e seleziona una lega da “La mia lega” prima di importare.';e.target.value='';return;}
- if(!['owner','admin'].includes(currentRole)){status.textContent='Solo il proprietario o un amministratore può importare i dati.';e.target.value='';return;}
- const override=$('#import-kind').value,prepared=[];
- status.textContent='Analizzo '+files.length+' file…';
+ if(!currentUser||!selectedLeague){alert('Accedi e seleziona una lega prima di importare.');e.target.value='';return;}
+ if(!isAdmin()){alert('Solo il proprietario o un amministratore può importare.');e.target.value='';return;}
+ const status=$('#import-status'),override=$('#import-kind').value,prepared=[];status.textContent='Analizzo i file selezionati…';
  try{
-  for(const file of files){
-   const workbook=XLSX.read(await file.arrayBuffer(),{type:'array'});
-   const kind=detectImportKind(file,workbook,override);
-   if(!kind)throw new Error('Non riesco a riconoscere il tipo del file "'+file.name+'". Rinominalo con "rose", "classifica" o "calendario", oppure scegli il tipo manualmente.');
-   const parsed=parseImportWorkbook(workbook,kind);
-   prepared.push({...parsed,fileName:file.name});
-  }
-  const duplicates=prepared.map(x=>x.kind).filter((x,i,a)=>a.indexOf(x)!==i);
-  if(duplicates.length)throw new Error('Hai selezionato più file dello stesso tipo ('+[...new Set(duplicates)].join(', ')+'). Seleziona un solo file per ogni sezione.');
+  for(const file of files){const wb=XLSX.read(await file.arrayBuffer(),{type:'array'}),kind=detectImportKind(file,wb,override);if(!kind)throw new Error('Non riconosco il file '+file.name+'. Scegli il tipo manualmente.');prepared.push({...parseImportWorkbook(wb,kind),fileName:file.name});}
+  const kinds=prepared.map(x=>x.kind);if(new Set(kinds).size!==kinds.length)throw new Error('Hai selezionato più file dello stesso tipo.');
   const labels={rosters:'Rose',standings:'Classifica',calendar:'Calendario',results:'Risultati'};
-  const preview=prepared.map(x=>x.rows.length+' '+(x.kind==='rosters'?'giocatori':x.kind==='standings'?'squadre': 'partite')+' · '+labels[x.kind]+' · '+safeText(x.fileName)+(x.excludedZero?' · '+x.excludedZero+' a costo zero esclusi':'')).join('\n');
-  const rosterWarning=prepared.some(x=>x.kind==='rosters')?'\n\nAttenzione: le rose attuali saranno sostituite con la fotografia contenuta nel file. Lo storico di acquisti, scambi, svincoli e plusvalenze resterà conservato e non verrà applicato una seconda volta.':'';
-  if(!confirm('ANTEPRIMA IMPORTAZIONE\n\n'+preview+rosterWarning+'\n\nConfermi l’aggiornamento?')){status.textContent='Importazione annullata. Nessun dato modificato.';return;}
-  const completed=[];
-  for(const item of prepared){
-   status.textContent='Importo '+labels[item.kind]+'…';
-   const result=await api('/api/leagues/'+selectedLeague+'/import',{method:'POST',body:JSON.stringify({kind:item.kind,rows:item.rows})});
-   completed.push(labels[item.kind]+': '+result.saved+' righe');
-  }
-  const excluded=prepared.reduce((sum,x)=>sum+x.excludedZero,0);
-  status.textContent='Aggiornamento completato! '+completed.join(' · ')+(excluded?' · '+excluded+' giocatori a costo zero esclusi':'');
-  if(prepared.some(x=>x.kind==='rosters'))await loadTeams();
-  const active=document.querySelector('[data-page].active')?.dataset.page||'dashboard';
-  showPage(active);
- }catch(err){
-  status.textContent='Importazione non completata: '+err.message;
- }
+  const preview=prepared.map(x=>labels[x.kind]+': '+x.rows.length+' righe ('+x.fileName+')'+(x.excludedZero?' · '+x.excludedZero+' giocatori a zero esclusi':'')).join('\\n');
+  if(!confirm('ANTEPRIMA IMPORTAZIONE\\n\\n'+preview+'\\n\\nConfermi?')){status.textContent='Importazione annullata.';return;}
+  for(const item of prepared){status.textContent='Importo '+labels[item.kind]+'…';await api('/api/leagues/'+selectedLeague+'/import',methodBody('POST',{kind:item.kind,rows:item.rows}));}
+  status.textContent='Importazione completata! '+preview.replace(/\\n/g,' · ');await loadTeams();await showPage(activePage);
+ }catch(err){status.textContent='Errore: '+err.message;status.classList.add('error');}
  finally{e.target.value='';}
 });
-$('#make-invite').onclick=async()=>{
- if(!selectedLeague)return;const status=$('#invite-status');status.textContent='Creo il link…';
- try{const d=await api('/api/leagues/'+selectedLeague+'/invites',{method:'POST',body:JSON.stringify({days:14,maxUses:50})});const link=location.origin+'/?invite='+encodeURIComponent(d.invite.token);$('#invite-url').value=link;activeInviteId=d.invite.id;$('#invite-result').style.display='flex';status.textContent='Link creato. Condividilo con i partecipanti.';}
- catch(err){status.textContent=err.message;}
-};
-$('#copy-invite').onclick=async()=>{
- const v=$('#invite-url').value;
- try{await navigator.clipboard.writeText(v);$('#invite-status').textContent='Link copiato!';}
- catch{$('#invite-url').select();document.execCommand('copy');$('#invite-status').textContent='Link copiato!';}
-};
-$('#revoke-invite').onclick=async()=>{
- if(!activeInviteId||!confirm('Vuoi revocare questo link? Chi non è ancora entrato non potrà più usarlo.'))return;
- try{await api('/api/invites/'+activeInviteId,{method:'DELETE'});activeInviteId='';$('#invite-result').style.display='none';$('#invite-status').textContent='Invito revocato.';}
- catch(e){$('#invite-status').textContent=e.message;}
-};
-document.addEventListener('click',e=>{
- const h=e.target.closest('.help');
- if(!h){document.querySelectorAll('.help.open').forEach(x=>x.classList.remove('open'));return;}
- document.querySelectorAll('.help.open').forEach(x=>{if(x!==h)x.classList.remove('open');});
- h.classList.toggle('open');
-});
-session().then(handleInviteLink);
-</script></body></html>
+session().then(handleInvite);
+</script>
+</body></html>
