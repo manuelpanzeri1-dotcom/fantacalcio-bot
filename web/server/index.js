@@ -464,6 +464,7 @@ async function route(req, res) {
     try{
       await client.query('BEGIN');
       for(const row of clean){
+        let purchasePriceAtSale=null,realizedProfit=null;
         for(const id of [row.from,row.to].filter(Boolean)){
           const team=await client.query('SELECT 1 FROM fantahub.teams WHERE id=$1 AND league_id=$2',[id,leagueId]);
           if(!team.rowCount)throw new Error('Operazione '+row.index+': una squadra non appartiene a questa lega.');
@@ -481,12 +482,13 @@ async function route(req, res) {
         }else if(row.kind==='plusvalenza'){
           const sold=await client.query('DELETE FROM fantahub.roster_entries WHERE team_id=$1 AND lower(player_name)=lower($2) RETURNING id,player_name,role,purchase_price',[row.from,row.player]);
           if(!sold.rowCount)throw new Error('Operazione '+row.index+': '+row.player+' non risulta nella rosa della squadra indicata.');
+          purchasePriceAtSale=sold.rows[0].purchase_price===null?null:Number(sold.rows[0].purchase_price);realizedProfit=purchasePriceAtSale===null?null:row.credits-purchasePriceAtSale;
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'delete',$5::jsonb,NULL,$6)",[leagueId,row.from,sold.rows[0].id,row.player,JSON.stringify(sold.rows[0]),user.id]);
         }else if(row.kind==='acquisto'){
           const added=await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) RETURNING id,player_name,role,purchase_price',[row.to,row.player,row.role,row.credits]);
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,row.to,added.rows[0].id,row.player,JSON.stringify(added.rows[0]),user.id]);
         }
-        await client.query('INSERT INTO fantahub.transactions(league_id,team_from_id,team_to_id,player_name,credits,kind,confirmed) VALUES($1,$2,$3,$4,$5,$6,true)',[leagueId,row.from,row.to,row.player,row.credits,row.kind]);
+        await client.query('INSERT INTO fantahub.transactions(league_id,team_from_id,team_to_id,player_name,credits,kind,confirmed,purchase_price_at_sale,profit) VALUES($1,$2,$3,$4,$5,$6,true,$7,$8)',[leagueId,row.from,row.to,row.player,row.credits,row.kind,purchasePriceAtSale,realizedProfit]);
       }
       await client.query('COMMIT');
       return send(res,200,{ok:true,saved:clean.length});
@@ -501,7 +503,7 @@ async function route(req, res) {
     const leagueId=transactionsRead[1],member=await pool.query('SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
     if(req.method==='GET'){
-      const r=await pool.query("SELECT x.id,x.player_name,x.credits,x.kind,x.confirmed,x.created_at,tf.name AS team_from,tt.name AS team_to FROM fantahub.transactions x LEFT JOIN fantahub.teams tf ON tf.id=x.team_from_id LEFT JOIN fantahub.teams tt ON tt.id=x.team_to_id WHERE x.league_id=$1 ORDER BY x.created_at DESC LIMIT 200",[leagueId]);
+      const r=await pool.query("SELECT x.id,x.player_name,x.credits,x.kind,x.confirmed,x.created_at,x.purchase_price_at_sale,x.profit,tf.name AS team_from,tt.name AS team_to FROM fantahub.transactions x LEFT JOIN fantahub.teams tf ON tf.id=x.team_from_id LEFT JOIN fantahub.teams tt ON tt.id=x.team_to_id WHERE x.league_id=$1 ORDER BY x.created_at DESC LIMIT 200",[leagueId]);
       return send(res,200,{transactions:r.rows});
     }
     if(req.method==='POST'){
@@ -516,6 +518,7 @@ async function route(req, res) {
       const client=await pool.connect();
       try{
         await client.query('BEGIN');
+        let purchasePriceAtSale=null,realizedProfit=null;
         if(kind==='scambio'){
           const moved=await client.query('UPDATE fantahub.roster_entries SET team_id=$1 WHERE team_id=$2 AND lower(player_name)=lower($3) RETURNING id,player_name,role,purchase_price',[to,from,player]);
           if(!moved.rowCount)throw new Error('Il giocatore non risulta nella rosa della squadra cedente.');
@@ -529,12 +532,13 @@ async function route(req, res) {
         }else if(kind==='plusvalenza'){
           const sold=await client.query('DELETE FROM fantahub.roster_entries WHERE team_id=$1 AND lower(player_name)=lower($2) RETURNING id,player_name,role,purchase_price',[from,player]);
           if(!sold.rowCount)throw new Error('Il giocatore non risulta nella rosa della squadra indicata.');
+          purchasePriceAtSale=sold.rows[0].purchase_price===null?null:Number(sold.rows[0].purchase_price);realizedProfit=purchasePriceAtSale===null?null:credits-purchasePriceAtSale;
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'delete',$5::jsonb,NULL,$6)",[leagueId,from,sold.rows[0].id,player,JSON.stringify(sold.rows[0]),user.id]);
         }else if(kind==='acquisto'){
           const added=await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) RETURNING id,player_name,role,purchase_price',[to,player,role,credits]);
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,to,added.rows[0].id,player,JSON.stringify(added.rows[0]),user.id]);
         }
-        const r=await client.query('INSERT INTO fantahub.transactions(league_id,team_from_id,team_to_id,player_name,credits,kind,confirmed) VALUES($1,$2,$3,$4,$5,$6,true) RETURNING id',[leagueId,from,to,player,credits,kind]);
+        const r=await client.query('INSERT INTO fantahub.transactions(league_id,team_from_id,team_to_id,player_name,credits,kind,confirmed,purchase_price_at_sale,profit) VALUES($1,$2,$3,$4,$5,$6,true,$7,$8) RETURNING id',[leagueId,from,to,player,credits,kind,purchasePriceAtSale,realizedProfit]);
         await client.query('COMMIT');return send(res,201,{ok:true,id:r.rows[0].id});
       }catch(e){await client.query('ROLLBACK');if(e.code==='23505')return send(res,409,{error:'Il giocatore è già presente nella rosa di destinazione.'});return send(res,400,{error:e.message||'Operazione non riuscita.'});}
       finally{client.release();}
