@@ -1064,4 +1064,81 @@ $('#files').addEventListener('change',async e=>{
 (async()=>{const params=new URLSearchParams(location.search),verify=params.get('verify'),reset=params.get('reset');if(verify){try{const result=await api('/api/account/verify-email?token='+encodeURIComponent(verify));history.replaceState({},'',location.pathname);alert(result.message);}catch(e){alert(e.message);}}if(reset){modalOpen('reset-modal');}})();
 session().then(handleInvite);
 </script>
+
+<style id="fantahub-readable-theme">
+/* Final contrast layer: neutralize leftover light-theme colors inside every app page. */
+:root{color-scheme:dark!important}
+body{background:#08111f!important;color:#f3f6fb!important}
+#page-content{color:#f3f6fb!important}
+#page-content *{color:#eef4fb!important}
+#page-content .card,#page-content .role-card,#page-content .tool,
+#page-content .standing-row,#page-content .fixture-card,#page-content .podium-card,
+#page-content .calendar-day,#page-content .team-item,#page-content .team-brand-row,
+#page-content .kpi,#page-content .team-brand-row,#page-content .empty,
+#page-content .table-wrap,#page-content .modal,
+#page-content .roster-role-card,#page-content .roster-controls,
+#page-content .roster-stat,#page-content .calendar-overview>div,
+#page-content .calendar-match,#page-content .radar-match-card,
+#page-content .legend-panel,#page-content .legend-stat-card,
+#page-content .legend-podium-card,#page-content .legend-mission,
+#page-content .legend-trophy-card{
+ background:linear-gradient(145deg,#172b42,#101b2c)!important;
+ color:#f3f6fb!important;border-color:#3a526e!important;
+}
+#page-content .role-body,#page-content .roster-role-body,
+#page-content .match-row,#page-content .roster-player{
+ background:#101e30!important;color:#f3f6fb!important;border-color:#30465f!important;
+}
+#page-content h1,#page-content h2,#page-content h3,#page-content h4,
+#page-content p,#page-content span,#page-content strong,#page-content b,
+#page-content small,#page-content label,#page-content td,#page-content th,
+#page-content li,#page-content a,#page-content .player-name,
+#page-content .team-cell b,#page-content .team-cell span,
+#page-content .standing-score strong,#page-content .standing-fantasy strong,
+#page-content .podium-team b,#page-content .match-team,
+#page-content .fixture-side b,#page-content .day-head strong,
+#page-content .tool strong,#page-content .tool p,
+#page-content .roster-player-main strong,#page-content .calendar-team strong,
+#page-content .radar-team-identity strong,#page-content .legend-panel *{
+ color:#eef4fb!important;
+}
+#page-content .kpi-label,#page-content .kpi-foot,
+#page-content .player-price,#page-content .standing-meta,
+#page-content .podium-points small,#page-content .highlight-number small,
+#page-content .fixture-topline,#page-content .fixture-status,
+#page-content .day-head span,#page-content .match-number,
+#page-content .team-kit-preview span,#page-content .roster-player-main small,
+#page-content .roster-price,#page-content .roster-stat span,
+#page-content .roster-stat small,#page-content .calendar-overview span,
+#page-content .calendar-team small,#page-content .radar-side>small,
+#page-content .radar-power-team small,#page-content .radar-scout-row small,
+#page-content .legend-section-note,#page-content .legend-profile-form label{
+ color:#b8c7d8!important;
+}
+#page-content .role-title.P,#page-content .roster-role-head.role-P{background:#55452a!important;color:#ffe4a8!important}
+#page-content .role-title.D,#page-content .roster-role-head.role-D{background:#204a35!important;color:#c9f4b4!important}
+#page-content .role-title.C,#page-content .roster-role-head.role-C{background:#1d485b!important;color:#bcecff!important}
+#page-content .role-title.A,#page-content .roster-role-head.role-A{background:#572c3a!important;color:#ffc8d1!important}
+#page-content .btn.primary,#page-content .hero-cta{background:linear-gradient(135deg,#bdf27e,#8ed65b)!important;color:#17301c!important}
+#page-content .btn.secondary{background:#244a38!important;color:#fff!important}
+#page-content .btn.danger{background:#5b2932!important;color:#ffe3e6!important}
+#page-content .badge,#page-content .fixture-status,#page-content .notice,
+#page-content .legend-level-chip,#page-content .legend-xp-pill{background:#243a50!important;color:#e5edf6!important;border-color:#48627d!important}
+#page-content .badge.good,#page-content .notice.success{background:#19432f!important;color:#c9f4d7!important}
+#page-content .notice.warn{background:#4b3920!important;color:#ffe4b2!important}
+#page-content .control,#page-content input,#page-content select,
+#page-content textarea,#page-content .field input,#page-content .field select,
+#page-content .field textarea{background:#0b1929!important;color:#f5f8fc!important;border-color:#49617b!important;color-scheme:dark}
+#page-content input::placeholder,#page-content textarea::placeholder{color:#9aadc1!important;opacity:1}
+#page-content .table th{background:#1b3048!important;color:#e1eaf4!important}
+#page-content .table td{background:#101e30!important;color:#eef4fb!important;border-color:#30465f!important}
+#page-content .legend-hero{color:#fff!important}
+#page-content .legend-hero *{color:inherit}
+#page-content .legend-hero-copy h1,#page-content .legend-xp-total strong{color:#fff!important}
+#page-content .legend-level-chip,#page-content .legend-season{color:#eee6ff!important}
+#page-content .legend-podium-card.place-1 strong{color:#fff!important}
+#page-content .progress{background:#30445b!important}
+#page-content .progress>span{background:linear-gradient(90deg,#8b5cf6,#67e8f9)!important}
+</style>
+
 </body></html>
