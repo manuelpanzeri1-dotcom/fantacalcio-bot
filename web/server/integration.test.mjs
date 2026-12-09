@@ -62,6 +62,7 @@ try{
   const billing=await ok('/api/billing/status');
   assert.equal(billing.billingConfigured,false,'Payments must remain disabled without live Stripe credentials');
   assert.equal(billing.aiConfigured,false,'AI must report unavailable without a provider key');
+  assert.equal(billing.prices.completePerParticipant,69,'Complete default price must be 69 cents per participant');
 
   const blockedReport=await request('/api/leagues/00000000-0000-0000-0000-000000000001/report?matchday=1');
   assert.equal(blockedReport.status,404,'League reports must not expose leagues to non-members');
@@ -98,6 +99,9 @@ try{
   cookie=ownerCookie;
   const members=(await ok('/api/leagues/'+league.id+'/members')).members;
   assert.equal(members.length,2);
+  const participantBilling=await ok('/api/billing/status?leagueId='+league.id);
+  assert.equal(participantBilling.participantCount,2,'Complete must count actual league members, including the owner');
+  assert.equal(participantBilling.prices.completeTotalCents,138,'Complete total must scale by the participant count');
   await ok('/api/leagues/'+league.id+'/members/'+outsider.id,{method:'PATCH',body:{role:'admin'}});
   await ok('/api/leagues/'+league.id+'/members/'+outsider.id,{method:'PATCH',body:{role:'member'}});
   const ownerChange=await request('/api/leagues/'+league.id+'/members/'+account.user.id,{method:'PATCH',body:{role:'member'}});
@@ -122,13 +126,15 @@ try{
   const stripeEvent={id:'evt_integration_'+Date.now(),type:'customer.subscription.created',data:{object:{
     id:'sub_integration_'+Date.now(),customer:'cus_integration',status:'active',current_period_start:nowSeconds,current_period_end:nowSeconds+30*86400,
     cancel_at_period_end:false,metadata:{scope:'user',plan_code:'individual_premium',user_id:account.user.id,league_id:''},
-    items:{data:[{price:{id:'price_integration'}}]}
+    items:{data:[{id:'si_integration',price:{id:'price_integration'}}]}
   }}};
   const rawStripeEvent=JSON.stringify(stripeEvent),signature=crypto.createHmac('sha256','whsec_integration').update(nowSeconds+'.').update(rawStripeEvent).digest('hex');
   const webhookResponse=await fetch(origin+'/api/webhooks/stripe',{method:'POST',headers:{'content-type':'application/json','stripe-signature':'t='+nowSeconds+',v1='+signature},body:rawStripeEvent});
   assert.equal(webhookResponse.status,200,'Valid Stripe subscription webhooks must be accepted');
   const webhookResult=await webhookResponse.json();
   assert.equal(webhookResult.duplicate,false);
+  const savedItem=await db.query("SELECT provider_subscription_item_id FROM fantahub.subscriptions WHERE provider_subscription_id=$1",[stripeEvent.data.object.id]);
+  assert.equal(savedItem.rows[0].provider_subscription_item_id,'si_integration','Webhook must save the Stripe subscription item for quantity updates');
   const duplicateWebhook=await fetch(origin+'/api/webhooks/stripe',{method:'POST',headers:{'content-type':'application/json','stripe-signature':'t='+nowSeconds+',v1='+signature},body:rawStripeEvent});
   assert.equal((await duplicateWebhook.json()).duplicate,true,'Stripe webhook events must be idempotent');
 
@@ -137,6 +143,11 @@ try{
   assert.equal(tradePreview.before[teamA.id].A,1);
   assert.equal(tradePreview.after[teamA.id].D,1);
   await db.query(`INSERT INTO fantahub.subscriptions(scope,league_id,plan_code,status,starts_at,ends_at) VALUES('league',$1,'league_premium','active',now(),now()+interval '30 days')`,[league.id]);
+  await db.query(`INSERT INTO fantahub.subscriptions(scope,league_id,plan_code,status,starts_at,ends_at) VALUES('league',$1,'complete_premium','active',now(),now()+interval '30 days')`,[league.id]);
+  const completeAccess=await ok('/api/billing/status?leagueId='+league.id);
+  assert.equal(completeAccess.complete,true,'Complete subscription must be visible to league members');
+  assert.equal(completeAccess.individual,true,'Complete must unlock Individual Premium');
+  assert.equal(completeAccess.league,true,'Complete must unlock Premium Lega');
   const leagueReport=await ok('/api/leagues/'+league.id+'/report?matchday=1');
   assert.ok(leagueReport.report.includes('REPORT GIORNATA 1'));
   const aiNotConfigured=await request('/api/leagues/'+league.id+'/coach',{method:'POST',body:{question:'Analizza la mia squadra'}});
