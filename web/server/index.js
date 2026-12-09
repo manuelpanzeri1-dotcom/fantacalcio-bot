@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { Pool } from 'pg';
 
-const PORT = Number(process.env.FANTAHUB_PORT || 3100);
+const PORT = Number(process.env.PORT || process.env.FANTAHUB_PORT || 3100);
 const DATABASE_URL = process.env.FANTAHUB_DATABASE_URL || process.env.DATABASE_URL;
 const APP_ORIGIN = process.env.FANTAHUB_APP_ORIGIN || '';
 const pool = DATABASE_URL ? new Pool({ connectionString: DATABASE_URL, ssl: process.env.PGSSL === 'require' ? { rejectUnauthorized: false } : undefined, max: 5 }) : null;
