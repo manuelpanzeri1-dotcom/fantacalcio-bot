@@ -248,7 +248,7 @@ const stripeWebhookSecret = () => process.env.STRIPE_WEBHOOK_SECRET || '';
 const stripePrices = () => ({
   individual: Number(process.env.FANTAHUB_INDIVIDUAL_PRICE_CENTS || 299),
   league: Number(process.env.FANTAHUB_LEAGUE_PRICE_CENTS || 599),
-  completePerParticipant: Number(process.env.FANTAHUB_COMPLETE_PRICE_PER_PARTICIPANT_CENTS || 79)
+  completePerParticipant: Number(process.env.FANTAHUB_COMPLETE_PRICE_PER_PARTICIPANT_CENTS || 149)
 });
 async function stripeApi(path,params,idempotencyKey){
   const headers={authorization:'Bearer '+stripeSecret(),'content-type':'application/x-www-form-urlencoded'};
