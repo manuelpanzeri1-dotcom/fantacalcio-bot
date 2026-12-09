@@ -361,6 +361,7 @@ async function route(req, res) {
         WHERE x.league_id=$1 ORDER BY x.created_at DESC LIMIT 100`,[leagueId]);
       return send(res,200,{transactions:r.rows});
     }
+    if(req.method==='POST'&&!['owner','admin'].includes(m.rows[0].role))return send(res,403,{error:'Solo il proprietario o un amministratore può registrare operazioni di mercato.'});
     if(req.method==='POST'){
       const player=String(body.player||'').trim(),credits=Number(body.credits),kind=String(body.kind||'scambio'),role=String(body.role||'').toUpperCase();
       if(!player||player.length>100||!Number.isFinite(credits)||credits<0||credits>100000||!['scambio','acquisto','svincolo','plusvalenza'].includes(kind))return send(res,400,{error:'Inserisci giocatore, crediti validi e tipo di operazione.'});
