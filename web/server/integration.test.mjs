@@ -178,12 +178,13 @@ try{
   assert.equal(imported.atomic,true);
   assert.equal(imported.totalSaved,10);
   assert.ok(pageHtml.includes("knownRoleOverrides={skorupski:'P',terracciano:'P',fazzini:'C',alajbegovic:'C'"),'Fantafulcho Classic known roles must override missing or wrong source role labels');
-  const duplicatePlayer=await db.query("INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,'Player One','D',0) RETURNING id",[teamB.id]);
-  const mergedLoan=await ok('/api/teams/'+teamB.id+'/roster/'+duplicatePlayer.rows[0].id,{method:'PUT',body:{player:'Player One',role:'P',price:12,loanFromTeamId:teamA.id,rosterTeamId:teamB.id}});
+  await db.query("INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,'Loaned Keeper','D',8)",[teamA.id]);
+  const duplicatePlayer=await db.query("INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,'Loaned Keeper','D',0) RETURNING id",[teamB.id]);
+  const mergedLoan=await ok('/api/teams/'+teamB.id+'/roster/'+duplicatePlayer.rows[0].id,{method:'PUT',body:{player:'Loaned Keeper',role:'P',price:12,loanFromTeamId:teamA.id,rosterTeamId:teamB.id}});
   assert.equal(mergedLoan.mergedDuplicate,true,'Editing a zero-cost duplicate loan copy must merge it into the canonical owner record');
   assert.equal(mergedLoan.player.team_id,teamA.id,'The original owner team must retain the canonical roster entry');
   const rosterAfterMerge=await ok('/api/leagues/'+league.id+'/rosters');
-  const loanCopies=rosterAfterMerge.rows.filter(x=>x.player_name==='Player One');
+  const loanCopies=rosterAfterMerge.rows.filter(x=>x.player_name==='Loaned Keeper');
   assert.equal(loanCopies.length,1,'Borrower duplicate rows must not be shown twice');
   assert.equal(loanCopies[0].team_id,teamB.id,'The canonical player must appear under the receiving team');
   assert.equal(loanCopies[0].owner_team_id,teamA.id,'The canonical player must retain the original owner team');
