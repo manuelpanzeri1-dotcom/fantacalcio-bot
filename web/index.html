@@ -519,6 +519,19 @@ function importRole(value){
  if(['a','att','attaccante','attaccanti'].includes(role))return'A';
  return'';
 }
+function importRoleFromCell(cell){
+ const fill=cell?.s?.fill||{},candidates=[fill.fgColor,fill.bgColor,cell?.s?.fgColor,cell?.s?.bgColor];
+ for(const item of candidates){
+  let color=typeof item==='string'?item:(item?.rgb||item?.argb||'');
+  color=String(color).replace(/^#/,'').toUpperCase();
+  if(color.length===8)color=color.slice(-6);
+  if(color==='F7DEAD')return'P';
+  if(color==='A5C48D')return'D';
+  if(color==='7CA8F0')return'C';
+  if(color==='E48997')return'A';
+ }
+ return'';
+}
 function detectImportKind(file,workbook,override){
  if(override!=='auto')return override;
  const name=importNorm(file.name);
@@ -572,7 +585,7 @@ function parseImportWorkbook(workbook,kind){
     const team=String(header[c]||'').trim();
     if(!team||!['costo','cost','prezzo','price','crediti'].includes(norm(header[c+1])))continue;
     for(let r=1;r<matrix.length;r++){
-     const player=String(matrix[r]?.[c]||'').trim(),role=roleForRow(r);
+     const player=String(matrix[r]?.[c]||'').trim(),cell=sheet[XLSX.utils.encode_cell({r,c})],role=importRoleFromCell(cell)||roleForRow(r);
      if(!player||norm(player)==='totale'||!role)continue;
      rows.push({team,player,role,price:parseNum(matrix[r]?.[c+1]),loanTo:''});
     }
@@ -1009,7 +1022,7 @@ $('#files').addEventListener('change',async e=>{
  if(!isAdmin()){alert('Solo il proprietario o un amministratore può importare.');e.target.value='';return;}
  const status=$('#import-status'),override=$('#import-kind').value,prepared=[];status.textContent='Analizzo i file selezionati…';
  try{
-  for(const file of files){const wb=XLSX.read(await file.arrayBuffer(),{type:'array'}),kind=detectImportKind(file,wb,override);if(!kind)throw new Error('Non riconosco il file '+file.name+'. Scegli il tipo manualmente.');prepared.push({...parseImportWorkbook(wb,kind),fileName:file.name});}
+  for(const file of files){const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellStyles:true}),kind=detectImportKind(file,wb,override);if(!kind)throw new Error('Non riconosco il file '+file.name+'. Scegli il tipo manualmente.');prepared.push({...parseImportWorkbook(wb,kind),fileName:file.name});}
   const kinds=prepared.map(x=>x.kind);if(new Set(kinds).size!==kinds.length)throw new Error('Hai selezionato più file dello stesso tipo.');
   const labels={rosters:'Rose',standings:'Classifica',calendar:'Calendario',results:'Risultati'};
   const preview=prepared.map(x=>labels[x.kind]+': '+x.rows.length+' righe ('+x.fileName+')'+(x.autoLoansCount?' · '+x.autoLoansCount+' prestiti ricostruiti dai doppioni a 0 CR':'')+(x.loansCount?' · '+x.loansCount+' prestiti totali riconosciuti':'')+(x.excludedZero?' · '+x.excludedZero+' giocatori a zero esclusi':'')).join('\n');
