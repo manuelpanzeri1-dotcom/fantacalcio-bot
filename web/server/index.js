@@ -359,6 +359,49 @@ async function route(req, res) {
     const r=await pool.query("SELECT m.id,md.number AS matchday,m.home_team_id,m.away_team_id,h.name AS home_team,a.name AS away_team,m.home_score,m.away_score,m.played FROM fantahub.matches m JOIN fantahub.matchdays md ON md.id=m.matchday_id JOIN fantahub.teams h ON h.id=m.home_team_id JOIN fantahub.teams a ON a.id=m.away_team_id WHERE md.league_id=$1 ORDER BY md.number,h.name,a.name",[leagueId]);
     return send(res,200,{matches:r.rows});
   }
+  const transactionsBatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/transactions\/batch$/i);
+  if(transactionsBatch&&req.method==='POST'){
+    const leagueId=transactionsBatch[1],member=await pool.query('SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    if(!['owner','admin'].includes(member.rows[0].role))return send(res,403,{error:'Solo il proprietario o un amministratore può importare operazioni.'});
+    const operations=body.operations;
+    if(!Array.isArray(operations)||operations.length<1||operations.length>300)return send(res,400,{error:'Il file deve contenere da 1 a 300 operazioni.'});
+    const clean=[];
+    for(let i=0;i<operations.length;i++){
+      const row=operations[i]||{},player=String(row.player||'').trim(),kind=String(row.kind||'').trim().toLowerCase(),credits=Number(row.credits),role=String(row.role||'').trim().toUpperCase(),from=row.teamFrom||null,to=row.teamTo||null;
+      if(!player||player.length>100||!Number.isInteger(credits)||credits<0||credits>100000||!['scambio','acquisto','svincolo','plusvalenza'].includes(kind))return send(res,400,{error:'Operazione '+(i+1)+': controlla giocatore, tipo e crediti interi.'});
+      if(kind==='scambio'&&(!from||!to||from===to))return send(res,400,{error:'Operazione '+(i+1)+': per uno scambio servono squadra cedente e ricevente diverse.'});
+      if(kind==='svincolo'&&!from)return send(res,400,{error:'Operazione '+(i+1)+': seleziona la squadra da cui svincolare.'});
+      if(kind==='acquisto'&&(!to||!['P','D','C','A'].includes(role)))return send(res,400,{error:'Operazione '+(i+1)+': per un acquisto servono squadra ricevente e ruolo.'});
+      clean.push({player,kind,credits,role,from,to,index:i+1});
+    }
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      for(const row of clean){
+        for(const id of [row.from,row.to].filter(Boolean)){
+          const team=await client.query('SELECT 1 FROM fantahub.teams WHERE id=$1 AND league_id=$2',[id,leagueId]);
+          if(!team.rowCount)throw new Error('Operazione '+row.index+': una squadra non appartiene a questa lega.');
+        }
+        if(row.kind==='scambio'){
+          const moved=await client.query('UPDATE fantahub.roster_entries SET team_id=$1 WHERE team_id=$2 AND lower(player_name)=lower($3) RETURNING id',[row.to,row.from,row.player]);
+          if(!moved.rowCount)throw new Error('Operazione '+row.index+': '+row.player+' non risulta nella rosa cedente.');
+        }else if(row.kind==='svincolo'){
+          const removed=await client.query('DELETE FROM fantahub.roster_entries WHERE team_id=$1 AND lower(player_name)=lower($2) RETURNING id',[row.from,row.player]);
+          if(!removed.rowCount)throw new Error('Operazione '+row.index+': '+row.player+' non risulta nella squadra indicata.');
+        }else if(row.kind==='acquisto'){
+          await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4)',[row.to,row.player,row.role,row.credits]);
+        }
+        await client.query('INSERT INTO fantahub.transactions(league_id,team_from_id,team_to_id,player_name,credits,kind,confirmed) VALUES($1,$2,$3,$4,$5,$6,true)',[leagueId,row.from,row.to,row.player,row.credits,row.kind]);
+      }
+      await client.query('COMMIT');
+      return send(res,200,{ok:true,saved:clean.length});
+    }catch(e){
+      await client.query('ROLLBACK');
+      if(e.code==='23505')return send(res,409,{error:'Importazione annullata: un giocatore risulta già presente nella squadra di destinazione.'});
+      return send(res,400,{error:e.message||'Importazione annullata.'});
+    }finally{client.release();}
+  }
   const transactionsRead=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/transactions$/i);
   if(transactionsRead){
     const leagueId=transactionsRead[1],member=await pool.query('SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
