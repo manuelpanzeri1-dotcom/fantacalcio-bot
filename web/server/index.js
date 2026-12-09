@@ -1162,7 +1162,7 @@ async function route(req, res) {
         WHERE league_id=$1 AND user_id=$2 ORDER BY earned_at DESC`,[leagueId,user.id]);
       const profile=await pool.query('SELECT nickname FROM fantahub.legends_profiles WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
       const planAccess=await hasPremium(user.id,leagueId);
-      return send(res,200,{leaguePremium:planAccess.league,leaderboard:leaderboard.rows,events:events.rows,trophies:trophies.rows,profile:profile.rows[0]||null,missions:[
+      return send(res,200,{leaguePremium:planAccess.league,individualPremium:planAccess.individual,leaderboard:leaderboard.rows,events:events.rows,trophies:trophies.rows,profile:profile.rows[0]||null,missions:[
         {code:'first_win',title:'Prima vittoria',description:'Vinci la tua prima partita registrata.',points:40},
         {code:'win_streak_3',title:'Tre vittorie consecutive',description:'Vinci tre giornate consecutive.',points:60},
         {code:'unbeaten_three',title:'Tre giornate senza sconfitte',description:'Resta imbattuto per tre giornate consecutive.',points:35,premium:true},
