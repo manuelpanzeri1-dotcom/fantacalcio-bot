@@ -453,6 +453,7 @@ async function route(req, res) {
       if(!player||player.length>100||!Number.isInteger(credits)||credits<0||credits>100000||!['scambio','acquisto','svincolo','plusvalenza'].includes(kind))return send(res,400,{error:'Operazione '+(i+1)+': controlla giocatore, tipo e crediti interi.'});
       if(kind==='scambio'&&(!from||!to||from===to))return send(res,400,{error:'Operazione '+(i+1)+': per uno scambio servono squadra cedente e ricevente diverse.'});
       if(kind==='svincolo'&&!from)return send(res,400,{error:'Operazione '+(i+1)+': seleziona la squadra da cui svincolare.'});
+      if(kind==='plusvalenza'&&!from)return send(res,400,{error:'Operazione '+(i+1)+': seleziona la squadra che cede il calciatore.'});
       if(kind==='acquisto'&&(!to||!['P','D','C','A'].includes(role)))return send(res,400,{error:'Operazione '+(i+1)+': per un acquisto servono squadra ricevente e ruolo.'});
       clean.push({player,kind,credits,role,from,to,index:i+1});
     }
@@ -474,6 +475,10 @@ async function route(req, res) {
           const removed=await client.query('DELETE FROM fantahub.roster_entries WHERE team_id=$1 AND lower(player_name)=lower($2) RETURNING id,player_name,role,purchase_price',[row.from,row.player]);
           if(!removed.rowCount)throw new Error('Operazione '+row.index+': '+row.player+' non risulta nella squadra indicata.');
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'delete',$5::jsonb,NULL,$6)",[leagueId,row.from,removed.rows[0].id,row.player,JSON.stringify(removed.rows[0]),user.id]);
+        }else if(row.kind==='plusvalenza'){
+          const sold=await client.query('DELETE FROM fantahub.roster_entries WHERE team_id=$1 AND lower(player_name)=lower($2) RETURNING id,player_name,role,purchase_price',[row.from,row.player]);
+          if(!sold.rowCount)throw new Error('Operazione '+row.index+': '+row.player+' non risulta nella rosa della squadra indicata.');
+          await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'delete',$5::jsonb,NULL,$6)",[leagueId,row.from,sold.rows[0].id,row.player,JSON.stringify(sold.rows[0]),user.id]);
         }else if(row.kind==='acquisto'){
           const added=await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) RETURNING id,player_name,role,purchase_price',[row.to,row.player,row.role,row.credits]);
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,row.to,added.rows[0].id,row.player,JSON.stringify(added.rows[0]),user.id]);
@@ -503,6 +508,7 @@ async function route(req, res) {
       for(const id of [from,to].filter(Boolean)){const t=await pool.query('SELECT 1 FROM fantahub.teams WHERE id=$1 AND league_id=$2',[id,leagueId]);if(!t.rowCount)return send(res,400,{error:'Una squadra selezionata non appartiene a questa lega.'});}
       if(kind==='scambio'&&(!from||!to||from===to))return send(res,400,{error:'Per uno scambio scegli squadra cedente e ricevente.'});
       if(kind==='svincolo'&&!from)return send(res,400,{error:'Per uno svincolo scegli la squadra da cui rimuovere il giocatore.'});
+      if(kind==='plusvalenza'&&!from)return send(res,400,{error:'Per una plusvalenza scegli la squadra che cede il calciatore.'});
       if(kind==='acquisto'&&(!to||!['P','D','C','A'].includes(role)))return send(res,400,{error:'Per un acquisto scegli squadra, ruolo e prezzo.'});
       const client=await pool.connect();
       try{
@@ -517,6 +523,10 @@ async function route(req, res) {
           const removed=await client.query('DELETE FROM fantahub.roster_entries WHERE team_id=$1 AND lower(player_name)=lower($2) RETURNING id,player_name,role,purchase_price',[from,player]);
           if(!removed.rowCount)throw new Error('Il giocatore non risulta nella rosa indicata.');
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'delete',$5::jsonb,NULL,$6)",[leagueId,from,removed.rows[0].id,player,JSON.stringify(removed.rows[0]),user.id]);
+        }else if(kind==='plusvalenza'){
+          const sold=await client.query('DELETE FROM fantahub.roster_entries WHERE team_id=$1 AND lower(player_name)=lower($2) RETURNING id,player_name,role,purchase_price',[from,player]);
+          if(!sold.rowCount)throw new Error('Il giocatore non risulta nella rosa della squadra indicata.');
+          await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'delete',$5::jsonb,NULL,$6)",[leagueId,from,sold.rows[0].id,player,JSON.stringify(sold.rows[0]),user.id]);
         }else if(kind==='acquisto'){
           const added=await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) RETURNING id,player_name,role,purchase_price',[to,player,role,credits]);
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,to,added.rows[0].id,player,JSON.stringify(added.rows[0]),user.id]);
