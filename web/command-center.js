@@ -1,6 +1,26 @@
-window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar, editPlayer }) => {
+window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
   const q = selector => document.querySelector(selector);
   const qa = selector => [...document.querySelectorAll(selector)];
+  function openPlayerEditor(player) {
+    q("#edit-title").textContent = "Modifica calciatore";
+    q("#edit-content").innerHTML = '<form id="command-edit-player" class="grid"><div class="field"><label>Nome</label><input name="player" required value="' + safeText(player.player_name) + '"></div>' +
+      '<div class="form-grid"><div class="field"><label>Ruolo</label><select name="role">' +
+      ["P","D","C","A"].map(role => '<option value="' + role + '" ' + (player.role === role ? "selected" : "") + '>' + ({P:"Portiere",D:"Difensore",C:"Centrocampista",A:"Attaccante"}[role]) + '</option>').join("") +
+      '</select></div><div class="field"><label>Prezzo</label><input name="price" type="number" min="0" step="1" required value="' + Number(player.purchase_price ?? 0) + '"></div></div>' +
+      '<button class="btn primary">Salva modifiche</button><div class="status" id="command-edit-status"></div></form>';
+    modalOpen("edit-modal");
+    q("#command-edit-player").onsubmit = async event => {
+      event.preventDefault();
+      const fields = new FormData(event.currentTarget), status = q("#command-edit-status");
+      try {
+        await api("/api/teams/" + player.team_id + "/roster/" + player.id, methodBody("PUT", {
+          player: fields.get("player"), role: fields.get("role"), price: Number(fields.get("price"))
+        }));
+        modalClose("edit-modal");
+        await loadRoster();
+      } catch (error) { status.textContent = error.message; }
+    };
+  }
 
   async function loadRoster() {
     try {
@@ -62,7 +82,7 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar, editPlayer }) => {
       q("#roster-role").onchange = applyFilters;
       qa("[data-edit-player]").forEach(button => button.onclick = () => {
         const player = all.find(item => String(item.id) === button.dataset.editPlayer);
-        if (player) editPlayer(player.team_id, player.id, player);
+        if (player) openPlayerEditor(player);
       });
       const form = q("#roster-add-form");
       if (form) form.onsubmit = async event => {
