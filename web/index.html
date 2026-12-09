@@ -125,7 +125,7 @@ function parseImportWorkbook(workbook,kind){
    result:['risultato','risultatofinale','score','risultatopartita']
   };
   const sheets=workbook.SheetNames.map(name=>({name,matrix:XLSX.utils.sheet_to_json(workbook.Sheets[name],{header:1,defval:'',blankrows:false})}));
-  const findCol=(header,key)=>header.findIndex(value=>aliases[key].some(a=>norm(value)===norm(a)||norm(value).startsWith(norm(a))));
+  const findCol=(header,key)=>header.findIndex(value=>aliases[key].some(a=>norm(value)===norm(a)||(norm(a).length>2&&norm(value).startsWith(norm(a)))));
   const asText=value=>String(value??'').trim();
   if(kind==='calendar'||kind==='results'){
    for(const sh of sheets){
