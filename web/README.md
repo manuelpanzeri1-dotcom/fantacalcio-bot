@@ -53,7 +53,7 @@ Il workflow GitHub Actions `FantaHub Web Check` controlla la sintassi del backen
 - Verifica email, recupero password e cancellazione account con conferma sicura.
 - Backup automatici PostgreSQL e prova documentata di ripristino.
 - Informativa privacy, termini, contatti del titolare e procedure GDPR con dati reali.
-- Interfaccia per la gestione dei ruoli amministratore e revisione finale di tutte le autorizzazioni.
+- Revisione finale di tutte le autorizzazioni, soprattutto sui flussi amministrativi e sulla gestione dei dati personali.
 - Provider AI, quote per utente, protezione dei costi e test di isolamento prima di attivare il Coach.
 - Provider di pagamento solo dopo avere definito prezzo, valore effettivo, rinnovi, cancellazione e rimborsi. Fino ad allora nessun acquisto deve essere possibile.
 - Revisione di sicurezza e test di carico prima dell'apertura pubblica.
