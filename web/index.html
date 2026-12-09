@@ -221,8 +221,9 @@ async function renderPage(page){
  await (pages[page]||loadDashboard)();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b){e.preventDefault();showPage(b.dataset.page);}});
-function computeStats(standings,matches){
+function computeStats(standings,matches,teamList=[]){
  const map=new Map();
+ (teamList||[]).forEach(t=>map.set(t.id,{team_id:t.id,team_name:t.name,position:999,points:0,fantasy:0,played:0,w:0,d:0,l:0,gf:0,ga:0,form:[]}));
  (standings||[]).forEach(r=>map.set(r.team_id,{team_id:r.team_id,team_name:r.team_name,position:Number(r.position),points:Number(r.points||0),fantasy:Number(r.fantasy_points||0),played:0,w:0,d:0,l:0,gf:0,ga:0,form:[]}));
  (matches||[]).filter(m=>m.played&&m.home_score!=null&&m.away_score!=null).forEach(m=>{
   for(const [id,name] of [[m.home_team_id,m.home_team],[m.away_team_id,m.away_team]])if(!map.has(id))map.set(id,{team_id:id,team_name:name,position:999,points:0,fantasy:0,played:0,w:0,d:0,l:0,gf:0,ga:0,form:[]});
@@ -237,7 +238,7 @@ function computeStats(standings,matches){
 }
 async function fetchLeagueData(){
  const [s,c,t,x]=await Promise.all([api('/api/leagues/'+selectedLeague+'/standings'),api('/api/leagues/'+selectedLeague+'/calendar'),api('/api/leagues/'+selectedLeague+'/teams'),api('/api/leagues/'+selectedLeague+'/transactions')]);
- lastData={standings:s.rows||[],matches:c.matches||[],transactions:x.transactions||[]};teams=t.teams||[];return{stats:computeStats(lastData.standings,lastData.matches),matches:lastData.matches,transactions:lastData.transactions};
+ lastData={standings:s.rows||[],matches:c.matches||[],transactions:x.transactions||[]};teams=t.teams||[];return{stats:computeStats(lastData.standings,lastData.matches,teams),matches:lastData.matches,transactions:lastData.transactions};
 }
 function teamAvatar(name){return '<span class="team-avatar">'+safeText(String(name||'?').split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase())+'</span>';}
 function formDots(form){return '<div class="form-dots">'+(form.length?form.map(x=>'<span class="dot '+x+'">'+x+'</span>').join(''):'<span class="muted tiny">—</span>')+'</div>';}
