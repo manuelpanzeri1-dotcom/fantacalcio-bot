@@ -193,7 +193,7 @@ async function loadRoster(){
   const d=await api('/api/teams/'+teamId+'/roster');
   const roleNames={P:'Portiere',D:'Difensore',C:'Centrocampista',A:'Attaccante'};
   const rows=d.players.map(p=>'<tr><td>'+safeText(p.player_name)+'</td><td>'+roleNames[p.role]+'</td><td>'+(p.purchase_price==null?'—':Number(p.purchase_price).toLocaleString('it-IT',{maximumFractionDigits:0})+' crediti')+'</td></tr>').join('');
-  pageContent.innerHTML='<section class="panel"><div class="head"><h2>👥 Rosa · '+safeText(d.players[0]?.team_name||'Squadra')+'</h2><span class="muted">'+d.players.length+' giocatori</span></div><table class="table"><thead><tr><th>Giocatore</th><th>Ruolo</th><th>Prezzo</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
+  pageContent.innerHTML='<section class="panel"><div class="head"><h2>👥 Rosa · '+safeText(d.players[0]?.team_name||'Squadra')+'</h2><span class="muted">'+d.players.length+' giocatori attivi</span></div><div class="table-wrap"><table class="table"><thead><tr><th>Giocatore</th><th>Ruolo</th><th>Prezzo d’acquisto</th></tr></thead><tbody>'+rows+'</tbody></table></div><p class="notice">I giocatori con costo pari a 0, prestiti o righe errate sono esclusi dalla rosa attiva.</p></section>';
  }catch(e){pageContent.innerHTML='<section class="panel"><h2>👥 La tua rosa</h2><div class="empty">'+safeText(e.message)+'</div></section>';}
 }
 function safeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
