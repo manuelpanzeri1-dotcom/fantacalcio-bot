@@ -205,6 +205,7 @@ async function route(req, res) {
           const a=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,away]);
           const md=await client.query('INSERT INTO fantahub.matchdays(league_id,number) VALUES($1,$2) ON CONFLICT(league_id,number) DO UPDATE SET number=EXCLUDED.number RETURNING id',[leagueId,matchday]);
           const hs=row.homeScore===''||row.homeScore==null?null:Number(row.homeScore),as=row.awayScore===''||row.awayScore==null?null:Number(row.awayScore);
+          if(kind==='results'&&(hs===null||as===null))continue;
           const played=kind==='results'||(hs!==null&&as!==null);
           if((hs!==null&&!Number.isFinite(hs))||(as!==null&&!Number.isFinite(as)))continue;
           await client.query(`INSERT INTO fantahub.matches(matchday_id,home_team_id,away_team_id,home_score,away_score,played)
