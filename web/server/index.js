@@ -248,7 +248,7 @@ const stripeWebhookSecret = () => process.env.STRIPE_WEBHOOK_SECRET || '';
 const stripePrices = () => ({
   individual: Number(process.env.FANTAHUB_INDIVIDUAL_PRICE_CENTS || 299),
   league: Number(process.env.FANTAHUB_LEAGUE_PRICE_CENTS || 599),
-  completePerParticipant: Number(process.env.FANTAHUB_COMPLETE_PRICE_PER_PARTICIPANT_CENTS || 69)
+  completePerParticipant: Number(process.env.FANTAHUB_COMPLETE_PRICE_PER_PARTICIPANT_CENTS || 79)
 });
 async function stripeApi(path,params,idempotencyKey){
   const headers={authorization:'Bearer '+stripeSecret(),'content-type':'application/x-www-form-urlencoded'};
@@ -508,6 +508,7 @@ async function route(req, res) {
     }
     const active=await hasPremium(user.id,scope==='league'?leagueId:null);
     if((plan==='individual_premium'&&active.individual)||(plan==='league_premium'&&active.league)||(plan==='complete_premium'&&active.complete))return send(res,409,{error:'Questo piano è già attivo.'});
+    if(plan==='complete_premium'&&(active.individual||active.league))return send(res,409,{error:'Per evitare doppi addebiti, cancella prima gli abbonamenti Individuale o Lega già attivi.'});
     const prices=stripePrices();
     const participantResult=scope==='league'?await pool.query('SELECT count(*)::int AS count FROM fantahub.league_members WHERE league_id=$1',[leagueId]):null;
     const participantCount=scope==='league'?Math.max(1,Number(participantResult.rows[0]?.count||1)):1;
