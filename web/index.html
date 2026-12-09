@@ -197,18 +197,41 @@ $('#files').addEventListener('change',async e=>{
  try{
   const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
   const sheet=wb.Sheets[wb.SheetNames[0]];
+  const norm=x=>String(x||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  let valid=[];
+  // Formato tabellare: una riga per giocatore con squadra, giocatore e ruolo.
   const raw=XLSX.utils.sheet_to_json(sheet,{defval:''});
-  if(!raw.length)throw new Error('Il primo foglio è vuoto.');
-  const norm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-  const headers=Object.keys(raw[0]),find=names=>headers.find(h=>names.includes(norm(h)));
-  const teamKey=find(['nomesquadra','squadra','team','teams']);
-  const playerKey=find(['giocatore','nomegiocatore','calciatore','player']);
-  const roleKey=find(['ruolo','role']);
-  const priceKey=find(['prezzo','prezzoacquisto','crediti','price']);
-  if(!teamKey||!playerKey||!roleKey)throw new Error('Colonne non riconosciute nel primo foglio. Servono Nome squadra, Giocatore, Ruolo. Prezzo è facoltativo.');
-  const rows=raw.map(r=>({team:String(r[teamKey]||'').trim(),player:String(r[playerKey]||'').trim(),role:String(r[roleKey]||'').trim().toUpperCase(),price:priceKey?r[priceKey]:null})).filter(r=>r.team&&r.player);
-  const valid=rows.filter(r=>['P','D','C','A'].includes(r.role));
-  if(!valid.length)throw new Error('Non trovo giocatori con ruolo P, D, C o A. Controlla il foglio e le intestazioni.');
+  if(raw.length){
+   const headers=Object.keys(raw[0]),find=names=>headers.find(h=>names.includes(norm(h)));
+   const teamKey=find(['nomesquadra','squadra','team','teams']);
+   const playerKey=find(['giocatore','nomegiocatore','calciatore','player']);
+   const roleKey=find(['ruolo','role']);
+   const priceKey=find(['prezzo','prezzoacquisto','crediti','costo','price']);
+   if(teamKey&&playerKey&&roleKey){
+    valid=raw.map(r=>({team:String(r[teamKey]||'').trim(),player:String(r[playerKey]||'').trim(),role:String(r[roleKey]||'').trim().toUpperCase(),price:priceKey?r[priceKey]:null})).filter(r=>r.team&&r.player&&['P','D','C','A'].includes(r.role));
+   }
+  }
+  // Formato ROSE Fantafulcho: ogni squadra occupa due colonne (calciatore e costo);
+  // i blocchi di righe sono nell'ordine portieri, difensori, centrocampisti, attaccanti.
+  if(!valid.length){
+   const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,defval:''});
+   if(!matrix.length||!matrix[0].length)throw new Error('Il primo foglio è vuoto.');
+   const header=matrix[0];
+   const roleForRow=row=>row>=1&&row<=3?'P':row>=4&&row<=11?'D':row>=12&&row<=19?'C':row>=20&&row<=25?'A':'';
+   for(let c=0;c<header.length;c++){
+    const team=String(header[c]||'').trim();
+    if(!team||!['costo','cost','prezzo','price','crediti'].includes(norm(header[c+1])))continue;
+    for(let r=1;r<matrix.length;r++){
+     const player=String(matrix[r]?.[c]||'').trim();
+     const role=roleForRow(r);
+     if(!player||norm(player)==='totale'||!role)continue;
+     const rawPrice=matrix[r]?.[c+1];
+     const price=rawPrice===''||rawPrice==null?null:Number(rawPrice);
+     valid.push({team,player,role,price:Number.isFinite(price)?price:null});
+    }
+   }
+  }
+  if(!valid.length)throw new Error('Non riconosco il formato del file. Il foglio deve contenere una rosa per squadra oppure le colonne Squadra, Giocatore e Ruolo.');
   const teamCount=new Set(valid.map(r=>r.team)).size;
   if(!confirm('Ho riconosciuto '+valid.length+' giocatori per '+teamCount+' squadre nel foglio "'+wb.SheetNames[0]+'". Importarli nella lega selezionata?'))return;
   const result=await api('/api/leagues/'+selectedLeague+'/import',{method:'POST',body:JSON.stringify({kind:'rosters',rows:valid})});
