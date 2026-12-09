@@ -387,10 +387,10 @@ async function route(req, res) {
       WHERE (scope='user' AND user_id=$1) OR (scope='league' AND league_id=$2) ORDER BY created_at DESC LIMIT 10`,[user.id,leagueId||null]);
     const customer=await pool.query(`SELECT provider_customer_id FROM fantahub.subscriptions WHERE provider='stripe'
       AND ((scope='user' AND user_id=$1) OR (scope='league' AND league_id=$2)) AND provider_customer_id IS NOT NULL ORDER BY created_at DESC LIMIT 1`,[user.id,leagueId||null]);
-    const prices=stripePrices();return send(res,200,{...access,subscriptions:subs.rows,portalAvailable:!!customer.rowCount,billingConfigured:!!stripeSecret()&&!!stripeWebhookSecret(),aiConfigured:!!process.env.OPENAI_API_KEY,prices:{individual:prices.individual,league:prices.league}});
+    const prices=stripePrices();return send(res,200,{...access,subscriptions:subs.rows,portalAvailable:!!customer.rowCount,billingConfigured:!!stripeSecret()&&!!stripeWebhookSecret()&&!!process.env.FANTAHUB_LEGAL_NAME&&!!process.env.FANTAHUB_PRIVACY_EMAIL&&!!process.env.FANTAHUB_LEGAL_ADDRESS&&!!process.env.FANTAHUB_TERMS_URL&&!!process.env.FANTAHUB_PRIVACY_URL,aiConfigured:!!process.env.OPENAI_API_KEY,prices:{individual:prices.individual,league:prices.league},legal:{termsUrl:process.env.FANTAHUB_TERMS_URL||'',privacyUrl:process.env.FANTAHUB_PRIVACY_URL||''}});
   }
   if(req.method==='POST'&&url.pathname==='/api/billing/checkout'){
-    if(!stripeSecret()||!stripeWebhookSecret())return send(res,503,{error:'Pagamenti non ancora attivati: mancano le chiavi Stripe o il webhook.'});
+    if(!stripeSecret()||!stripeWebhookSecret()||!process.env.FANTAHUB_LEGAL_NAME||!process.env.FANTAHUB_PRIVACY_EMAIL||!process.env.FANTAHUB_LEGAL_ADDRESS||!process.env.FANTAHUB_TERMS_URL||!process.env.FANTAHUB_PRIVACY_URL)return send(res,503,{error:'Pagamenti bloccati: completa Stripe, webhook e dati legali (titolare, contatto privacy, indirizzo, termini e privacy policy).'});
     if(!user.email_verified_at)return send(res,403,{error:'Verifica prima il tuo indirizzo email per attivare un abbonamento.'});
     const plan=String(body.plan||''),leagueId=String(body.leagueId||'');
     if(!['individual_premium','league_premium'].includes(plan))return send(res,400,{error:'Piano non valido.'});
