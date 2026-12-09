@@ -1,0 +1,29 @@
+name: FantaHub Web Check
+
+on:
+  push:
+    branches:
+      - feature/fantafulcho-web-v1
+    paths:
+      - "web/**"
+      - ".github/workflows/fintahub-web-check.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - name: Check API JavaScript syntax
+        run: node --check web/server/index.js
+      - name: Check schema and frontend files exist
+        run: test -s web/server/schema.sql && test -s web/index.html
