@@ -9,7 +9,7 @@ Backend PostgreSQL indipendente dal bot WhatsApp. Il server serve anche il front
 4. Avvia `node web/server/index.js`.
 5. Apri la porta HTTP configurata (default 3100).
 
-Variabili: `FANTAHUB_DATABASE_URL`, `PORT` o `FANTAHUB_PORT`, `FANTAHUB_APP_ORIGIN`, `NODE_ENV=production`, `PGSSL=require`.
+Variabili: `FANTAHUB_DATABASE_URL`, `PORT` o `FANTAHUB_PORT`, `FANTAHUB_APP_ORIGIN`, `NODE_ENV=production`, `PGSSL=require`, `FANTAHUB_FREE_LAUNCH` (default attivo; `false` chiude le nuove adesioni). Gli account registrati durante il lancio ricevono tutte le funzioni Premium per 12 mesi dalla registrazione; la scadenza è memorizzata per utente in `launch_access_until`.
 
 ## API principali
 - Account: `POST /api/register`, `POST /api/login`, `POST /api/logout`, `GET /api/me`.
