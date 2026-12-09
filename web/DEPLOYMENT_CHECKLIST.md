@@ -2,6 +2,13 @@
 
 Questa checklist è il passaggio finale di configurazione. Il codice non contiene segreti e non deve contenerli.
 
+## Promozione di lancio
+- Impostare `FANTAHUB_FREE_LAUNCH=true` su Render per aprire la promozione.
+- Solo gli account creati mentre la variabile è `true` ricevono accesso completo gratuito per 12 mesi dalla registrazione. Gli account già esistenti non vengono inclusi retroattivamente.
+- Ogni account ha una scadenza personale salvata in `fantahub.users.launch_access_until`; alla scadenza non viene creato alcun abbonamento e non parte alcun addebito.
+- Quando si decide di chiudere le iscrizioni promozionali, impostare `FANTAHUB_FREE_LAUNCH=false`. Gli account già ammessi mantengono l'accesso fino alla propria scadenza.
+- Durante la promozione il checkout Stripe è bloccato dal backend. I limiti AI (20 richieste/account/giorno e limite globale configurabile) restano attivi.
+
 ## Servizi esterni da configurare
 1. PostgreSQL di produzione: database dedicato e backup automatici con prova di ripristino.
 2. Resend: dominio mittente verificato, API key e mittente FantaHub.
@@ -22,7 +29,8 @@ Configurare gli eventi:
 - Validare prezzi, rinnovi, cancellazione, IVA e rimborsi.
 - Eseguire un acquisto e una cancellazione in modalità test.
 - Verificare email di registrazione, verifica indirizzo e recupero password.
-- Verificare che un account gratuito riceva 403 su Coach, simulatore e report Premium.
+- Verificare che un account registrato durante il lancio acceda a Coach, simulatore, Legends avanzata e report fino alla propria scadenza.
+- Verificare che un account preesistente non riceva la promozione e che il checkout Stripe resti bloccato mentre `FANTAHUB_FREE_LAUNCH=true`.
 - Verificare webhook duplicati, pagamenti falliti e cancellazione.
 - Configurare backup e testare un ripristino reale.
 - Eseguire revisione di sicurezza e test di carico prima dell'apertura pubblica.
