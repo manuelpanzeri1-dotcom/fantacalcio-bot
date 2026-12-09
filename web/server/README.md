@@ -1,42 +1,31 @@
 # FantaHub API
 
-Backend MVP indipendente dal bot WhatsApp. Il server serve anche il frontend statico da `web/index.html`.
+Backend PostgreSQL indipendente dal bot WhatsApp. Il server serve anche il frontend da `web/index.html`.
 
-## Avvio locale
-1. Configura PostgreSQL e imposta `FANTAHUB_DATABASE_URL` (non usare il database del bot: crea un database dedicato).
-2. Esegui `web/server/schema.sql` sul database.
-3. Avvia `node web/server/index.js`.
-4. Apri `http://localhost:3100` (oppure la porta impostata da `PORT`).
+## Avvio
+1. Configura un database PostgreSQL dedicato.
+2. Applica `web/server/schema.sql`.
+3. Imposta `FANTAHUB_DATABASE_URL`.
+4. Avvia `node web/server/index.js`.
+5. Apri la porta HTTP configurata (default 3100).
 
-Variabili:
-- `FANTAHUB_DATABASE_URL`: connection string PostgreSQL.
-- `PORT` oppure `FANTAHUB_PORT`: porta HTTP.
-- `FANTAHUB_APP_ORIGIN`: origine pubblica esatta, se vuoi fissarla esplicitamente.
-- `NODE_ENV=production`: abilita cookie Secure.
-- `PGSSL=require`: abilita SSL PostgreSQL con certificato gestito dal provider.
+Variabili: `FANTAHUB_DATABASE_URL`, `PORT` o `FANTAHUB_PORT`, `FANTAHUB_APP_ORIGIN`, `NODE_ENV=production`, `PGSSL=require`.
 
-## Pubblicazione
-È presente un blueprint `render.yaml`. Per una prima prova gratuita:
-1. Crea un database PostgreSQL separato presso un provider che offra un piano gratuito.
-2. Applica `schema.sql`.
-3. Crea un Web Service da questo repository e seleziona il branch `feature/fantafulcho-web-v1`; Render può usare il blueprint.
-4. Imposta il secret `FANTAHUB_DATABASE_URL` con la connection string del database.
-5. Verifica `/api/health`, poi prova registrazione, login, creazione lega/squadra e import rose.
+## API principali
+- Account: `POST /api/register`, `POST /api/login`, `POST /api/logout`, `GET /api/me`.
+- Leghe: `GET/POST /api/leagues`, inviti con `/api/leagues/:id/invites`.
+- Squadre: `GET/POST /api/leagues/:id/teams`, rinomina con `PATCH /api/teams/:id`.
+- Rose: `GET/POST /api/teams/:id/roster`, modifica con `PUT /api/teams/:id/roster/:entryId`, eliminazione con `DELETE` sullo stesso percorso.
+- Classifica: `GET/PUT /api/leagues/:id/standings`. Le correzioni manuali creano snapshot.
+- Calendario: `GET /api/leagues/:id/calendar`, nuova partita con `POST /api/leagues/:id/matches`, modifica risultato con `PATCH /api/matches/:id`, eliminazione con `DELETE`.
+- Mercato: `GET/POST /api/leagues/:id/transactions`.
+- Import: `POST /api/leagues/:id/import` con tipo e righe già normalizzate.
+- Stato servizio: `GET /api/health`.
 
-Non incollare la connection string in GitHub o in chat. Inseriscila soltanto nel pannello Secrets/Environment del provider.
+## Permessi e sicurezza
+Ogni lettura richiede membership alla lega. Import, modifiche alle rose, calendario, classifica e mercato sono riservati a owner/admin e verificati lato server. Le modifiche manuali alle rose sono registrate in `fantahub.roster_changes`. Le query usano parametri PostgreSQL; password derivate con scrypt e salt casuale; sessioni casuali con solo hash memorizzato; cookie HttpOnly, SameSite=Lax e Secure in produzione.
 
-## API disponibili
-- GET `/api/health`
-- POST `/api/register` con `{email, displayName, password}`
-- POST `/api/login` con `{email, password}`
-- POST `/api/logout`
-- GET `/api/me`
-- GET/POST `/api/leagues`
-- GET/POST `/api/leagues/:id/teams`
-- POST `/api/leagues/:id/import` con `{kind:"rosters", rows:[{team,player,role,price}]}`
-- GET `/api/teams/:id/roster`
+## Limiti prima di una beta pubblica
+Servono test end-to-end con database reale, import batch atomico, backup/ripristino, verifica email e recupero password, monitoraggio, privacy policy e termini. Le funzioni di analisi statistiche sono basate sui dati importati o inseriti: non è ancora collegato un provider AI o una fonte live per infortuni e probabili formazioni.
 
-## Sicurezza e limiti attuali
-Password derivate con scrypt e salt casuale; token sessione casuali, nel DB viene salvato solo l'hash; cookie HttpOnly, SameSite=Lax e Secure in produzione; query dati lega limitate alla membership autenticata; query parametrizzate; limiti sui tentativi di login/registrazione e sulla dimensione delle richieste.
-
-Questa è una base di test, NON ancora pronta per una beta pubblica. Mancano verifica email e recupero password, inviti e gestione completa dei ruoli, import di classifica/calendario/risultati, test d'integrazione con database reale, backup e monitoraggio, protezione account avanzata, privacy policy e termini. I numeri di classifica e gli incontri in dashboard sono ancora demo. Non inserire dati personali o credenziali Leghe.it.
+Non usare il database del bot WhatsApp e non inserire credenziali Leghe.it.
