@@ -61,6 +61,8 @@ try{
   const testEmail='integration-'+Date.now()+'@example.test';
   const account=await ok('/api/register',{method:'POST',body:{email:testEmail,displayName:'Test Coach',password:'test-password-123'}});
   assert.equal(account.user.display_name,'Test Coach');
+  const blockedTrade=await request('/api/leagues/00000000-0000-0000-0000-000000000001/trade-simulator',{method:'POST',body:{teamFrom:'00000000-0000-0000-0000-000000000001',teamTo:'00000000-0000-0000-0000-000000000002',playerOut:'A Player',playerIn:'B Player'}});
+  assert.equal(blockedTrade.status,404,'Trade simulator must not expose leagues to non-members');
   const blockedCoach=await request('/api/leagues/00000000-0000-0000-0000-000000000001/coach',{method:'POST',body:{question:'Analizza la rosa'}});
   assert.equal(blockedCoach.status,403,'Free accounts must not access the Premium AI Coach');
   const missingOrigin=await request('/api/leagues',{method:'POST',body:{name:'Blocked',season:'2026/27'},originHeader:false});
