@@ -87,6 +87,32 @@ async function route(req, res) {
       await client.query('COMMIT'); return send(res,201,{league:l.rows[0]});
     } catch(e){await client.query('ROLLBACK');if(e.code==='23505')return send(res,409,{error:'Hai già una lega con questo nome e stagione.'});throw e;}finally{client.release();}
   }
+  const importMatch=url.pathname.match(/^\\/api\\/leagues\\/([0-9a-f-]+)\\/import$/i);
+  if(importMatch && req.method==='POST') {
+    const leagueId=importMatch[1];
+    const member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    if(body.kind!=='rosters' || !Array.isArray(body.rows) || body.rows.length<1 || body.rows.length>500)return send(res,400,{error:'Importazione rose non valida: massimo 500 righe per volta.'});
+    const client=await pool.connect();let saved=0;
+    try{await client.query('BEGIN');
+      for(const row of body.rows){
+        const team=String(row.team||'').trim(),player=String(row.player||'').trim(),role=String(row.role||'').trim().toUpperCase(),price=row.price===''||row.price==null?null:Number(row.price);
+        if(!team||!player||!['P','D','C','A'].includes(role)|| (price!==null && (!Number.isFinite(price)||price<0||price>100000)))continue;
+        const tr=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,team]);
+        await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) ON CONFLICT(team_id,player_name) DO UPDATE SET role=EXCLUDED.role,purchase_price=EXCLUDED.purchase_price',[tr.rows[0].id,player,role,price]);
+        saved++;
+      }
+      if(!saved)throw new Error('Nessuna riga valida. Servono squadra, giocatore e ruolo P/D/C/A.');
+      await client.query("INSERT INTO fantahub.imports(league_id,user_id,kind,status,row_count) VALUES($1,$2,'rosters','completed',$3)",[leagueId,user.id,saved]);
+      await client.query('COMMIT');return send(res,200,{ok:true,saved});
+    }catch(e){await client.query('ROLLBACK');return send(res,400,{error:e.message||'Importazione non riuscita.'});}finally{client.release();}
+  }
+  const rosterMatch=url.pathname.match(/^\\/api\\/teams\\/([0-9a-f-]+)\\/roster$/i);
+  if(rosterMatch && req.method==='GET'){
+    const teamId=rosterMatch[1];
+    const r=await pool.query(`SELECT re.player_name,re.role,re.purchase_price,t.name AS team_name FROM fantahub.roster_entries re JOIN fantahub.teams t ON t.id=re.team_id JOIN fantahub.league_members lm ON lm.league_id=t.league_id WHERE re.team_id=$1 AND lm.user_id=$2 ORDER BY CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 ELSE 4 END,re.player_name`,[teamId,user.id]);
+    if(!r.rowCount)return send(res,404,{error:'Rosa non trovata o vuota.'});return send(res,200,{players:r.rows});
+  }
   const teamsMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/teams$/i);
   if(teamsMatch) {
     const leagueId=teamsMatch[1];
