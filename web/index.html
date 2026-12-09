@@ -538,7 +538,42 @@ async function showPage(page){activePage=page;standingsEditing=false;setActiveNa
 async function renderPage(page){
  if(!currentUser){$('#page-content').innerHTML=head('BENVENUTO SU FANTAHUB','Il tuo fantacalcio, finalmente in ordine.','Accedi o registrati per creare una lega, invitare i partecipanti e gestire tutti i dati.')+card('Inizia da qui','<div class="empty"><strong>Una piattaforma, tutta la tua lega.</strong>Rose modificabili, calendario, classifica, mercato e statistiche. I dati sono condivisi solo con i membri della lega.<br><br><button class="btn primary" onclick="document.getElementById(this.dataset.target).click()" data-target="account-btn">Accedi o crea un account</button></div>');return;}
  if(!selectedLeague){$('#page-content').innerHTML=head('LA TUA AREA','Crea la tua prima lega','Dopo aver creato la lega potrai aggiungere le squadre, invitare gli altri fantallenatori e caricare i dati.')+card('Nuova lega','<div class="form-grid three"><div class="field"><label>Nome lega</label><input id="first-league-name" placeholder="Es. Fantafulcho"></div><div class="field"><label>Stagione</label><input id="first-league-season" value="2026/27"></div><div class="form-actions"><button class="btn primary" id="first-league-create">Crea lega</button></div></div>');$('#first-league-create').onclick=()=>createLeague($('#first-league-name').value,$('#first-league-season').value);return;}
- const pages={dashboard:loadDashboard,rose:loadRoster,standings:loadStandings,calendar:loadCalendar,market:loadMarket,analysis:loadAnalysis,league:loadLeaguePage,legends:loadLegendsPage,premium:loadPremiumPage};
+ async function loadDashboard(){
+ try{
+  const d=await fetchLeagueData(),stats=d.stats||[],played=d.matches.filter(m=>m.played),upcoming=d.matches.filter(m=>!m.played).sort((a,b)=>Number(a.matchday)-Number(b.matchday)),mine=stats.find(x=>x.team_id===linkedTeamId),leader=[...stats].sort((a,b)=>Number(b.points)-Number(a.points))[0];
+  const next=upcoming.filter(m=>!linkedTeamId||m.home_team_id===linkedTeamId||m.away_team_id===linkedTeamId).slice(0,3);
+  $('#page-content').innerHTML=head('LA TUA LEGA','La tua dashboard','La situazione del campionato, le prossime partite e i dati aggiornati della lega.')+
+   '<div class="grid kpis">'+kpi('La tua posizione',mine&&mine.position!==999?'#'+mine.position:'—',mine?.team_name||'Collega la tua squadra')+kpi('I tuoi punti',mine?fmt(mine.points):'—','Classifica della lega')+kpi('Fantapunti',mine?fmt(mine.fantasy):'—','Totale registrato')+kpi('Partite giocate',played.length,d.matches.length+' partite in calendario')+'</div>'+
+   '<div class="grid two">'+card('🏆 Classifica','<div style="margin-top:8px">'+statsTable(stats,5)+'</div><button class="btn secondary" data-page="standings" style="margin-top:12px">Classifica completa</button>')+
+   card('📅 Prossime partite',fixtureRows(next.length?next:upcoming,4)+'<button class="btn secondary" data-page="calendar" style="margin-top:12px">Apri calendario</button>')+'</div>'+
+   '<div class="grid two" style="margin-top:16px">'+card('👥 La tua rosa','<p class="muted">'+(linkedTeamId?'La squadra è collegata al tuo profilo.':'Non hai ancora collegato una squadra.')+'</p><button class="btn primary" data-page="rose">Apri la rosa</button>')+
+   card('📊 Leader del campionato','<div class="notice">'+(leader?'<strong>'+safeText(leader.team_name)+'</strong><p>'+fmt(leader.points)+' punti in classifica</p>':'La classifica non è ancora stata importata.')+'</div><button class="btn secondary" data-page="analysis" style="margin-top:12px">Analisi della lega</button>')+'</div>';
+ }catch(e){pageError('Dashboard',e);}
+}
+async function loadRoster(){
+ try{
+  if(!selectedLeague){pageError('Rose',new Error('Seleziona prima una lega.'));return;}
+  const d=await api('/api/leagues/'+selectedLeague+'/rosters'),rows=(d.rows||[]).filter(r=>!linkedTeamId||r.team_id===linkedTeamId);
+  const byRole={P:[],D:[],C:[],A:[]};rows.forEach(r=>{if(byRole[r.role])byRole[r.role].push(r);});
+  const roleCards=Object.entries(byRole).map(([role,list])=>card(roleLabel[role]+' · '+list.length,list.length?'<div class="roster-list">'+list.map(p=>'<div class="player-row"><div class="player-name">'+safeText(p.player_name)+'</div><span class="badge">'+(p.purchase_price==null?'—':money(p.purchase_price)+' crediti')+'</span>'+(isAdmin()?'<button class="btn secondary small" data-edit-player="'+safeText(p.id)+'">Modifica</button>':'')+'</div>').join('')+'</div>':empty('Nessun giocatore','Nessun calciatore caricato per questo ruolo.'))).join('');
+  $('#page-content').innerHTML=head('ROSA','La tua rosa','Giocatori divisi per ruolo, con prezzo d’acquisto e modifiche riservate agli amministratori.')+
+   '<div class="toolbar"><span class="badge">'+rows.length+' giocatori</span><span class="badge">'+(linkedTeamId?'Squadra collegata':'Tutte le rose della lega')+'</span></div>'+
+   (!linkedTeamId?'<div class="notice warn">Non hai ancora collegato una squadra. Mostro le rose disponibili nella lega.</div>':'')+
+   '<input id="roster-search" class="control" placeholder="Cerca un calciatore..." style="width:100%;margin:12px 0">'+
+   '<div class="grid two">'+roleCards+'</div>';
+  $('#roster-search').addEventListener('input',e=>{const q=e.target.value.toLocaleLowerCase('it');$('.player-row').forEach(row=>row.style.display=row.querySelector('.player-name').textContent.toLocaleLowerCase('it').includes(q)?'flex':'none');});
+  $('[data-edit-player]').forEach(btn=>btn.onclick=()=>{const p=rows.find(x=>String(x.id)===btn.dataset.editPlayer);if(p)editPlayer(p.team_id,p.id,p);});
+ }catch(e){pageError('Rose',e);}
+}
+async function loadStandings(){
+ try{
+  const d=await fetchLeagueData(),stats=[...(d.stats||[])].sort((a,b)=>Number(a.position)-Number(b.position));
+  $('#page-content').innerHTML=head('IL CAMPIONATO','Classifica','Posizioni, punti, fantapunti, rendimento e forma delle squadre.')+
+   '<div class="grid kpis">'+kpi('Squadre',stats.length,'Partecipanti alla lega')+kpi('Partite giocate',d.matches.filter(m=>m.played).length,'Risultati registrati')+kpi('Leader',stats[0]?.team_name||'—',stats[0]?fmt(stats[0].points)+' punti':'Classifica non disponibile')+'</div>'+
+   statsTable(stats);
+ }catch(e){pageError('Classifica',e);}
+}
+const pages={dashboard:loadDashboard,rose:loadRoster,standings:loadStandings,calendar:loadCalendar,market:loadMarket,analysis:loadAnalysis,league:loadLeaguePage,legends:loadLegendsPage,premium:loadPremiumPage};
  await (pages[page]||loadDashboard)();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b){e.preventDefault();showPage(b.dataset.page);}});
