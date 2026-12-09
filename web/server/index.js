@@ -219,6 +219,8 @@ async function route(req, res) {
     return send(res,200,{ok:true},{'set-cookie':cookie('',0)});
   }
   const user=await userFor(req);
+  if(req.method==='GET' && url.pathname==='/api/me') return user ? send(res,200,{user}) : send(res,401,{error:'Non autenticato.'});
+  if(!user) return send(res,401,{error:'Accedi per continuare.'});
   if(req.method==='POST' && url.pathname==='/api/account/password'){
     const currentPassword=String(body.currentPassword||''),newPassword=String(body.newPassword||'');
     if(newPassword.length<10||newPassword.length>200)return send(res,400,{error:'La nuova password deve contenere almeno 10 caratteri.'});
@@ -247,8 +249,6 @@ async function route(req, res) {
     }catch(e){await client.query('ROLLBACK');return send(res,401,{error:e.message||'Impossibile aggiornare la password.'});}
     finally{client.release();}
   }
-  if(req.method==='GET' && url.pathname==='/api/me') return user ? send(res,200,{user}) : send(res,401,{error:'Non autenticato.'});
-  if(!user) return send(res,401,{error:'Accedi per continuare.'});
 
   const acceptInvite=url.pathname.match(/^\/api\/invites\/([A-Za-z0-9_-]{32,})\/accept$/);
   if(req.method==='POST' && acceptInvite){
