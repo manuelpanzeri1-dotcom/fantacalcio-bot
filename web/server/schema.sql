@@ -102,6 +102,13 @@ CREATE TABLE IF NOT EXISTS fantahub.standings_rows (
   position integer NOT NULL,
   points numeric(8,2) NOT NULL DEFAULT 0,
   fantasy_points numeric(10,2) NOT NULL DEFAULT 0,
+  games_played integer NOT NULL DEFAULT 0,
+  wins integer NOT NULL DEFAULT 0,
+  draws integer NOT NULL DEFAULT 0,
+  losses integer NOT NULL DEFAULT 0,
+  goals_for integer NOT NULL DEFAULT 0,
+  goals_against integer NOT NULL DEFAULT 0,
+  goal_difference integer NOT NULL DEFAULT 0,
   PRIMARY KEY(snapshot_id, team_id)
 );
 CREATE TABLE IF NOT EXISTS fantahub.imports (
