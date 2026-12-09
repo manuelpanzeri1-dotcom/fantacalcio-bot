@@ -1,4 +1,4 @@
-(() => {
+window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar, editPlayer }) => {
   const q = selector => document.querySelector(selector);
   const qa = selector => [...document.querySelectorAll(selector)];
 
@@ -47,7 +47,7 @@
           '<div class="field"><label>Ruolo</label><select name="role"><option value="P">Portiere</option><option value="D">Difensore</option><option value="C">Centrocampista</option><option value="A">Attaccante</option></select></div>' +
           '<div class="field"><label>Prezzo</label><input name="price" type="number" min="0" max="100000" step="1" value="0" required></div>' +
           '<div class="form-actions"><button class="btn primary">Aggiungi alla rosa</button></div><div class="status" id="roster-add-status"></div></form></section>' : "");
-      q("#roster-team").onchange = () => window.FantaHubOverrides.loadRoster();
+      q("#roster-team").onchange = () => loadRoster();
       const applyFilters = () => {
         const query = q("#roster-search").value.toLocaleLowerCase("it"), role = q("#roster-role").value;
         qa("[data-player-row]").forEach(row => {
@@ -73,7 +73,7 @@
             player: fields.get("player"), role: fields.get("role"), price: Number(fields.get("price"))
           }));
           status.textContent = "Calciatore aggiunto correttamente.";
-          await window.FantaHubOverrides.loadRoster();
+          await loadRoster();
         } catch (error) { status.textContent = error.message; status.classList.add("error"); }
       };
     } catch (error) { pageError("Rose", error); }
@@ -121,10 +121,10 @@
           '<div class="field"><label>Casa</label><select name="homeTeam" required>' + options("") + '</select></div><div class="field"><label>Ospite</label><select name="awayTeam" required>' + options("") + '</select></div>' +
           '<div class="field"><label>Punti casa</label><input name="homeScore" type="number" min="0" step="0.5"></div><div class="field"><label>Punti ospite</label><input name="awayScore" type="number" min="0" step="0.5"></div>' +
           '<div class="form-actions"><button class="btn primary">Aggiungi partita</button></div></form></section>' : "");
-      q("#calendar-day").onchange = () => window.FantaHubOverrides.loadCalendar();
+      q("#calendar-day").onchange = () => loadCalendar();
       const scroll = q("#calendar-scroll-add");
       if (scroll) scroll.onclick = () => q("#calendar-add-match")?.scrollIntoView({behavior:"smooth"});
-      qa("[data-round]").forEach(button => button.onclick = () => { q("#calendar-day").value = button.dataset.round; window.FantaHubOverrides.loadCalendar(); });
+      qa("[data-round]").forEach(button => button.onclick = () => { q("#calendar-day").value = button.dataset.round; loadCalendar(); });
       qa("[data-save-match]").forEach(button => button.onclick = async () => {
         const id = button.dataset.saveMatch, home = q('[data-hs="' + id + '"]').value, away = q('[data-as="' + id + '"]').value;
         try {
@@ -132,12 +132,12 @@
             matchday:Number(q('[data-md="' + id + '"]').value), homeTeamId:q('[data-home-team="' + id + '"]').value,
             awayTeamId:q('[data-away-team="' + id + '"]').value, homeScore:home === "" ? null : Number(home), awayScore:away === "" ? null : Number(away)
           }));
-          await window.FantaHubOverrides.loadCalendar();
+          await loadCalendar();
         } catch (error) { alert(error.message); }
       });
       qa("[data-delete-match]").forEach(button => button.onclick = async () => {
         if (!confirm("Eliminare questa partita?")) return;
-        try { await api("/api/matches/" + button.dataset.deleteMatch,{method:"DELETE"}); await window.FantaHubOverrides.loadCalendar(); }
+        try { await api("/api/matches/" + button.dataset.deleteMatch,{method:"DELETE"}); await loadCalendar(); }
         catch (error) { alert(error.message); }
       });
       const form = q("#add-match");
@@ -149,7 +149,7 @@
             matchday:Number(fields.get("matchday")),homeTeamId:fields.get("homeTeam"),awayTeamId:fields.get("awayTeam"),
             homeScore:home === "" ? null : Number(home),awayScore:away === "" ? null : Number(away)
           }));
-          await window.FantaHubOverrides.loadCalendar();
+          await loadCalendar();
         } catch (error) { alert(error.message); }
       };
     } catch (error) { pageError("Calendario",error); }
@@ -219,7 +219,7 @@
         '<section class="card radar-deal-lab"><div class="card-head"><div><span class="eyebrow">DEAL LAB</span><h2>Simula uno scambio prima di proporlo</h2><p class="muted tiny">Confronta l’equilibrio dei reparti e il costo storico. La simulazione non applica lo scambio.</p></div><span class="badge blue">Premium</span></div>'+
         (teams.length>1&&rosters.length?'<form id="radar-deal-form" class="radar-deal-form"><div class="field"><label>Squadra A</label><select id="deal-team-a" class="control">'+teamOptions+'</select></div><div class="field"><label>Giocatore ceduto</label><select id="deal-player-a" class="control"></select></div><div class="deal-arrow">⇄</div><div class="field"><label>Squadra B</label><select id="deal-team-b" class="control">'+teamOptions+'</select></div><div class="field"><label>Giocatore richiesto</label><select id="deal-player-b" class="control"></select></div><button class="btn primary" id="deal-run">Simula impatto</button></form><div id="deal-result" class="deal-result"><div class="empty">Scegli due squadre e i giocatori per vedere l’impatto.</div></div>':'<div class="notice">Per simulare uno scambio servono almeno due squadre e le relative rose.</div>')+'</section>'+
         '<section class="radar-bottom-cta"><div><span class="eyebrow">APPROFONDISCI</span><strong>Vuoi leggere tutti i numeri della lega?</strong><p>Attacco, difesa, forma, confronti e movimenti di mercato.</p></div><button class="btn secondary" data-page="analysis">Apri analisi avanzata ↗</button></section>';
-      const roundSelect=q("#radar-round");if(roundSelect&&future.length)roundSelect.onchange=()=>window.FantaHubOverrides.loadRadarPage();
+      const roundSelect=q("#radar-round");if(roundSelect&&future.length)roundSelect.onchange=()=>loadRadarPage();
       const deal=q("#radar-deal-form");
       if(deal){
         const fill=(teamId,target)=>{const select=q("#"+target),players=rosters.filter(row=>row.team_id===teamId).sort((a,b)=>a.player_name.localeCompare(b.player_name,"it"));select.innerHTML=players.map(player=>'<option value="'+safeText(player.player_name)+'">'+safeText(player.player_name)+' · '+safeText(player.role)+'</option>').join("")||'<option value="">Nessun giocatore</option>';};
@@ -241,5 +241,5 @@
     } catch(error) { pageError("FantaRadar",error); }
   }
 
-  window.FantaHubOverrides = { loadRoster, loadCalendar, loadRadarPage };
-})();
+  return { loadRoster, loadCalendar, loadRadarPage };
+};
