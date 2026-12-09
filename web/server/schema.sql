@@ -41,6 +41,9 @@ CREATE TABLE IF NOT EXISTS fantahub.teams (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
   name text NOT NULL,
+  badge_emoji text NOT NULL DEFAULT '⚽',
+  primary_color text NOT NULL DEFAULT '#8ed65b',
+  secondary_color text NOT NULL DEFAULT '#173528',
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(league_id, name)
 );
