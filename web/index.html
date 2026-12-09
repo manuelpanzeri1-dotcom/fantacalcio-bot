@@ -414,6 +414,58 @@ body{background:#08111f!important;color:var(--fh-text)!important}
  #page-content .table-wrap,#page-content .empty{background:linear-gradient(145deg,#172b42,#101b2c)!important}
 }
 </style>
+
+<style id="fantahub-theme-final">
+:root{color-scheme:dark}
+body{background:#08111f!important;color:#f5f8fc!important}
+#page-content{color:#f5f8fc!important}
+#page-content .card,#page-content .roster-role-card,#page-content .roster-controls,
+#page-content .roster-stat,#page-content .calendar-overview>div,
+#page-content .calendar-round,#page-content .calendar-day,
+#page-content .radar-hero,#page-content .radar-card,#page-content .radar-panel,
+#page-content .radar-match-card,#page-content .radar-scout-card,
+#page-content .team-brand-row,#page-content .team-item,#page-content .tool,
+#page-content .standing-row,#page-content .fixture-card,#page-content .podium-card,
+#page-content .empty,#page-content .table-wrap{
+ background:linear-gradient(145deg,#172b42,#101b2c)!important;
+ color:#f5f8fc!important;border-color:#354d68!important;
+}
+#page-content .roster-role-body{background:#101b2c!important;color:#f5f8fc!important}
+#page-content .roster-player{background:#14263b!important;border-color:#2b4058!important;color:#f5f8fc!important}
+#page-content .roster-player-main strong,#page-content .roster-player-main small,
+#page-content .roster-price,#page-content .roster-stat strong,
+#page-content .calendar-team strong,#page-content .calendar-team small,
+#page-content .radar-team-identity strong,#page-content .radar-power-team strong,
+#page-content .radar-scout-row>strong,#page-content .team-brand-info>strong,
+#page-content .team-item strong,#page-content .tool strong,
+#page-content .team-cell b,#page-content .team-cell span,
+#page-content .standing-score strong,#page-content .standing-fantasy strong,
+#page-content .podium-team b,#page-content .match-team,#page-content .fixture-side b,
+#page-content .day-head strong,#page-content .player-name{color:#f5f8fc!important}
+#page-content .roster-player-main small,#page-content .roster-price,
+#page-content .roster-stat span,#page-content .roster-stat small,
+#page-content .calendar-overview span,#page-content .calendar-team small,
+#page-content .radar-side>small,#page-content .radar-power-team small,
+#page-content .radar-scout-row small,#page-content .standing-meta,
+#page-content .podium-meta,#page-content .day-head span,
+#page-content .match-number,#page-content .tool p{color:#b2c2d4!important}
+#page-content .roster-role-head.role-P{background:#55452a!important;color:#ffe4a8!important}
+#page-content .roster-role-head.role-D{background:#204a35!important;color:#c9f4b4!important}
+#page-content .roster-role-head.role-C{background:#1d485b!important;color:#bcecff!important}
+#page-content .roster-role-head.role-A{background:#572c3a!important;color:#ffc8d1!important}
+#page-content .field input,#page-content .field select,#page-content .field textarea,
+#page-content .control,#page-content input,#page-content select,#page-content textarea{
+ background:#0b1929!important;color:#f5f8fc!important;border-color:#405a76!important;color-scheme:dark
+}
+#page-content input::placeholder,#page-content textarea::placeholder{color:#91a5bc!important;opacity:1}
+#page-content .radar-hero p,#page-content .radar-card p,#page-content .radar-panel p,
+#page-content .calendar-team small{color:#b2c2d4!important}
+#page-content .table th{background:#1b3048!important;color:#c6d4e4!important}
+#page-content .table td{background:#101e30!important;color:#eef4fb!important;border-color:#2b4058!important}
+#page-content .team-brand-mark{border-color:#536b82!important}
+#page-content .loan-badge{display:inline-flex;align-items:center;border:1px solid #6bc9e955;background:#6bc9e91a;color:#a8e8f7!important;border-radius:20px;padding:2px 7px;font-size:9px;font-weight:850}
+</style>
+
 </head>
 <body>
 <div class="shell">
@@ -488,15 +540,28 @@ function parseImportWorkbook(workbook,kind){
  let rows=[],sheetUsed='',excludedZero=0;
  const parseNum=importNumber,norm=importNorm;
  if(kind==='rosters'){
-  const sheetName=workbook.SheetNames.find(n=>workbook.Sheets[n])||workbook.SheetNames[0];
+  const rosterSheetNames=workbook.SheetNames.filter(n=>!/(prestiti|prestito|loans?)/i.test(norm(n)));
+  const sheetName=workbook.SheetNames.find(n=>/(rose|rosa|roster)/i.test(norm(n))&&!/(prestiti|prestito|loans?)/i.test(norm(n)))||rosterSheetNames[0]||workbook.SheetNames[0];
   const sheet=workbook.Sheets[sheetName],raw=XLSX.utils.sheet_to_json(sheet,{defval:''}),headers=Object.keys(raw[0]||{}),find=names=>headers.find(h=>names.includes(norm(h)));
   const teamKey=find(['nomesquadra','squadra','team','teams','fantasquadra']);
+  const ownerKey=find(['squadradiproprieta','squadradiproprietaria','squadraproprietaria','squadratitolare','ownerteam','teamowner']);
   const playerKey=find(['giocatore','nomegiocatore','calciatore','player']);
   const roleKey=find(['ruolo','role']);
   const priceKey=find(['prezzo','prezzoacquisto','crediti','costo','price']);
+  const loanToKey=find(['prestatoa','inprestitoa','squadraricevente','squadrautilizzatrice','squadradestinazione','destinazioneprestito','squadrainprestito','loanedto','loanto','borrowedby']);
+  const loanFromKey=find(['inprestitoda','prestatoda','squadradiprovenienza','squadracedente','loanfrom','borrowedfrom']);
+  const loanKey=find(['prestito','loan']);
   if(teamKey&&playerKey&&roleKey){
-   rows=raw.map(r=>({team:String(r[teamKey]||'').trim(),player:String(r[playerKey]||'').trim(),role:importRole(r[roleKey]),price:priceKey?parseNum(r[priceKey]):null}))
-    .filter(r=>r.team&&r.player&&['P','D','C','A'].includes(r.role));
+   rows=raw.map(r=>{
+    const listedTeam=String(r[teamKey]||'').trim(),owner=String((ownerKey&&r[ownerKey])||'').trim();
+    let team=owner||listedTeam,loanTo=String((loanToKey&&r[loanToKey])||'').trim();
+    if(!owner&&loanFromKey&&String(r[loanFromKey]||'').trim()){team=String(r[loanFromKey]).trim();loanTo=listedTeam;}
+    if(!loanTo&&loanKey){
+     const marker=String(r[loanKey]||'').trim(),flag=norm(marker);
+     if(marker&&!['si','sì','yes','true','1','no','non','false','0'].includes(flag))loanTo=marker;
+    }
+    return{team,player:String(r[playerKey]||'').trim(),role:importRole(r[roleKey]),price:priceKey?parseNum(r[priceKey]):null,loanTo};
+   }).filter(r=>r.team&&r.player&&['P','D','C','A'].includes(r.role));
   }
   if(!rows.length){
    const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,defval:''});
@@ -508,13 +573,46 @@ function parseImportWorkbook(workbook,kind){
     for(let r=1;r<matrix.length;r++){
      const player=String(matrix[r]?.[c]||'').trim(),role=roleForRow(r);
      if(!player||norm(player)==='totale'||!role)continue;
-     rows.push({team,player,role,price:parseNum(matrix[r]?.[c+1])});
+     rows.push({team,player,role,price:parseNum(matrix[r]?.[c+1]),loanTo:''});
     }
    }
   }
-  rows=rows.map(r=>({...r,price:r.price===null?null:Math.round(Number(r.price))}));
-  sheetUsed=sheetName;
+  // Some league exports keep loans on a dedicated "Prestiti" worksheet.
+  for(const loanSheetName of workbook.SheetNames.filter(n=>/(prestiti|prestito|loans?)/i.test(norm(n)))){
+   const loanRaw=XLSX.utils.sheet_to_json(workbook.Sheets[loanSheetName],{defval:''});
+   if(!loanRaw.length)continue;
+   const loanHeaders=Object.keys(loanRaw[0]||[]),loanFind=names=>loanHeaders.find(x=>names.includes(norm(x)));
+   const lp=loanFind(['giocatore','nomegiocatore','calciatore','player']);
+   const from=loanFind(['da','squadradiproprieta','squadradiproprietaria','squadracedente','squadradiprovenienza','owner','ownerteam','loanfrom','prestato da']);
+   const to=loanFind(['a','squadraricevente','squadrautilizzatrice','destinatario','ricevente','borrower','loanedto','prestatoa']);
+   const genericTeam=loanFind(['squadra','nomesquadra','team']);
+   const lr=loanFind(['ruolo','role']),lprice=loanFind(['prezzo','prezzoacquisto','crediti','costo','price']);
+   if(!lp||(!to&&!genericTeam))continue;
+   for(const item of loanRaw){
+    const player=String(item[lp]||'').trim(),source=String((from&&item[from])||'').trim(),destination=String((to&&item[to])||(genericTeam&&item[genericTeam])||'').trim();
+    if(!player||!destination)continue;
+    let owner=source,loanTo=destination;
+    if(!owner&&genericTeam){owner=String(item[genericTeam]||'').trim();loanTo=String((to&&item[to])||'').trim();}
+    if(!owner||!loanTo)continue;
+    const existing=rows.find(x=>norm(x.player)===norm(player)&&(!source||norm(x.team)===norm(source)));
+    if(existing){existing.loanTo=loanTo;}
+    else{
+     const role=lr?importRole(item[lr]):'';
+     if(!role)throw new Error('Nel foglio '+loanSheetName+' manca il ruolo di '+player+' e non riesco ad abbinarlo alla rosa principale.');
+     rows.push({team:owner,player,role,price:lprice?parseNum(item[lprice]):null,loanTo});
+    }
+   }
+  }
+  // If the export repeats a loaned player under both teams, keep one record of ownership.
+  const loanedCopies=new Set(rows.filter(r=>r.loanTo).map(r=>norm(r.loanTo)+'|'+norm(r.player)));
+  rows=rows.filter(r=>!loanedCopies.has(norm(r.team)+'|'+norm(r.player)));
+  rows=rows.map(r=>({...r,price:r.price===null?null:Math.round(Number(r.price)),loanTo:String(r.loanTo||'').trim()}));
+  sheetUsed=sheetName+(rows.some(r=>r.loanTo)?' + Prestiti':'');
   if(!rows.length)throw new Error('Non riconosco giocatori validi. Controlla il foglio ROSE, i ruoli e i prezzi.');
+  const invalidLoan=rows.find(r=>r.loanTo&&norm(r.loanTo)===norm(r.team));
+  if(invalidLoan)throw new Error(invalidLoan.player+' risulta in prestito alla stessa squadra proprietaria.');
+  const flags=rows.filter(r=>r.loanTo).length;
+  return{kind,rows,sheetUsed,excludedZero,loansCount:flags};
  }else{
   const aliases={
    team:['squadra','nomesquadra','team','teams','fantasquadra','squadrafantacalcio','nomeclub','club'],
@@ -898,7 +996,7 @@ $('#files').addEventListener('change',async e=>{
   for(const file of files){const wb=XLSX.read(await file.arrayBuffer(),{type:'array'}),kind=detectImportKind(file,wb,override);if(!kind)throw new Error('Non riconosco il file '+file.name+'. Scegli il tipo manualmente.');prepared.push({...parseImportWorkbook(wb,kind),fileName:file.name});}
   const kinds=prepared.map(x=>x.kind);if(new Set(kinds).size!==kinds.length)throw new Error('Hai selezionato più file dello stesso tipo.');
   const labels={rosters:'Rose',standings:'Classifica',calendar:'Calendario',results:'Risultati'};
-  const preview=prepared.map(x=>labels[x.kind]+': '+x.rows.length+' righe ('+x.fileName+')'+(x.excludedZero?' · '+x.excludedZero+' giocatori a zero esclusi':'')).join('\n');
+  const preview=prepared.map(x=>labels[x.kind]+': '+x.rows.length+' righe ('+x.fileName+')'+(x.loansCount?' · '+x.loansCount+' prestiti riconosciuti':'')+(x.excludedZero?' · '+x.excludedZero+' giocatori a zero esclusi':'')).join('\n');
   if(!confirm('ANTEPRIMA IMPORTAZIONE\n\n'+preview+'\n\nConfermi?')){status.textContent='Importazione annullata.';return;}
   status.textContent='Importo il pacchetto in un’unica operazione…';const batch=await api('/api/leagues/'+selectedLeague+'/import/batch',methodBody('POST',{imports:prepared.map(({kind,rows})=>({kind,rows}))}));
   status.textContent='Importazione completata senza movimenti parziali: '+batch.totalSaved+' righe salvate. '+preview.replace(/\n/g,' · ');await loadTeams();await showPage(activePage);
