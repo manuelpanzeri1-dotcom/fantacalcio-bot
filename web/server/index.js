@@ -391,6 +391,44 @@ async function route(req, res) {
   const user=await userFor(req);
   if(req.method==='GET' && url.pathname==='/api/me') return user ? send(res,200,{user}) : send(res,401,{error:'Non autenticato.'});
   if(!user) return send(res,401,{error:'Accedi per continuare.'});
+  if(req.method==='POST'&&url.pathname==='/api/account/delete'){
+    if(String(body.confirmation||'')!=='ELIMINA')return send(res,400,{error:'Per confermare, scrivi ELIMINA.'});
+    const currentPassword=String(body.currentPassword||'');
+    const account=await pool.query('SELECT password_hash FROM fantahub.users WHERE id=$1',[user.id]);
+    const encoded=account.rows[0]?.password_hash||'';let valid=false;
+    if(encoded.startsWith('scrypt:')){const [,saltHex,keyHex]=encoded.split(':');const actual=await new Promise((resolve,reject)=>crypto.scrypt(currentPassword,Buffer.from(saltHex,'hex'),64,(err,key)=>err?reject(err):resolve(key)));const expected=Buffer.from(keyHex,'hex');valid=expected.length===actual.length&&crypto.timingSafeEqual(expected,actual);}
+    if(!valid)return send(res,401,{error:'La password attuale non è corretta.'});
+    const active=await pool.query(`SELECT s.provider,s.provider_subscription_id,s.status FROM fantahub.subscriptions s
+      WHERE s.status IN ('active','past_due') AND ((s.scope='user' AND s.user_id=$1) OR (s.scope='league' AND s.league_id IN (SELECT id FROM fantahub.leagues WHERE owner_id=$1)))`,[user.id]);
+    for(const sub of active.rows){
+      if(sub.provider!=='stripe'||!sub.provider_subscription_id||!stripeSecret())return send(res,409,{error:'Prima di eliminare l’account devi cancellare o risolvere tutti gli abbonamenti attivi.'});
+      const cancel=await fetch('https://api.stripe.com/v1/subscriptions/'+encodeURIComponent(sub.provider_subscription_id),{method:'DELETE',headers:{authorization:'Bearer '+stripeSecret()}});
+      if(!cancel.ok)return send(res,502,{error:'Non sono riuscito a cancellare un abbonamento. Nessun dato account è stato eliminato.'});
+    }
+    const client=await pool.connect();
+    try{
+      await client.query('BEGIN');
+      const owned=await client.query('SELECT id FROM fantahub.leagues WHERE owner_id=$1 FOR UPDATE',[user.id]);
+      for(const league of owned.rows){
+        const successor=await client.query(`SELECT user_id FROM fantahub.league_members WHERE league_id=$1 AND user_id<>$2
+          ORDER BY CASE role WHEN 'admin' THEN 0 ELSE 1 END,created_at LIMIT 1 FOR UPDATE`,[league.id,user.id]);
+        if(successor.rowCount){
+          await client.query('UPDATE fantahub.leagues SET owner_id=$1 WHERE id=$2',[successor.rows[0].user_id,league.id]);
+          await client.query("UPDATE fantahub.league_members SET role='owner' WHERE league_id=$1 AND user_id=$2",[league.id,successor.rows[0].user_id]);
+          await client.query('DELETE FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[league.id,user.id]);
+        }else{
+          await client.query('DELETE FROM fantahub.leagues WHERE id=$1',[league.id]);
+        }
+      }
+      await client.query('DELETE FROM fantahub.league_invites WHERE created_by=$1',[user.id]);
+      await client.query('DELETE FROM fantahub.roster_changes WHERE changed_by=$1',[user.id]);
+      await client.query('DELETE FROM fantahub.imports WHERE user_id=$1',[user.id]);
+      await client.query('DELETE FROM fantahub.subscriptions WHERE (scope=\'user\' AND user_id=$1) OR (scope=\'league\' AND league_id IN (SELECT id FROM fantahub.leagues WHERE owner_id=$1))',[user.id]);
+      await client.query('DELETE FROM fantahub.users WHERE id=$1',[user.id]);
+      await client.query('COMMIT');
+      return send(res,200,{ok:true,message:'Account eliminato. Le leghe con altri partecipanti sono state trasferite al prossimo amministratore o partecipante; le leghe senza altri membri sono state eliminate.'},{'set-cookie':cookie('',0)});
+    }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
+  }
   if(req.method==='POST'&&url.pathname==='/api/account/verification'){
     if(!emailReady())return send(res,503,{error:'Verifica email non disponibile: servizio email non configurato.'});
     if(user.email_verified_at)return send(res,200,{ok:true,message:'Il tuo indirizzo email è già verificato.'});
