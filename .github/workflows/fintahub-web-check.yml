@@ -30,10 +30,10 @@ jobs:
           node - <<'NODE'
           const fs = require('node:fs');
           const html = fs.readFileSync('web/index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script(?:\\s[^>]*)?>([\\s\\S]*?)<\\/script>/g)]
+          const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
             .map(match => match[1]).filter(script => script.trim());
           if (!scripts.length) throw new Error('Inline JavaScript not found');
-          fs.writeFileSync('/tmp/fantahub-inline.js', scripts.join('\\n'));
+          fs.writeFileSync('/tmp/fantahub-inline.js', scripts.join('\n'));
           NODE
           node --check /tmp/fantahub-inline.js
       - name: Check schema and frontend files exist
