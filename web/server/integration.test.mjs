@@ -48,7 +48,8 @@ try{
   const health=await ok('/api/health');
   assert.equal(health.database,'connected');
 
-  const account=await ok('/api/register',{method:'POST',body:{email:'integration-'+Date.now()+'@example.test',displayName:'Test Coach',password:'test-password-123'}});
+  const testEmail='integration-'+Date.now()+'@example.test';
+  const account=await ok('/api/register',{method:'POST',body:{email:testEmail,displayName:'Test Coach',password:'test-password-123'}});
   assert.equal(account.user.display_name,'Test Coach');
   const missingOrigin=await request('/api/leagues',{method:'POST',body:{name:'Blocked',season:'2026/27'},originHeader:false});
   assert.equal(missingOrigin.status,403,'Production writes without Origin must be rejected');
@@ -126,7 +127,15 @@ try{
   const history=await ok('/api/leagues/'+league.id+'/roster-history?limit=100');
   assert.ok(history.changes.some(x=>x.player_name==='Player One'&&x.action==='delete'));
 
-  console.log('FantaHub integration tests passed: auth, CSRF, atomic imports/rollback, market plusvalenza, audit history, Legends XP/idempotence and profile.');
+  const wrongPassword=await request('/api/account/password',{method:'POST',body:{currentPassword:'wrong-password-123',newPassword:'new-test-password-456'}});
+  assert.equal(wrongPassword.status,401,'Password changes must verify the current password');
+  const changedPassword=await ok('/api/account/password',{method:'POST',body:{currentPassword:'test-password-123',newPassword:'new-test-password-456'}});
+  assert.equal(changedPassword.ok,true);
+  const oldLogin=await request('/api/login',{method:'POST',body:{email:testEmail,password:'test-password-123'}});
+  assert.equal(oldLogin.status,401,'The old password must stop working after a change');
+  await ok('/api/login',{method:'POST',body:{email:testEmail,password:'new-test-password-456'}});
+
+  console.log('FantaHub integration tests passed: auth, CSRF, password rotation, atomic imports/rollback, market plusvalenza, audit history, Legends XP/idempotence and profile.');
 }catch(error){
   console.error(error);
   process.exitCode=1;
