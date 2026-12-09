@@ -946,6 +946,31 @@ async function route(req, res) {
       ]});
     }
   }
+  const tradeSim=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/trade-simulator$/i);
+  if(req.method==='POST'&&tradeSim){
+    const leagueId=tradeSim[1],teamFrom=String(body.teamFrom||''),teamTo=String(body.teamTo||''),playerOut=String(body.playerOut||'').trim(),playerIn=String(body.playerIn||'').trim();
+    if(!teamFrom||!teamTo||teamFrom===teamTo||playerOut.length<2||playerIn.length<2)return send(res,400,{error:'Seleziona due squadre diverse e inserisci i nomi dei due calciatori.'});
+    const member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    const access=await hasPremium(user.id,leagueId);
+    if(!access.individual&&!access.league)return send(res,403,{error:'Il simulatore scambi è incluso in Premium.'});
+    const teamsCheck=await pool.query('SELECT id,name FROM fantahub.teams WHERE league_id=$1 AND id=ANY($2::uuid[])',[leagueId,[teamFrom,teamTo]]);
+    if(teamsCheck.rowCount!==2)return send(res,400,{error:'Le squadre selezionate non appartengono a questa lega.'});
+    const players=await pool.query(`SELECT r.id,r.player_name,r.role,r.purchase_price,t.id AS team_id,t.name AS team_name
+      FROM fantahub.roster_entries r JOIN fantahub.teams t ON t.id=r.team_id
+      WHERE t.league_id=$1 AND ((t.id=$2 AND lower(r.player_name)=lower($3)) OR (t.id=$4 AND lower(r.player_name)=lower($5)))`,[leagueId,teamFrom,playerOut,teamTo,playerIn]);
+    const outgoing=players.rows.find(x=>x.team_id===teamFrom),incoming=players.rows.find(x=>x.team_id===teamTo);
+    if(!outgoing||!incoming)return send(res,404,{error:'Uno o entrambi i calciatori non risultano nelle rose indicate. Controlla i nomi.'});
+    const roster=await pool.query(`SELECT t.id AS team_id,r.role,count(*)::int AS count,COALESCE(sum(r.purchase_price),0)::numeric AS invested
+      FROM fantahub.roster_entries r JOIN fantahub.teams t ON t.id=r.team_id
+      WHERE t.league_id=$1 AND t.id=ANY($2::uuid[]) GROUP BY t.id,r.role`,[leagueId,[teamFrom,teamTo]]);
+    const compose=id=>{const out={P:0,D:0,C:0,A:0};for(const row of roster.rows.filter(x=>x.team_id===id))out[row.role]=Number(row.count);return out;};
+    const beforeFrom=compose(teamFrom),beforeTo=compose(teamTo),afterFrom={...beforeFrom},afterTo={...beforeTo};
+    afterFrom[outgoing.role]--;afterFrom[incoming.role]++;afterTo[incoming.role]--;afterTo[outgoing.role]++;
+    const costDelta=Number(incoming.purchase_price||0)-Number(outgoing.purchase_price||0);
+    const teamA=teamsCheck.rows.find(x=>x.id===teamFrom),teamB=teamsCheck.rows.find(x=>x.id===teamTo);
+    return send(res,200,{teamFrom:teamA.name,teamTo:teamB.name,playerOut:outgoing,playerIn:incoming,costDelta,before:{[teamFrom]:beforeFrom,[teamTo]:beforeTo},after:{[teamFrom]:afterFrom,[teamTo]:afterTo},note:'Il simulatore confronta ruoli e prezzi storici registrati. Non stima quotazioni, voti futuri, titolarità o probabilità di rendimento.'});
+  }
   const coachMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/coach$/i);
   if(req.method==='POST'&&coachMatch){
     const leagueId=coachMatch[1],question=String(body.question||'').trim();
