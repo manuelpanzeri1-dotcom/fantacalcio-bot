@@ -91,7 +91,7 @@ export async function buildFormation({ pool, mittente, testo, mittentiPossibili 
     "Scegli la migliore formazione Classic per la prossima giornata di Serie A.",
     "Usa solo nomi e ruoli della rosa. Non inventare club, avversari, titolarità, infortuni, forma fisica o statistiche.",
     "Non schierare giocatori indicati dalle fonti come infortunati, squalificati, non convocati o indisponibili.",
-    "Ogni titolare deve essere supportato da almeno una fonte numerata. Status consentiti: titolare probabile oppure da verificare. Se non riesci a verificare 11 giocatori, imposta insufficient_data=true e spiega cosa manca.",
+    "Ogni titolare deve essere un titolare probabile supportato da una fonte numerata; non inserire titolari solo da verificare. Se non trovi 11 probabili titolari, imposta insufficient_data=true e spiega cosa manca.",
     "Confronta 3-4-3, 3-5-2, 4-3-3, 4-4-2, 4-5-1, 5-3-2, 5-4-1. Considera il modificatore difesa, senza scegliere 4+ difensori se non conviene.",
     "Valuta avversario, forma recente della squadra, probabilità di minutaggio e notizie. Non confondere forma della squadra e condizione fisica del singolo.",
     "Rispondi SOLO JSON valido, senza markdown, struttura: {\"insufficient_data\":false,\"module\":\"4-3-3\",\"starters\":[{\"name\":\"nome esatto\",\"role\":\"P\",\"status\":\"titolare probabile\",\"reason\":\"motivo\",\"sources\":[1]}],\"bench\":[{\"name\":\"nome esatto\",\"role\":\"D\",\"reason\":\"motivo\"}],\"defence_modifier\":\"valutazione\",\"notes\":[\"nota\"],\"source_ids\":[1]}.",
@@ -115,7 +115,7 @@ export async function buildFormation({ pool, mittente, testo, mittentiPossibili 
   for (const p of starters) {
     const k=norm(p.name), found=byName.get(k), status=String(p.status || "").toLowerCase();
     if (!found || used.has(k) || found.role !== p.role) return "Formazione bloccata: nome duplicato, giocatore fuori rosa o ruolo errato.";
-    if ((!status.includes("probabile") && !status.includes("verificare")) || /infortun|squalificat|indispon|non convocat|out\b/i.test(status)) return "Formazione bloccata: stato di disponibilità non valido.";
+    if (!status.includes("probabile") || /infortun|squalificat|indispon|non convocat|out\b/i.test(status)) return "Formazione bloccata: stato di disponibilità non valido.";
     if (!Array.isArray(p.sources) || !p.sources.some(n => Number.isInteger(n) && n>=1 && n<=sources.length)) return "Formazione bloccata: manca una fonte per un titolare.";
     used.add(k); counts[found.role]++;
   }
