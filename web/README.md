@@ -16,7 +16,7 @@ Piattaforma web multi-lega per gestire un campionato di fantacalcio. Il bot What
 - Legends con missioni automatiche basate su risultati, sequenze, classifica e mercato, XP, livelli, trofei e classifica personale. Missioni attive: prima vittoria, tre vittorie consecutive, tre giornate imbattute, cinque vittorie, successo in trasferta, zona podio, miglior attacco, miglior difesa, primo scambio e prima plusvalenza positiva.
 - Analisi comparativa delle rose con conteggio per ruolo, crediti investiti e calciatori a costo zero, usando esclusivamente i dati caricati.
 - Interfaccia responsive, con navigazione ottimizzata per telefono.
-- Sicurezza account: cambio password autenticato con verifica della password attuale, rotazione della sessione e chiusura delle altre sessioni attive.
+- Sicurezza account: verifica email e recupero password tramite Resend configurato, cambio password autenticato, cancellazione account con trasferimento della proprietà delle leghe e revoca delle sessioni.
 
 ## Dati e permessi
 
@@ -31,13 +31,13 @@ Piattaforma web multi-lega per gestire un campionato di fantacalcio. Il bot What
 
 L'endpoint `POST /api/account/delete` richiede password attuale e conferma esplicita. Prima di eliminare l'account cancella gli abbonamenti attivi; trasferisce le leghe ai membri rimasti oppure elimina le leghe senza altri partecipanti, quindi rimuove i dati personali e revoca le sessioni. L'endpoint `POST /api/account/password` richiede la sessione autenticata, la password attuale e una nuova password di almeno 10 caratteri. Il cambio aggiorna l'hash scrypt, ruota il cookie della sessione corrente e revoca le altre sessioni dell'account. Il flusso è coperto dai test d'integrazione.
 
-Il recupero password via email e la verifica dell'indirizzo non sono attivi: richiedono un provider email configurato e non vengono simulati.
+Verifica email e recupero password sono implementati ma richiedono `RESEND_API_KEY`, un mittente verificato in `FANTAHUB_EMAIL_FROM` e `FANTAHUB_APP_ORIGIN`. Senza queste variabili, il servizio dichiara che l'email non è configurata e non finge di inviare messaggi.
 
 ## Premium, AI Coach e pagamenti
 
 Il Coach AI usa esclusivamente rose, classifica e risultati registrati nella lega selezionata. Non fornisce infortuni, titolarità o probabili formazioni live. È riservato agli abbonati Individual Premium o Lega Premium, con un limite di 20 richieste al giorno per utente e lega. Richiede `OPENAI_API_KEY`; senza la chiave il servizio risponde in modo esplicito che non è configurato.
 
-Stripe è integrato lato server: checkout ricorrente mensile, portale di gestione e webhook firmati con protezione dagli eventi duplicati. I piani proposti sono €2,99/mese Individuale e €5,99/mese Lega; possono essere modificati tramite `FANTAHUB_INDIVIDUAL_PRICE_CENTS` e `FANTAHUB_LEAGUE_PRICE_CENTS`. Gli incassi restano disattivati finché `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET` non sono configurate. Configurare il webhook Stripe su `/api/webhooks/stripe` per gli eventi indicati in `.env.example`.
+Stripe è integrato lato server: checkout ricorrente mensile, portale di gestione e webhook firmati con protezione dagli eventi duplicati. I piani proposti sono €2,99/mese Individuale e €5,99/mese Lega; possono essere modificati tramite `FANTAHUB_INDIVIDUAL_PRICE_CENTS` e `FANTAHUB_LEAGUE_PRICE_CENTS`. Individual Premium include Coach AI e simulatore scambi; Lega Premium aggiunge missioni Legends avanzate e report giornata su richiesta. Gli incassi restano disattivati finché Stripe, webhook e dati legali obbligatori non sono configurati. Configurare il webhook Stripe su `/api/webhooks/stripe` per gli eventi indicati in `.env.example`.
 
 Questa integrazione tecnica non sostituisce termini, privacy, informazioni fiscali, titolarità del servizio o verifica dei requisiti legali del venditore. Prima di attivare pagamenti reali, il titolare adulto dell'attività deve completare l'onboarding del gestore pagamenti e validare prezzo, rinnovo, cancellazione e rimborsi.
 
@@ -65,23 +65,23 @@ Variabili opzionali: `PORT`, `FANTAHUB_PORT`, `FANTAHUB_APP_ORIGIN`, `NODE_ENV=p
 
 ## Verifiche
 
-Il workflow GitHub Actions `FantaHub Web Check` controlla la sintassi del backend e del frontend e avvia test d'integrazione con PostgreSQL 16: registrazione, protezione CSRF, isolamento tra account, import batch con rollback, plusvalenza, audit e missioni Legends idempotenti.
+Il workflow GitHub Actions `FantaHub Web Check` controlla la sintassi del backend e del frontend e avvia test d'integrazione con PostgreSQL 16: registrazione, protezione CSRF, isolamento tra account, recupero email non configurato, cambio password, cancellazione account e trasferimento proprietà, import batch con rollback, plusvalenza, accesso Premium, report, simulatore scambi, audit e missioni Legends idempotenti.
 
 ## Funzioni e limiti prima della pubblicazione
 
 - La personalizzazione salva simbolo, colori e motivo della maglia con anteprima casa/trasferta; non è ancora disponibile l'upload di stemmi o immagini kit personalizzate.
-- Legends Beta include le tre missioni indicate sopra. Report di giornata generati su richiesta dai risultati registrati sono inclusi in Premium Lega. Rivalità ed eventi speciali non sono ancora attivi. Le missioni non usano infortuni, titolarità o statistiche esterne.
-- Premium e pagamenti sono disattivati. Non esistono prezzi, prove gratuite o rinnovi attivi. Il piano individuale potrà essere proposto solo con Coach AI reale, analisi e simulazioni verificate; il piano lega solo con Legends automatica completa. Le funzioni gratuite principali resteranno utilizzabili.
+- Le tre missioni base Legends restano gratuite; le missioni avanzate (imbattibilità, vittorie, trasferta, podio, attacco, difesa e scambi) e i report giornata su richiesta richiedono Premium Lega. Rivalità, eventi speciali e report automatici programmati non sono ancora attivi.
+- Checkout e incassi restano disattivati finché non vengono configurati Stripe, webhook, mittente email e dati legali del venditore. I prezzi nel codice sono proposte da confermare, non un listino già attivo. Le funzioni gratuite principali restano utilizzabili.
 - L'importazione delle rose valida tutte le righe prima della sostituzione, rifiuta duplicati e registra le righe rimosse/aggiunte nello storico delle modifiche.
 
 ## Limiti da completare prima di una beta pubblica
 
 - Test aggiuntivi su più leghe e su tutti i ruoli (la suite attuale verifica già l'isolamento tra un membro e un account esterno).
-- Verifica email, recupero password e cancellazione account con conferma sicura.
+- Configurazione e test reali di Resend per verifica email e recupero password.
 - Backup automatici PostgreSQL e prova documentata di ripristino.
 - Informativa privacy, termini, contatti del titolare e procedure GDPR con dati reali.
 - Revisione finale di tutte le autorizzazioni, soprattutto sui flussi amministrativi e sulla gestione dei dati personali.
-- Provider AI, quote per utente, protezione dei costi e test di isolamento prima di attivare il Coach.
-- Provider di pagamento solo dopo avere definito prezzo, valore effettivo, rinnovi, cancellazione e rimborsi. Fino ad allora nessun acquisto deve essere possibile.
+- Configurazione del provider AI, budget API, test di costo e di isolamento prima di attivare il Coach.
+- Configurazione dell'account Stripe e del portale clienti; validazione dei prezzi, rinnovi, cancellazione, IVA e rimborsi da parte del titolare.
 - Revisione di sicurezza e test di carico prima dell'apertura pubblica.
 Non inserire credenziali Leghe.it o chiavi segrete nel repository o nelle chat.
