@@ -563,7 +563,7 @@ async function route(req, res) {
     const leagueId=String(url.searchParams.get('leagueId')||'');
     if(leagueId){const m=await pool.query('SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);if(!m.rowCount)return send(res,404,{error:'Lega non trovata.'});}
     const access=leagueId?await hasPremium(user.id,leagueId):await hasPremium(user.id,null);
-    const subs=await pool.query(`SELECT plan_code,status,starts_at,ends_at,cancel_at_period_end FROM fantahub.subscriptions
+    const subs=await pool.query(`SELECT plan_code,status,starts_at,ends_at,cancel_at_period_end,provider FROM fantahub.subscriptions
       WHERE (scope='user' AND user_id=$1) OR (scope='league' AND league_id=$2) ORDER BY created_at DESC LIMIT 10`,[user.id,leagueId||null]);
     const customer=await pool.query(`SELECT s.provider_customer_id FROM fantahub.subscriptions s LEFT JOIN fantahub.leagues l ON l.id=s.league_id WHERE s.provider='stripe'
       AND ((s.scope='user' AND s.user_id=$1) OR (s.scope='league' AND s.league_id=$2 AND l.owner_id=$1)) AND s.provider_customer_id IS NOT NULL ORDER BY s.created_at DESC LIMIT 1`,[user.id,leagueId||null]);
