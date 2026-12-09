@@ -575,7 +575,8 @@ async function loadStandings(){
    statsTable(stats);
  }catch(e){pageError('Classifica',e);}
 }
-const pages={dashboard:loadDashboard,rose:window.FantaHubOverrides.loadRoster,standings:loadStandings,calendar:window.FantaHubOverrides.loadCalendar,radar:window.FantaHubOverrides.loadRadarPage,market:loadMarket,analysis:loadAnalysis,league:loadLeaguePage,legends:loadLegendsPage,premium:loadPremiumPage};
+const commandPages=window.FantaHubOverrides({fetchLeagueData,teamAvatar,editPlayer});
+ const pages={dashboard:loadDashboard,rose:commandPages.loadRoster,standings:loadStandings,calendar:commandPages.loadCalendar,radar:commandPages.loadRadarPage,market:loadMarket,analysis:loadAnalysis,league:loadLeaguePage,legends:loadLegendsPage,premium:loadPremiumPage};
  await (pages[page]||loadDashboard)();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b){e.preventDefault();showPage(b.dataset.page);}});
