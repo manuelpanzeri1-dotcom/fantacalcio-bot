@@ -30,7 +30,7 @@ async function ensureDataSchema(){
   await pool.query(`ALTER TABLE fantahub.roster_entries
     ALTER COLUMN purchase_price TYPE numeric(10,0)
     USING CASE WHEN purchase_price IS NULL THEN NULL ELSE round(purchase_price) END`);
-  await pool.query(`UPDATE fantahub.roster_entries SET purchase_price=NULL WHERE purchase_price=0`);
+  await pool.query(`DELETE FROM fantahub.roster_entries WHERE purchase_price=0`);
   await pool.query('CREATE INDEX IF NOT EXISTS roster_entries_team_role_idx ON fantahub.roster_entries(team_id,role)');
   await pool.query('CREATE INDEX IF NOT EXISTS matches_matchday_idx ON fantahub.matches(matchday_id)');
 }
@@ -210,8 +210,8 @@ async function route(req, res) {
           await client.query(`INSERT INTO fantahub.matches(matchday_id,home_team_id,away_team_id,home_score,away_score,played)
             VALUES($1,$2,$3,$4,$5,$6)
             ON CONFLICT(matchday_id,home_team_id,away_team_id) DO UPDATE SET
-            home_score=COALESCE(EXCLUDED.home_score,fantahub.matches.home_score),
-            away_score=COALESCE(EXCLUDED.away_score,fantahub.matches.away_score),
+            home_score=COALESCE(EXCLUDED.home_score,matches.home_score),
+            away_score=COALESCE(EXCLUDED.away_score,matches.away_score),
             played=fantahub.matches.played OR EXCLUDED.played`,[md.rows[0].id,h.rows[0].id,a.rows[0].id,hs,as,played]);
           saved++;
         }
@@ -233,7 +233,7 @@ async function route(req, res) {
   if(req.method==='GET'&&standingsMatch){
     const leagueId=standingsMatch[1],m=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!m.rowCount)return send(res,404,{error:'Lega non trovata.'});
-    const r=await pool.query(`SELECT sr.position,t.name AS team_name,sr.points,sr.fantasy_points,s.imported_at
+    const r=await pool.query(`SELECT sr.position,sr.team_id,t.name AS team_name,sr.points,sr.fantasy_points,s.imported_at
       FROM fantahub.standings_rows sr JOIN fantahub.standings_snapshots s ON s.id=sr.snapshot_id
       JOIN fantahub.teams t ON t.id=sr.team_id
       WHERE s.league_id=$1 AND s.imported_at=(SELECT max(imported_at) FROM fantahub.standings_snapshots WHERE league_id=$1)
@@ -274,7 +274,7 @@ async function route(req, res) {
     const leagueId=teamsMatch[1];
     const member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
-    if(req.method==='GET') {const r=await pool.query(`SELECT t.id,t.name,count(tm.user_id)::int AS coaches, bool_or(tm.user_id=$2) AS selected_by_me FROM fantahub.teams t LEFT JOIN fantahub.team_memberships tm ON tm.team_id=t.id WHERE t.league_id=$1 GROUP BY t.id ORDER BY t.name`,[leagueId,user.id]);return send(res,200,{teams:r.rows});}
+    if(req.method==='GET') {const r=await pool.query(`SELECT t.id,t.name,count(tm.user_id)::int AS coaches, bool_or(tm.user_id=$2) AS selected_by_me FROM fantahub.teams t LEFT JOIN fantahub.team_memberships tm ON tm.team_id=t.id WHERE t.league_id=$1 AND (EXISTS(SELECT 1 FROM fantahub.roster_entries re WHERE re.team_id=t.id) OR EXISTS(SELECT 1 FROM fantahub.team_memberships tm2 WHERE tm2.team_id=t.id)) GROUP BY t.id ORDER BY t.name`,[leagueId,user.id]);return send(res,200,{teams:r.rows});}
     if(req.method==='POST') {const role=await pool.query('SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);if(!['owner','admin'].includes(role.rows[0]?.role))return send(res,403,{error:'Solo un amministratore può creare o modificare le squadre.'});const name=String(body.name||'').trim();if(name.length<2||name.length>80)return send(res,400,{error:'Nome squadra non valido.'});try{const r=await pool.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) RETURNING id,name',[leagueId,name]);await pool.query('INSERT INTO fantahub.team_memberships(team_id,user_id) VALUES($1,$2)',[r.rows[0].id,user.id]);return send(res,201,{team:r.rows[0]});}catch(e){if(e.code==='23505')return send(res,409,{error:'Squadra già presente in questa lega.'});throw e;}}
   }
   const inviteList=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/invites$/i);
