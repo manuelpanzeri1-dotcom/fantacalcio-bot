@@ -3,15 +3,16 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
   const qa = selector => [...document.querySelectorAll(selector)];
   function openPlayerEditor(player) {
     const ownerTeamId = player.owner_team_id || player.team_id;
-    const loanOptions = '<option value="">Nessun prestito</option>' + teams
-      .filter(team => team.id !== ownerTeamId)
-      .map(team => '<option value="' + team.id + '" ' + (player.loan_to_team_id === team.id ? "selected" : "") + '>' + safeText(team.name) + '</option>').join("");
+    const rosterTeamId = player.team_id;
+    const loanFromOptions = '<option value="">Nessun prestito</option>' + teams
+      .filter(team => team.id !== rosterTeamId)
+      .map(team => '<option value="' + team.id + '" ' + (player.on_loan && ownerTeamId === team.id ? "selected" : "") + '>' + safeText(team.name) + '</option>').join("");
     q("#edit-title").textContent = "Modifica calciatore";
     q("#edit-content").innerHTML = '<form id="command-edit-player" class="grid"><div class="field"><label>Nome</label><input name="player" required value="' + safeText(player.player_name) + '"></div>' +
       '<div class="form-grid"><div class="field"><label>Ruolo</label><select name="role">' +
       ["P","D","C","A"].map(role => '<option value="' + role + '" ' + (player.role === role ? "selected" : "") + '>' + ({P:"Portiere",D:"Difensore",C:"Centrocampista",A:"Attaccante"}[role]) + '</option>').join("") +
       '</select></div><div class="field"><label>Prezzo</label><input name="price" type="number" min="0" step="1" required value="' + Number(player.purchase_price ?? 0) + '"></div></div>' +
-      '<div class="field"><label>Prestato a</label><select name="loanToTeamId" class="control">' + loanOptions + '</select><small class="muted">Il giocatore resta di proprietà della squadra originale ma viene conteggiato nella rosa che lo riceve.</small></div>' +
+      '<div class="field"><label>In prestito DA</label><select name="loanFromTeamId" class="control">' + loanFromOptions + '</select><small class="muted">Scegli la squadra proprietaria da cui arriva il calciatore. La squadra visualizzata è quella che lo riceve.</small></div>' +
       '<button class="btn primary">Salva modifiche</button><div class="status" id="command-edit-status"></div></form>';
     modalOpen("edit-modal");
     q("#command-edit-player").onsubmit = async event => {
@@ -20,7 +21,7 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
       try {
         await api("/api/teams/" + ownerTeamId + "/roster/" + player.id, methodBody("PUT", {
           player: fields.get("player"), role: fields.get("role"), price: Number(fields.get("price")),
-          loanToTeamId: fields.get("loanToTeamId") || null
+          loanFromTeamId: fields.get("loanFromTeamId") || null, rosterTeamId
         }));
         modalClose("edit-modal");
         await loadRoster();
