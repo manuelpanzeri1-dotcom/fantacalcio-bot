@@ -26,6 +26,30 @@ async function ensureInviteTable(){
   )`);
   await pool.query('CREATE INDEX IF NOT EXISTS league_invites_league_idx ON fantahub.league_invites(league_id)');
 }
+async function ensureSubscriptionTables(){
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.subscriptions (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    scope text NOT NULL CHECK(scope IN ('user','league')),
+    user_id uuid REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    league_id uuid REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
+    plan_code text NOT NULL CHECK(plan_code IN ('individual_premium','league_premium')),
+    status text NOT NULL DEFAULT 'inactive' CHECK(status IN ('inactive','active','past_due','cancelled','expired')),
+    starts_at timestamptz, ends_at timestamptz, provider text, provider_reference text,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    CHECK ((scope='user' AND user_id IS NOT NULL AND league_id IS NULL) OR (scope='league' AND league_id IS NOT NULL AND user_id IS NULL))
+  )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.plan_features (
+    plan_code text NOT NULL CHECK(plan_code IN ('free','individual_premium','league_premium')),
+    feature_code text NOT NULL,
+    enabled boolean NOT NULL DEFAULT true,
+    PRIMARY KEY(plan_code,feature_code)
+  )`);
+  await pool.query(`INSERT INTO fantahub.plan_features(plan_code,feature_code,enabled) VALUES
+    ('free','league_management',true),('free','basic_rosters',true),('free','basic_standings',true),
+    ('individual_premium','advanced_ai',true),('individual_premium','personal_analytics',true),('individual_premium','trade_advisor',true),
+    ('league_premium','advanced_ai',true),('league_premium','personal_analytics',true),('league_premium','trade_advisor',true),('league_premium','fantalegends',true),('league_premium','league_reports',true)
+    ON CONFLICT(plan_code,feature_code) DO NOTHING`);
+}
 
 const send = (res, status, data, headers = {}) => {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers });
@@ -175,5 +199,5 @@ async function route(req, res) {
   return send(res,404,{error:'Endpoint non trovato.'});
 }
 const server=http.createServer((req,res)=>{route(req,res).catch(err=>{console.error('FantaHub API error',err);send(res,500,{error:'Errore interno del server.'});});});
-if(pool){ensureInviteTable().then(()=>server.listen(PORT,()=>console.log(`FantaHub API in ascolto sulla porta ${PORT}`))).catch(err=>{console.error('Inizializzazione database non riuscita',err);process.exit(1);});}else{server.listen(PORT,()=>console.log(`FantaHub API in ascolto sulla porta ${PORT}`));}
+if(pool){Promise.all([ensureInviteTable(),ensureSubscriptionTables()]).then(()=>server.listen(PORT,()=>console.log(`FantaHub API in ascolto sulla porta ${PORT}`))).catch(err=>{console.error('Inizializzazione database non riuscita',err);process.exit(1);});}else{server.listen(PORT,()=>console.log(`FantaHub API in ascolto sulla porta ${PORT}`));}
 process.on('SIGTERM',async()=>{server.close();if(pool)await pool.end();});
