@@ -623,18 +623,31 @@ function parseImportWorkbook(workbook,kind){
   // Infer only unambiguous pairs (same name exactly twice, one positive and one zero).
   const duplicateGroups=new Map();
   rows.forEach(row=>{const key=norm(row.player);if(!duplicateGroups.has(key))duplicateGroups.set(key,[]);duplicateGroups.get(key).push(row);});
+  // Explicit roster corrections confirmed for Fantafulcho: these two players
+  // belong to the paid-price squad row, not to the zero-credit duplicate.
+  const confirmedRosterOwners={theate:'super barciolona',marcandalli:'cacca italiana fc'};
+  const excludedDuplicateRows=new Set();
   for(const [playerKey,group] of duplicateGroups){
    if(group.length!==2||group.some(row=>row.loanTo))continue;
+   const confirmedOwner=confirmedRosterOwners[playerKey];
+   if(confirmedOwner){
+    const ownerRow=group.find(row=>norm(row.team)===norm(confirmedOwner));
+    if(ownerRow){
+     group.filter(row=>row!==ownerRow).forEach(row=>excludedDuplicateRows.add(row));
+     continue;
+    }
+   }
    const owners=group.filter(row=>row.price!==null&&Number(row.price)>0),borrowers=group.filter(row=>row.price!==null&&Number(row.price)===0);
    if(owners.length===1&&borrowers.length===1&&owners[0].role===borrowers[0].role&&norm(owners[0].team)!==norm(borrowers[0].team)){
     owners[0].loanTo=borrowers[0].team;
     autoLoansCount++;
    }
   }
-  // Keep the borrower copy out of storage: the owner's single player record is
-  // returned by the API in the recipient's effective squad.
+  // Remove only the duplicate borrower rows. Confirmed roster ownership takes
+  // precedence over automatic loan inference, so Theate and Marcandalli stay
+  // with their correct squads and are never silently moved by a 0-credit row.
   const loanedCopies=new Set(rows.filter(r=>r.loanTo).map(r=>norm(r.loanTo)+'|'+norm(r.player)));
-  rows=rows.filter(r=>!loanedCopies.has(norm(r.team)+'|'+norm(r.player)));
+  rows=rows.filter(r=>!excludedDuplicateRows.has(r)&&!loanedCopies.has(norm(r.team)+'|'+norm(r.player)));
   rows=rows.map(r=>({...r,price:r.price===null?null:Math.round(Number(r.price)),loanTo:String(r.loanTo||'').trim()}));
   sheetUsed=sheetName+(rows.some(r=>r.loanTo)?' + Prestiti':'');
   if(!rows.length)throw new Error('Non riconosco giocatori validi. Controlla il foglio ROSE, i ruoli e i prezzi.');
