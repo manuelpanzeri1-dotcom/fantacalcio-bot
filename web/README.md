@@ -12,7 +12,7 @@ Piattaforma web multi-lega per gestire un campionato di fantacalcio. Il bot What
 - Calendario diviso per giornata, filtro giornata, inserimento partite, modifica risultati e cancellazione.
 - Mercato con acquisti, scambi, svincoli e plusvalenze; le operazioni che modificano la rosa aggiornano i dati condivisi.
 - Centro analisi con strumenti equivalenti alle funzioni statistiche del bot: classifica, rose, calendario, ultimi risultati, attacco, difesa, forma, confronto, giornata e stato della lega.
-- Gestione squadre, rinomina, inviti e importazione di file XLSX/XLS/CSV.
+- Gestione squadre, rinomina, stemma emoji e colori principali/secondari salvati nel database, inviti e importazione di file XLSX/XLS/CSV.
 - Interfaccia responsive, con navigazione ottimizzata per telefono.
 
 ## Dati e permessi
@@ -38,9 +38,21 @@ Variabili opzionali: `PORT`, `FANTAHUB_PORT`, `FANTAHUB_APP_ORIGIN`, `NODE_ENV=p
 
 Il workflow GitHub Actions `FantaHub Web Check` controlla la sintassi JavaScript del backend e del frontend e la presenza dello schema.
 
+## Funzioni e limiti prima della pubblicazione
+
+- La personalizzazione delle squadre salva simbolo e due colori nel database; non è ancora un sistema di upload di stemmi o kit grafici.
+- La pagina Legends resta una presentazione: missioni, XP, trofei e Coach AI non sono ancora funzioni attive.
+- I piani Premium e i pagamenti non sono attivi; non sono presenti prezzi ufficiali né addebiti.
+- L'importazione delle rose valida tutte le righe prima della sostituzione, rifiuta duplicati e registra le righe rimosse/aggiunte nello storico delle modifiche.
+
 ## Limiti da completare prima di una beta pubblica
 
 - Test end-to-end con database PostgreSQL reale e account di più leghe.
+- Verifica del flusso di importazione rose su un database di prova, inclusi rollback, duplicati e storico modifiche.
+- Verifica dei permessi con account membro e amministratore su tutte le API di scrittura.
+- Configurazione e test di verifica email, recupero password e procedura di cancellazione account.
+- Backup automatici PostgreSQL e prova documentata di ripristino.
+- Informativa privacy, termini di servizio, contatti del titolare e procedure GDPR prima dell'apertura pubblica.
 - Importazione batch realmente atomica per più file in un'unica operazione.
 - Gestione ruoli amministratore da interfaccia e storico/audit completo di ogni modifica.
 - Backup e ripristino, verifica email, recupero password, privacy policy e termini.
