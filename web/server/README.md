@@ -13,7 +13,7 @@ Variabili: `FANTAHUB_DATABASE_URL`, `PORT` o `FANTAHUB_PORT`, `FANTAHUB_APP_ORIG
 
 ## API principali
 - Account: `POST /api/register`, `POST /api/login`, `POST /api/logout`, `GET /api/me`.
-- Leghe: `GET/POST /api/leagues`, inviti con `/api/leagues/:id/invites`.
+- Leghe: `GET/POST /api/leagues`, inviti con `/api/leagues/:id/invites`; membri e ruoli con `GET /api/leagues/:id/members` e `PATCH /api/leagues/:id/members/:userId` (solo owner può assegnare admin).
 - Squadre: `GET/POST /api/leagues/:id/teams`, rinomina con `PATCH /api/teams/:id`.
 - Rose: `GET/POST /api/teams/:id/roster`, modifica con `PUT /api/teams/:id/roster/:entryId`, eliminazione con `DELETE` sullo stesso percorso; storico con `GET /api/leagues/:id/roster-history`.
 - Classifica: `GET/PUT /api/leagues/:id/standings`. Le correzioni manuali creano snapshot.
