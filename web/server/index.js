@@ -173,20 +173,28 @@ async function route(req, res) {
     try{
       await client.query('BEGIN');
       if(kind==='rosters'){
-        const clean=[];
-        for(const row of rows){
-          const team=String(row.team||'').trim(),player=String(row.player||'').trim(),role=String(row.role||'').trim().toUpperCase();
+        const clean=[],seen=new Set();
+        for(let i=0;i<rows.length;i++){
+          const row=rows[i]||{},team=String(row.team||'').trim(),player=String(row.player||'').trim(),role=String(row.role||'').trim().toUpperCase();
+          if(!team&&!player&&!role&&(row.price===''||row.price==null))continue;
+          if(!team||!player||team.length>80||player.length>100||!['P','D','C','A'].includes(role)||player.toLowerCase()==='totale')throw new Error('Riga '+(i+1)+': squadra, calciatore o ruolo non valido. Nessun dato è stato modificato.');
           const rawPrice=row.price===''||row.price==null?null:Number(row.price);
-          if(!team||!player||!['P','D','C','A'].includes(role)||player.toLowerCase()==='totale')continue;
-          if(rawPrice!==null&&(!Number.isFinite(rawPrice)||rawPrice<0||rawPrice>100000))continue;
-          const price=rawPrice===null?null:Math.round(rawPrice);
-          clean.push({team,player,role,price});
+          if(rawPrice!==null&&(!Number.isInteger(rawPrice)||rawPrice<0||rawPrice>100000))throw new Error('Riga '+(i+1)+': il prezzo deve essere un numero intero tra 0 e 100.000.');
+          const key=team.toLocaleLowerCase('it')+'|'+player.toLocaleLowerCase('it');
+          if(seen.has(key))throw new Error('Riga '+(i+1)+': '+player+' è ripetuto nella squadra '+team+'.');
+          seen.add(key);clean.push({team,player,role,price:rawPrice});
         }
         if(!clean.length)throw new Error('Non ci sono giocatori validi da importare.');
+        await client.query(`INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by)
+          SELECT $1,t.id,re.id,re.player_name,'delete',jsonb_build_object('role',re.role,'purchase_price',re.purchase_price),NULL,$2
+          FROM fantahub.roster_entries re JOIN fantahub.teams t ON t.id=re.team_id WHERE t.league_id=$1`,[leagueId,user.id]);
         await client.query('DELETE FROM fantahub.roster_entries re USING fantahub.teams t WHERE re.team_id=t.id AND t.league_id=$1',[leagueId]);
+        const teamIds=new Map();
         for(const row of clean){
-          const tr=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,row.team]);
-          await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) ON CONFLICT(team_id,player_name) DO UPDATE SET role=EXCLUDED.role,purchase_price=EXCLUDED.purchase_price',[tr.rows[0].id,row.player,row.role,row.price]);
+          let teamId=teamIds.get(row.team);
+          if(!teamId){const tr=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,row.team]);teamId=tr.rows[0].id;teamIds.set(row.team,teamId);}
+          const inserted=await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,$2,$3,$4) RETURNING id,player_name,role,purchase_price',[teamId,row.player,row.role,row.price]);
+          await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,teamId,inserted.rows[0].id,row.player,JSON.stringify(inserted.rows[0]),user.id]);
           saved++;
         }
       } else if(kind==='standings'){
