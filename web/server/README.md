@@ -30,3 +30,6 @@ Ogni lettura richiede membership alla lega. Import, modifiche alle rose, calenda
 L'importazione batch atomica è implementata ma deve essere verificata con PostgreSQL reale, inclusi rollback e file combinati. Prima di una beta pubblica servono test end-to-end, backup/ripristino, verifica email e recupero password, monitoraggio, privacy policy e termini. Le integrazioni AI e pagamenti sono implementate ma richiedono chiavi e configurazione esterna prima dell'attivazione. I piani proposti sono €2,99/mese Individuale, €5,99/mese Lega e €1,49 per partecipante/mese Complete. Complete include entrambi i piani e aggiorna la quantità dell'abbonamento in base ai membri effettivi della lega. Le funzioni di analisi sono basate sui dati importati o inseriti: non è collegata una fonte live per infortuni e probabili formazioni.
 
 Non usare il database del bot WhatsApp e non inserire credenziali Leghe.it.
+
+
+Codici regalo Premium: configurare `FANTAHUB_ADMIN_EMAILS` con le email autorizzate. API amministrazione `GET/POST /api/premium-codes`, revoca `DELETE /api/premium-codes/:id`; riscatto utente `POST /api/premium-codes/redeem`. I codici sono hashati, monouso per account, multi-riscatto fino al limite impostato e concedono il piano completo per la durata configurata senza Stripe.
