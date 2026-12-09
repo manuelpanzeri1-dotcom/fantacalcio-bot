@@ -20,12 +20,13 @@ Variabili: `FANTAHUB_DATABASE_URL`, `PORT` o `FANTAHUB_PORT`, `FANTAHUB_APP_ORIG
 - Calendario: `GET /api/leagues/:id/calendar`, nuova partita con `POST /api/leagues/:id/matches`, modifica risultato con `PATCH /api/matches/:id`, eliminazione con `DELETE`.
 - Mercato: `GET/POST /api/leagues/:id/transactions`; importazione multipla con `POST /api/leagues/:id/transactions/batch`. Scambi, acquisti, svincoli e plusvalenze aggiornano la rosa e il registro audit nella stessa transazione.
 - Import: `POST /api/leagues/:id/import` per un singolo file; `POST /api/leagues/:id/import/batch` per 1-4 file in un'unica transazione atomica. Se una categoria fallisce, l'intero pacchetto viene annullato.
+- Legends: `GET /api/leagues/:id/legends` calcola missioni idempotenti e restituisce XP, trofei e classifica; `POST /api/leagues/:id/legends/profile` salva il soprannome personale.
 - Stato servizio e database: `GET /api/health` (risponde 503 se PostgreSQL manca o non è raggiungibile).
 
 ## Permessi e sicurezza
 Ogni lettura richiede membership alla lega. Import, modifiche alle rose, calendario, classifica e mercato sono riservati a owner/admin e verificati lato server. Le modifiche manuali alle rose sono registrate in `fantahub.roster_changes`. Le query usano parametri PostgreSQL; password derivate con scrypt e salt casuale; sessioni casuali con solo hash memorizzato; cookie HttpOnly, SameSite=Lax e Secure in produzione. Le richieste di scrittura con sessione in produzione richiedono un header Origin verificabile.
 
 ## Limiti prima di una beta pubblica
-L'importazione batch atomica è implementata ma deve essere verificata con PostgreSQL reale, inclusi rollback e file combinati. Prima di una beta pubblica servono test end-to-end, backup/ripristino, verifica email e recupero password, monitoraggio, privacy policy e termini. Non è collegato un provider AI o di pagamento. Le funzioni Premium e Legends non sono acquistabili. Le funzioni di analisi statistiche sono basate sui dati importati o inseriti: non è ancora collegato un provider AI o una fonte live per infortuni e probabili formazioni.
+L'importazione batch atomica è implementata ma deve essere verificata con PostgreSQL reale, inclusi rollback e file combinati. Prima di una beta pubblica servono test end-to-end, backup/ripristino, verifica email e recupero password, monitoraggio, privacy policy e termini. Non è collegato un provider AI o di pagamento. Legends Beta include tre missioni calcolate dai dati importati; report avanzati, rivalità, eventi speciali e Coach AI non sono attivi. Le funzioni Premium e i pagamenti non sono acquistabili. Le funzioni di analisi statistiche sono basate sui dati importati o inseriti: non è ancora collegato un provider AI o una fonte live per infortuni e probabili formazioni.
 
 Non usare il database del bot WhatsApp e non inserire credenziali Leghe.it.
