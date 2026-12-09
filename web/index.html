@@ -245,7 +245,7 @@ $('#files').addEventListener('change',async e=>{
       team:['squadra','nomesquadra','team','teams','fantasquadra','squadrafantacalcio','nomeclub','club'],
       position:['posizione','pos','rank','classifica','posto','position','posizionefinale'],
       points:['punti','pt','punticlassifica','points','puntitotali','puntilega','punticampionato'],
-      fantasy:['fantapunti','fantascore','puntifatti','fanta punti','fp','fpt','totaleff','fantasy points'],
+      fantasy:['fantapunti','fantascore','puntifatti','fanta punti','fp','fpt','pttotali','puntitotali','totaleff','fantasy points'],
       matchday:['giornata','giorn','matchday','turno','numgiornata','ngiornata','giornat numero','giornata n'],
       home:['squadracasa','squadradicasa','squadraincasa','casa','incasa','hometeam','home','squadra1','teamcasa','squadrahome','squadraospitante'],
       away:['squadraospite','squadrafuori','squadratrasferta','squadraditrasferta','trasferta','fuoricasa','awayteam','away','squadra2','teamtrasferta'],
@@ -257,30 +257,59 @@ $('#files').addEventListener('change',async e=>{
     const findCol=(header,key)=>{const hs=header.map(x=>norm(x));return hs.findIndex(h=>aliases[key].some(a=>h===norm(a)||h.startsWith(norm(a))));};
     const asText=v=>String(v??'').trim();
     let parsed=[],recognizedSheet='';
-    for(const sh of sheets){
-      const matrix=sh.matrix;if(!matrix.length)continue;
-      for(let hr=0;hr<Math.min(matrix.length,20);hr++){
-        const header=matrix[hr]||[];
-        if(kind==='standings'){
-          const ti=findCol(header,'team'),pi=findCol(header,'position'),pt=findCol(header,'points'),fi=findCol(header,'fantasy');
-          if(ti<0||pi<0||pt<0)continue;
-          const candidate=matrix.slice(hr+1).map(r=>({team:asText(r[ti]),position:parseNumber(r[pi]),points:parseNumber(r[pt]),fantasyPoints:fi>=0?(parseNumber(r[fi])??0):0})).filter(r=>r.team&&r.team.toLowerCase()!=='totale'&&Number.isInteger(r.position)&&r.position>0&&r.points!==null);
-          if(candidate.length){parsed=candidate;recognizedSheet=sh.name;break;}
-        }else{
-          const mi=findCol(header,'matchday'),hi=findCol(header,'home'),ai=findCol(header,'away'),hsi=findCol(header,'homeScore'),asi=findCol(header,'awayScore'),ri=findCol(header,'result');
-          if(mi<0||hi<0||ai<0)continue;
-          const candidate=matrix.slice(hr+1).map(r=>{
-            let homeScore=hsi>=0?parseNumber(r[hsi]):null,awayScore=asi>=0?parseNumber(r[asi]):null;
-            if((homeScore===null||awayScore===null)&&ri>=0){const m=asText(r[ri]).match(/(\d+(?:[.,]\d+)?)\s*[-:]\s*(\d+(?:[.,]\d+)?)/);if(m){homeScore=parseNumber(m[1]);awayScore=parseNumber(m[2]);}}
-            return{matchday:parseNumber(r[mi]),home:asText(r[hi]),away:asText(r[ai]),homeScore,awayScore};
-          }).filter(r=>Number.isInteger(r.matchday)&&r.matchday>0&&r.home&&r.away&&(kind!=='results'||(r.homeScore!==null&&r.awayScore!==null)));
-          if(candidate.length){parsed=candidate;recognizedSheet=sh.name;break;}
+    if(kind==='calendar'||kind==='results'){
+      // Native Leghe.it export: two matchday blocks per row group, each block spans five columns.
+      for(const sh of sheets){
+        const matrix=sh.matrix;if(!matrix.length)continue;
+        for(let r=0;r<matrix.length;r++){
+          for(const base of [0,6]){
+            const heading=asText(matrix[r]?.[base]);
+            const md=heading.match(/(\d+)\s*[ª°º]?\s*giornata\s+lega/i);
+            if(!md)continue;
+            const matchday=Number(md[1]);
+            for(let rr=r+1;rr<matrix.length;rr++){
+              const next=asText(matrix[rr]?.[base]);
+              if(/\d+\s*[ª°º]?\s*giornata\s+lega/i.test(next))break;
+              const home=asText(matrix[rr]?.[base]),away=asText(matrix[rr]?.[base+3]);
+              if(!home||!away||home.toLowerCase()==='totale'||away.toLowerCase()==='totale')continue;
+              const rawScore=asText(matrix[rr]?.[base+4]);
+              let homeScore=null,awayScore=null;
+              const score=rawScore.match(/^(\d+)\s*[-:]\s*(\d+)$/);
+              if(score){homeScore=Number(score[1]);awayScore=Number(score[2]);}
+              if(kind==='results'&&(homeScore===null||awayScore===null))continue;
+              parsed.push({matchday,home,away,homeScore,awayScore});
+            }
+          }
         }
+        if(parsed.length){recognizedSheet=sh.name;break;}
       }
-      if(parsed.length)break;
+    }
+    if(!parsed.length){
+      for(const sh of sheets){
+        const matrix=sh.matrix;if(!matrix.length)continue;
+        for(let hr=0;hr<Math.min(matrix.length,30);hr++){
+          const header=matrix[hr]||[];
+          if(kind==='standings'){
+            const ti=findCol(header,'team'),pi=findCol(header,'position'),pt=findCol(header,'points'),fi=findCol(header,'fantasy');
+            if(ti<0||pi<0||pt<0)continue;
+            const candidate=matrix.slice(hr+1).map(r=>({team:asText(r[ti]),position:parseNumber(r[pi]),points:parseNumber(r[pt]),fantasyPoints:fi>=0?(parseNumber(r[fi])??0):0})).filter(r=>r.team&&r.team.toLowerCase()!=='totale'&&Number.isInteger(r.position)&&r.position>0&&r.points!==null);
+            if(candidate.length){parsed=candidate;recognizedSheet=sh.name;break;}
+          }else{
+            const mi=findCol(header,'matchday'),hi=findCol(header,'home'),ai=findCol(header,'away'),hsi=findCol(header,'homeScore'),asi=findCol(header,'awayScore'),ri=findCol(header,'result');
+            if(mi<0||hi<0||ai<0)continue;
+            const candidate=matrix.slice(hr+1).map(r=>{
+              let homeScore=hsi>=0?parseNumber(r[hsi]):null,awayScore=asi>=0?parseNumber(r[asi]):null;
+              if((homeScore===null||awayScore===null)&&ri>=0){const m=asText(r[ri]).match(/(\d+(?:[.,]\d+)?)\s*[-:]\s*(\d+(?:[.,]\d+)?)/);if(m){homeScore=parseNumber(m[1]);awayScore=parseNumber(m[2]);}}
+              return{matchday:parseNumber(r[mi]),home:asText(r[hi]),away:asText(r[ai]),homeScore,awayScore};
+            }).filter(r=>Number.isInteger(r.matchday)&&r.matchday>0&&r.home&&r.away&&(kind!=='results'||(r.homeScore!==null&&r.awayScore!==null)));
+            if(candidate.length){parsed=candidate;recognizedSheet=sh.name;break;}
+          }
+        }
+        if(parsed.length)break;
+      }
     }
     rows=parsed;
-    if(!rows.length)throw new Error(kind==='standings'?'Non trovo una tabella classifica valida. Controlla che il foglio contenga intestazioni per posizione, squadra e punti.':'Non trovo un calendario valido. Servono giornata, squadra in casa e squadra ospite'+(kind==='results'?', più il risultato (es. 2-1).':'.'));
+    if(!rows.length)throw new Error(kind==='standings'?'Non trovo una tabella classifica valida. Controlla che il foglio contenga posizione, squadra e punti.':'Non trovo un calendario valido. Servono giornata, squadra in casa e squadra ospite'+(kind==='results'?', più il risultato (es. 2-1).':'.'));
     const summary=kind==='standings'?'squadre in classifica':'partite';
     if(!confirm('Riconosciuti '+rows.length+' '+summary+' nel foglio "'+recognizedSheet+'".\nControlla il tipo di importazione e conferma per aggiornare la lega.'))return;
   }
