@@ -14,7 +14,7 @@
 <body><div class="app">
 <header class="top"><div class="brand"><div class="ball">⚽</div>Fanta<em>Hub</em></div><nav class="nav"><button class="active" data-page="dashboard">⌂ Dashboard</button><button data-page="league">🏆 La mia lega</button><button data-page="rose">👥 Rose</button><button data-page="calendar">▦ Calendario</button><button data-page="trades">⇄ Scambi</button><button data-page="ai">✦ AI Coach</button></nav><button class="account" id="account-btn">Accedi / Registrati</button></header>
 <div class="layout"><aside class="side">
-<section class="card"><b>🏆 La tua lega</b><div class="field"><label>LEGA</label><select id="league"><option>La mia lega (demo)</option><option>Fantalega Amici (demo)</option><option>＋ Aggiungi una lega</option></select></div><div class="field"><label>STAGIONE</label><select id="season"><option>2026/27</option><option>2025/26</option></select></div><div class="field"><label>LA TUA SQUADRA</label><select id="team"><option>La mia squadra</option><option>Seleziona squadra…</option></select></div></section>
+<section class="card"><b>🏆 La tua lega</b><div class="field"><label>LEGA</label><select id="league"><option>La mia lega (demo)</option><option>Fantalega Amici (demo)</option><option>＋ Aggiungi una lega</option></select></div><div class="field"><label>STAGIONE</label><select id="season"><option>2026/27</option><option>2025/26</option></select></div><div class="field"><label>LA TUA SQUADRA</label><select id="team"><option>La mia squadra</option><option>Seleziona squadra…</option></select></div><div style="display:flex;gap:8px;margin-top:12px"><button class="btn secondary" id="new-league" type="button">＋ Crea lega</button><button class="btn secondary" id="new-team" type="button">＋ Crea squadra</button></div><div id="account-status" class="notice">Accedi per salvare i tuoi dati online.</div></section>
 <section class="card upload"><div class="cloud">⇧</div><b>Importa i tuoi dati</b><p class="muted" style="font-size:13px">Carica i file Excel o CSV della tua lega per personalizzare la dashboard.</p><button class="btn primary" onclick="document.querySelector('#files').click()">Carica file</button><input id="files" type="file" accept=".xlsx,.xls,.csv" multiple hidden><div class="notice">Supportati: XLSX, XLS, CSV</div><div id="import-status" class="status">Nessun file caricato.</div></section>
 <section class="card premium"><strong>♛ FantaHub Premium</strong><p class="muted" style="font-size:13px">In futuro: più analisi AI, report avanzati e strumenti esclusivi. La versione base resterà gratuita.</p><span class="notice">Piano non ancora attivo</span></section>
 </aside>
@@ -27,6 +27,19 @@
 <div class="panel"><div class="head"><h2>👥 La tua rosa</h2><span class="muted">Esempio per ruolo</span></div><div class="rolegrid"><div class="role"><h3>PORTIERI</h3><p>Portiere 1</p><p>Portiere 2</p></div><div class="role"><h3>DIFENSORI</h3><p>Difensore 1</p><p>Difensore 2</p><p>Difensore 3</p></div><div class="role"><h3>CENTROCAMPISTI</h3><p>Centrocampista 1</p><p>Centrocampista 2</p><p>Centrocampista 3</p></div><div class="role"><h3>ATTACCANTI</h3><p>Attaccante 1</p><p>Attaccante 2</p></div></div></div>
 <div class="panel ai"><div class="head"><h2>✦ Fanta AI Coach</h2><span class="muted">In arrivo</span></div><p>Formazione consigliata, analisi avversari, stato dei giocatori e strategie di scambio in un unico spazio.</p><button class="btn" onclick="showPage('ai')">Scopri l'AI Coach →</button></div></section></div>
 </main></div><footer class="footer">FantaHub · Il tuo fantacalcio, finalmente in ordine · Versione prototipo, gratuita</footer></div>
+<div id="auth-modal" style="display:none;position:fixed;inset:0;z-index:1000;background:#020916dd;place-items:center;padding:18px">
+ <section class="panel" style="width:min(440px,100%);box-shadow:0 20px 70px #0009">
+  <div class="head"><h2>Accedi a FantaHub</h2><button class="btn secondary" id="auth-close" type="button" aria-label="Chiudi">✕</button></div>
+  <div style="display:flex;gap:8px;margin:12px 0"><button class="btn secondary" id="login-tab" type="button">Accedi</button><button class="btn secondary" id="register-tab" type="button">Registrati</button></div>
+  <form id="auth-form">
+   <div id="name-wrap" class="field" style="display:none"><label for="auth-name">Nome</label><input id="auth-name" autocomplete="name" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:#0d1b31;color:var(--txt)"></div>
+   <div class="field"><label for="auth-email">Email</label><input id="auth-email" type="email" required autocomplete="email" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:#0d1b31;color:var(--txt)"></div>
+   <div class="field"><label for="auth-password">Password</label><input id="auth-password" type="password" required minlength="8" autocomplete="current-password" style="width:100%;padding:11px;border-radius:9px;border:1px solid var(--line);background:#0d1b31;color:var(--txt)"></div>
+   <button class="btn primary" id="auth-submit" type="submit" style="width:100%;margin-top:16px">Accedi</button>
+   <p id="auth-message" class="status" role="status"></p>
+  </form>
+ </section>
+</div>
 <script>
 const pageContent=document.querySelector('#page-content');
 const templates={
