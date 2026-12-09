@@ -232,11 +232,14 @@ $('#files').addEventListener('change',async e=>{
    }
   }
   if(!valid.length)throw new Error('Non riconosco il formato del file. Il foglio deve contenere una rosa per squadra oppure le colonne Squadra, Giocatore e Ruolo.');
+  const zeroCreditPlayers=valid.filter(r=>r.price!==null&&r.price!==''&&Number(r.price)===0);
+  valid=valid.filter(r=>!(r.price!==null&&r.price!==''&&Number(r.price)===0));
+  if(!valid.length)throw new Error('Tutti i giocatori riconosciuti hanno costo pari a 0: non c’è nulla da importare.');
   const teamCount=new Set(valid.map(r=>r.team)).size;
-  if(!confirm('Ho riconosciuto '+valid.length+' giocatori per '+teamCount+' squadre nel foglio "'+wb.SheetNames[0]+'". Importarli nella lega selezionata?'))return;
+  if(!confirm('Ho riconosciuto '+valid.length+' giocatori per '+teamCount+' squadre nel foglio "'+wb.SheetNames[0]+'".\\n\\nEsclusi '+zeroCreditPlayers.length+' giocatori con costo 0 (prestiti o righe errate): non verranno importati né conteggiati.\\n\\nImportare?'))return;
   const result=await api('/api/leagues/'+selectedLeague+'/import',{method:'POST',body:JSON.stringify({kind:'rosters',rows:valid})});
   await loadTeams();
-  status.textContent='Importazione completata: '+result.saved+' giocatori salvati per '+teamCount+' squadre. Ora scegli la tua squadra dal menu "La tua squadra".';
+  status.textContent='Importazione completata: '+result.saved+' giocatori salvati per '+teamCount+' squadre. Esclusi '+zeroCreditPlayers.length+' giocatori a 0 crediti. Ora scegli la tua squadra dal menu "La tua squadra".';
   $('#team').focus();
  }catch(err){status.textContent='Importazione non riuscita: '+err.message;}
  e.target.value='';
