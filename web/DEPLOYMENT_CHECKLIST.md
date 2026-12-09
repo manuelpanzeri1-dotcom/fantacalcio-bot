@@ -4,6 +4,7 @@ Questa checklist è il passaggio finale di configurazione. Il codice non contien
 
 ## Promozione di lancio
 - Impostare `FANTAHUB_FREE_LAUNCH=true` su Render per aprire la promozione.
+- Impostare `FANTAHUB_ADMIN_EMAILS` con l'email esatta dell'account che gestirà i codici regalo Premium. Separare più indirizzi con virgole.
 - Solo gli account creati mentre la variabile è `true` ricevono accesso completo gratuito per 12 mesi dalla registrazione. Gli account già esistenti non vengono inclusi retroattivamente.
 - Ogni account ha una scadenza personale salvata in `fantahub.users.launch_access_until`; alla scadenza non viene creato alcun abbonamento e non parte alcun addebito.
 - Quando si decide di chiudere le iscrizioni promozionali, impostare `FANTAHUB_FREE_LAUNCH=false`. Gli account già ammessi mantengono l'accesso fino alla propria scadenza.
@@ -37,3 +38,5 @@ Configurare gli eventi:
 
 ## Prezzi proposti
 I default nel codice sono €2,99/mese Individuale, €5,99/mese Lega e €1,49 per partecipante/mese Complete. Complete combina i due piani: tutti i membri ricevono Individual Premium anche nelle altre leghe, mentre gli strumenti condivisi restano attivi nella lega pagante. La quantità Stripe viene aggiornata al variare dei membri. Sono proposte iniziali da approvare, non un listino definitivo.
+
+- Testare creazione, riscatto, limite utilizzi, doppio riscatto e revoca dei codici regalo Premium.
