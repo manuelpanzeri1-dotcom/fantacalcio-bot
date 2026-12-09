@@ -53,6 +53,9 @@ try{
   assert.equal(pageResponse.status,200,'Frontend must load');
   const pageHtml=await pageResponse.text();
   assert.ok(pageHtml.includes('/command-center.js')&&pageHtml.includes('/command-center.css'),'Frontend must include the Command Center assets');
+  assert.ok(pageHtml.includes('id="fantahub-contrast-fix"'),'Frontend must load the final high-contrast theme overrides');
+  assert.ok(pageHtml.includes('#team-cell b')||pageHtml.includes('.team-cell b'),'Theme must explicitly style team names for contrast');
+  assert.ok(pageHtml.includes('.roster-player-main strong')&&pageHtml.includes('.calendar-team strong'),'Theme must explicitly style roster and calendar player/team names');
   const commandResponse=await fetch(origin+'/command-center.js');
   assert.equal(commandResponse.status,200,'Command Center JavaScript asset must be served');
   const commandSource=await commandResponse.text();
