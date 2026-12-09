@@ -378,6 +378,8 @@ function limited(key, max = 12) {
 async function route(req, res) {
   const url = new URL(req.url, 'http://localhost');
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) { try { const html=await readFile(new URL('../index.html',import.meta.url)); res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'}); return res.end(html); } catch { return send(res,500,{error:'Frontend non disponibile.'}); } }
+  if(req.method==='GET'&&url.pathname==='/command-center.js'){try{const asset=await readFile(new URL('../command-center.js',import.meta.url));res.writeHead(200,{'content-type':'text/javascript; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(asset);}catch{return send(res,404,{error:'Risorsa non trovata.'});}}
+  if(req.method==='GET'&&url.pathname==='/command-center.css'){try{const asset=await readFile(new URL('../command-center.css',import.meta.url));res.writeHead(200,{'content-type':'text/css; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(asset);}catch{return send(res,404,{error:'Risorsa non trovata.'});}}
   if(req.method==='POST'&&url.pathname==='/api/webhooks/stripe'){
     if(!pool||!stripeWebhookSecret())return send(res,503,{error:'Webhook pagamenti non configurato.'});
     let raw;try{raw=await readRaw(req);}catch{return send(res,413,{error:'Evento troppo grande.'});}
