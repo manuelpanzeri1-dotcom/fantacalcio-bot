@@ -41,22 +41,156 @@
  </section>
 </div>
 <script>
-const pageContent=document.querySelector('#page-content');
-const templates={
-overview:pageContent.innerHTML,
-standings:'<section class="panel"><h2>🏆 Classifica completa</h2><div class="empty">Qui vedrai la classifica completa della lega, i punti, la differenza reti e l’andamento delle squadre dopo aver importato i tuoi dati.</div></section>',
-calendar:'<section class="panel"><h2>▦ Calendario e risultati</h2><div class="empty">Tutte le giornate, gli scontri diretti, i risultati e i fantapunti della tua lega.</div></section>',
-rose:'<section class="panel"><h2>👥 La mia rosa</h2><div class="empty">Rosa divisa per ruolo, quotazioni, prezzo d’acquisto, crediti e storico dei movimenti.</div></section>',
-trades:'<section class="panel"><h2>⇄ Mercato e scambi</h2><div class="empty">Registra trattative, crediti, plusvalenze e confronta la convenienza degli scambi.</div></section>',
-ai:'<section class="panel"><h2>✦ AI Coach</h2><div class="empty">Analisi formazione, titolarità, indisponibili, avversari, modificatore difesa e suggerimenti personalizzati. L’AI userà i dati della tua lega.</div></section>',
-league:'<section class="panel"><h2>🏆 La tua lega</h2><div class="empty">Gestione partecipanti, più squadre, allenatori collegati, impostazioni e importazioni.</div></section>'
+const $ = (s) => document.querySelector(s);
+const pageContent = $('#page-content');
+const api = async (path, options={}) => {
+  const r = await fetch(path,{credentials:'same-origin',headers:{'content-type':'application/json'},...options});
+  const d = await r.json().catch(()=>({error:'Risposta server non valida.'}));
+  if(!r.ok) throw new Error(d.error||'Errore server');
+  return d;
 };
-function showPage(name){pageContent.innerHTML=templates[name]||templates.overview;document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));}
+let currentUser=null, authMode='login', selectedLeague='', currentRole='member', activeInviteId='';
+const modal=$('#auth-modal');
+const templates={
+ overview:pageContent.innerHTML,
+ standings:'<section class="panel"><h2>🏆 Classifica completa</h2><div class="empty">La classifica apparirà qui quando importerai i dati della lega.</div></section>',
+ calendar:'<section class="panel"><h2>▦ Calendario e risultati</h2><div class="empty">Qui appariranno giornate, scontri diretti e risultati importati.</div></section>',
+ rose:'<section class="panel"><h2>👥 La mia rosa</h2><div class="empty">Seleziona la tua squadra per visualizzare i giocatori.</div></section>',
+ trades:'<section class="panel"><h2>⇄ Mercato e scambi</h2><div class="empty">Qui potrai registrare trattative, crediti e plusvalenze.</div></section>',
+ ai:'<section class="panel"><h2>✦ AI Coach</h2><div class="empty">Qui arriveranno analisi formazione, titolarità, indisponibili e consigli sugli scambi.</div></section>',
+ league:'<section class="panel"><h2>🏆 La tua lega</h2><div class="empty">Gestione partecipanti, squadre, inviti e importazioni.</div></section>'
+};
+function showPage(name){
+ pageContent.innerHTML=templates[name]||templates.overview;
+ document.querySelectorAll('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===name));
+ document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===name));
+ if(name==='rose') loadRoster();
+}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
 document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.view)));
-document.querySelector('#files').addEventListener('change',async e=>{
+function openAuth(){modal.style.display='grid';}
+function authTab(mode){
+ authMode=mode;
+ $('#name-wrap').style.display=mode==='register'?'block':'none';
+ $('#auth-name').required=mode==='register';
+ $('#auth-submit').textContent=mode==='register'?'Crea account':'Accedi';
+ $('#login-tab').classList.toggle('active',mode==='login');
+ $('#register-tab').classList.toggle('active',mode==='register');
+}
+async function loadTeams(){
+ const select=$('#team');select.innerHTML='';
+ if(!selectedLeague){select.add(new Option('Seleziona prima una lega',''));return;}
+ const d=await api('/api/leagues/'+selectedLeague+'/teams');
+ select.add(new Option('Seleziona la tua squadra…',''));
+ let mine='';
+ d.teams.forEach(t=>{select.add(new Option(t.name+(t.coaches?' · '+t.coaches+' partecipanti':''),t.id));if(t.selected_by_me)mine=t.id;});
+ if(mine)select.value=mine;
+ if(!d.teams.length)select.options[0].text='Nessuna squadra importata: carica il file delle rose';
+}
+async function loadLeagues(preferredId=''){
+ const d=await api('/api/leagues'),select=$('#league');select.innerHTML='';
+ d.leagues.forEach(l=>select.add(new Option(l.name+' · '+l.season,l.id)));
+ if(!d.leagues.length){select.add(new Option('Nessuna lega: creane una',''));selectedLeague='';currentRole='member';}
+ else{selectedLeague=d.leagues.some(l=>l.id===preferredId)?preferredId:d.leagues[0].id;select.value=selectedLeague;currentRole=d.leagues.find(l=>l.id===selectedLeague)?.role||'member';}
+ const current=d.leagues.find(l=>l.id===selectedLeague);
+ const season=$('#season');if(current){if(![...season.options].some(o=>o.value===current.season))season.add(new Option(current.season,current.season));season.value=current.season;}
+ updateAdminUI();await loadTeams();
+}
+function updateAdminUI(){
+ const admin=['owner','admin'].includes(currentRole);
+ $('#invite-tools').style.display=admin?'block':'none';
+ $('.upload').style.display=admin?'block':'none';
+ $('#new-team').style.display=admin?'inline-block':'none';
+}
+async function session(){
+ try{
+  const d=await api('/api/me');currentUser=d.user;
+  $('#account-btn').textContent=d.user.display_name+' · Esci';
+  $('#account-status').textContent='Account collegato. Dati salvati online.';
+  await loadLeagues();
+ }catch(e){
+  currentUser=null;selectedLeague='';currentRole='member';
+  $('#account-btn').textContent='Accedi / Registrati';
+  $('#account-status').textContent='Accedi per collegare il tuo account e caricare i dati.';
+  $('#league').innerHTML='<option value="">Accedi per vedere le tue leghe</option>';
+  $('#team').innerHTML='<option value="">Seleziona una lega</option>';
+  updateAdminUI();
+ }
+}
+async function handleInviteLink(){
+ const token=new URLSearchParams(location.search).get('invite');if(!token)return;
+ if(!currentUser){$('#account-status').textContent='Hai ricevuto un invito: accedi o registrati per entrare nella lega.';openAuth();return;}
+ const status=$('#account-status');
+ try{
+  const preview=await api('/api/invites/'+encodeURIComponent(token));
+  const l=preview.league;
+  if(!confirm('Vuoi entrare nella lega '+l.name+' ('+l.season+')?'))return;
+  const joined=await api('/api/invites/'+encodeURIComponent(token)+'/accept',{method:'POST',body:'{}'});
+  await loadLeagues(joined.league_id);
+  if(l.teams?.length){
+   const answer=prompt('Scrivi il nome esatto della squadra che gestisci:\n'+l.teams.map(t=>t.name).join('\n'));
+   const team=l.teams.find(t=>t.name.toLowerCase()===String(answer||'').trim().toLowerCase());
+   if(team){await api('/api/leagues/'+joined.league_id+'/join-team',{method:'POST',body:JSON.stringify({teamId:team.id})});await loadTeams();$('#team').value=team.id;}
+  }
+  status.textContent='Sei entrato nella lega '+l.name+'.';history.replaceState({},'',location.pathname);
+ }catch(e){status.textContent=e.message;}
+}
+$('#account-btn').onclick=async()=>{
+ if(!currentUser){openAuth();return;}
+ try{await api('/api/logout',{method:'POST',body:'{}'});await session();}
+ catch(e){alert(e.message);}
+};
+$('#auth-close').onclick=()=>modal.style.display='none';
+$('#login-tab').onclick=()=>authTab('login');$('#register-tab').onclick=()=>authTab('register');
+$('#auth-form').onsubmit=async e=>{
+ e.preventDefault();
+ const body={email:$('#auth-email').value,password:$('#auth-password').value};
+ if(authMode==='register')body.displayName=$('#auth-name').value;
+ const m=$('#auth-message');m.textContent='Attendi…';
+ try{await api('/api/'+(authMode==='register'?'register':'login'),{method:'POST',body:JSON.stringify(body)});modal.style.display='none';await session();await handleInviteLink();}
+ catch(err){m.textContent=err.message;}
+};
+$('#new-league').onclick=async()=>{
+ if(!currentUser){openAuth();return;}
+ const name=prompt('Nome della lega');if(!name)return;
+ const season=prompt('Stagione (es. 2026/27)','2026/27');if(!season)return;
+ try{const d=await api('/api/leagues',{method:'POST',body:JSON.stringify({name,season})});await loadLeagues(d.league.id);}
+ catch(e){alert(e.message);}
+};
+$('#new-team').onclick=async()=>{
+ if(!currentUser){openAuth();return;}if(!selectedLeague){alert('Crea prima una lega.');return;}
+ const name=prompt('Nome della squadra');if(!name)return;
+ try{await api('/api/leagues/'+selectedLeague+'/teams',{method:'POST',body:JSON.stringify({name})});await loadTeams();}
+ catch(e){alert(e.message);}
+};
+$('#league').addEventListener('change',async e=>{
+ selectedLeague=e.target.value;
+ try{const d=await api('/api/leagues');currentRole=d.leagues.find(l=>l.id===selectedLeague)?.role||'member';const l=d.leagues.find(l=>l.id===selectedLeague);if(l){if(![...$('#season').options].some(o=>o.value===l.season))$('#season').add(new Option(l.season,l.season));$('#season').value=l.season;}updateAdminUI();await loadTeams();}
+ catch(err){alert(err.message);}
+});
+$('#season').addEventListener('change',async e=>{
+ const d=await api('/api/leagues');const match=d.leagues.find(l=>l.season===e.target.value);
+ if(match){$('#league').value=match.id;$('#league').dispatchEvent(new Event('change'));}
+ else{alert('Non hai ancora una lega per la stagione '+e.target.value+'.');const current=d.leagues.find(l=>l.id===selectedLeague);if(current)e.target.value=current.season;}
+});
+$('#team').addEventListener('change',async e=>{
+ if(!e.target.value||!selectedLeague||!currentUser)return;
+ try{await api('/api/leagues/'+selectedLeague+'/join-team',{method:'POST',body:JSON.stringify({teamId:e.target.value})});$('#account-status').textContent='Squadra collegata al tuo account.';if(document.querySelector('[data-view="rose"].active')||document.querySelector('[data-page="rose"].active'))loadRoster();}
+ catch(err){alert(err.message);}
+});
+async function loadRoster(){
+ const teamId=$('#team').value;
+ if(!currentUser||!teamId){pageContent.innerHTML='<section class="panel"><h2>👥 La tua rosa</h2><div class="empty">Accedi, importa le rose e seleziona la tua squadra nel menu a sinistra.</div></section>';return;}
+ try{
+  const d=await api('/api/teams/'+teamId+'/roster');
+  const rows=d.players.map(p=>'<tr><td>'+safeText(p.player_name)+'</td><td>'+safeText(p.role)+'</td><td>'+safeText(p.purchase_price??'')+'</td></tr>').join('');
+  pageContent.innerHTML='<section class="panel"><div class="head"><h2>👥 Rosa · '+safeText(d.players[0]?.team_name||'Squadra')+'</h2><span class="muted">'+d.players.length+' giocatori</span></div><table class="table"><thead><tr><th>Giocatore</th><th>Ruolo</th><th>Prezzo</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
+ }catch(e){pageContent.innerHTML='<section class="panel"><h2>👥 La tua rosa</h2><div class="empty">'+safeText(e.message)+'</div></section>';}
+}
+function safeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+$('#files').addEventListener('change',async e=>{
  const files=[...e.target.files];if(!files.length)return;
- const status=document.querySelector('#import-status');
+ const status=$('#import-status');
  if(!currentUser||!selectedLeague){status.textContent='Accedi e seleziona una lega prima di importare.';return;}
  if(!['owner','admin'].includes(currentRole)){status.textContent='Solo il proprietario o un amministratore può importare i dati.';return;}
  const file=files[0];
@@ -64,63 +198,46 @@ document.querySelector('#files').addEventListener('change',async e=>{
   const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
   const sheet=wb.Sheets[wb.SheetNames[0]];
   const raw=XLSX.utils.sheet_to_json(sheet,{defval:''});
-  if(!raw.length)throw new Error('Il foglio è vuoto.');
-  const norm=x=>String(x||'').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  if(!raw.length)throw new Error('Il primo foglio è vuoto.');
+  const norm=x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
   const headers=Object.keys(raw[0]),find=names=>headers.find(h=>names.includes(norm(h)));
   const teamKey=find(['nomesquadra','squadra','team','teams']);
   const playerKey=find(['giocatore','nomegiocatore','calciatore','player']);
   const roleKey=find(['ruolo','role']);
   const priceKey=find(['prezzo','prezzoacquisto','crediti','price']);
-  if(!teamKey||!playerKey||!roleKey)throw new Error('Intestazioni non riconosciute. Per le rose servono: Nome squadra, Giocatore, Ruolo. Prezzo è facoltativo.');
+  if(!teamKey||!playerKey||!roleKey)throw new Error('Colonne non riconosciute nel primo foglio. Servono Nome squadra, Giocatore, Ruolo. Prezzo è facoltativo.');
   const rows=raw.map(r=>({team:String(r[teamKey]||'').trim(),player:String(r[playerKey]||'').trim(),role:String(r[roleKey]||'').trim().toUpperCase(),price:priceKey?r[priceKey]:null})).filter(r=>r.team&&r.player);
-  if(!rows.length)throw new Error('Non trovo righe con squadra e giocatore.');
   const valid=rows.filter(r=>['P','D','C','A'].includes(r.role));
-  if(!valid.length)throw new Error('Ruoli non riconosciuti. Usa P, D, C, A.');
-  if(!confirm('Ho riconosciuto '+valid.length+' giocatori per '+new Set(valid.map(r=>r.team)).size+' squadre. Importarli nella lega selezionata?'))return;
+  if(!valid.length)throw new Error('Non trovo giocatori con ruolo P, D, C o A. Controlla il foglio e le intestazioni.');
+  const teamCount=new Set(valid.map(r=>r.team)).size;
+  if(!confirm('Ho riconosciuto '+valid.length+' giocatori per '+teamCount+' squadre nel foglio "'+wb.SheetNames[0]+'". Importarli nella lega selezionata?'))return;
   const result=await api('/api/leagues/'+selectedLeague+'/import',{method:'POST',body:JSON.stringify({kind:'rosters',rows:valid})});
-  status.textContent='Importazione completata: '+result.saved+' giocatori salvati. Puoi aprire la rosa dalla sezione squadre.';
+  await loadTeams();
+  status.textContent='Importazione completata: '+result.saved+' giocatori salvati per '+teamCount+' squadre. Ora scegli la tua squadra dal menu "La tua squadra".';
+  $('#team').focus();
  }catch(err){status.textContent='Importazione non riuscita: '+err.message;}
+ e.target.value='';
 });
-document.querySelector('#league').addEventListener('change',e=>{if(e.target.value.startsWith('＋')){alert('Creazione lega e account saranno disponibili nella prossima fase.')}});
-
-const api = async (path, options={}) => { const r=await fetch(path,{credentials:'same-origin',headers:{'content-type':'application/json'},...options}); const d=await r.json().catch(()=>({error:'Risposta server non valida.'})); if(!r.ok) throw new Error(d.error||'Errore server'); return d; };
-let currentUser=null, authMode='login', selectedLeague='', currentRole='member', activeInviteId='';
-const modal=document.querySelector('#auth-modal');
-function openAuth(){modal.style.display='grid';}
-function authTab(mode){authMode=mode;document.querySelector('#name-wrap').style.display=mode==='register'?'block':'none';document.querySelector('#auth-name').required=mode==='register';document.querySelector('#auth-submit').textContent=mode==='register'?'Crea account':'Accedi';document.querySelector('#login-tab').classList.toggle('active',mode==='login');document.querySelector('#register-tab').classList.toggle('active',mode==='register');}
-async function loadTeams(){const s=document.querySelector('#team');s.innerHTML='';if(!selectedLeague)return;const d=await api('/api/leagues/'+selectedLeague+'/teams');const first=document.createElement('option');first.value='';first.textContent='Seleziona la tua squadra…';s.append(first);let selected='';d.teams.forEach(t=>{const o=document.createElement('option');o.value=t.id;o.textContent=t.name+(t.coaches?' · '+t.coaches+' partecipanti':'');s.append(o);if(t.selected_by_me)selected=t.id;});if(selected)s.value=selected;if(!d.teams.length)first.textContent='Nessuna squadra disponibile';}
-async function loadLeagues(){const d=await api('/api/leagues'),s=document.querySelector('#league');s.innerHTML='';d.leagues.forEach(l=>{const o=document.createElement('option');o.value=l.id;o.textContent=l.name+' · '+l.season;s.append(o);});selectedLeague=s.value||'';currentRole=d.leagues.find(l=>l.id===selectedLeague)?.role||'member';document.querySelector('#invite-tools').style.display=['owner','admin'].includes(currentRole)?'block':'none';document.querySelector('.upload').style.display=['owner','admin'].includes(currentRole)?'block':'none';document.querySelector('#new-team').style.display=['owner','admin'].includes(currentRole)?'inline-block':'none';await loadTeams();if(!d.leagues.length)s.innerHTML='<option value="">Crea la tua prima lega</option>';}
-async function session(){try{const d=await api('/api/me');currentUser=d.user;document.querySelector('#account-btn').textContent=d.user.display_name+' · Esci';document.querySelector('#account-status').textContent='Account collegato. Dati salvati online.';await loadLeagues();}catch(e){currentUser=null;document.querySelector('#account-btn').textContent='Accedi / Registrati';document.querySelector('#account-status').textContent='Server non collegato o accesso non effettuato.';}}
-document.querySelector('#account-btn').onclick=async()=>{if(!currentUser){openAuth();return;}try{await api('/api/logout',{method:'POST',body:'{}'});await session().then(handleInviteLink);
-async function handleInviteLink(){const token=new URLSearchParams(location.search).get('invite');if(!token)return;if(!currentUser){document.querySelector('#account-status').textContent='Hai ricevuto un invito: accedi o registrati per entrare nella lega.';openAuth();return;}const status=document.querySelector('#account-status');try{const preview=await api('/api/invites/'+encodeURIComponent(token));const l=preview.league;const yes=confirm('Vuoi entrare nella lega '+l.name+' ('+l.season+')?');if(!yes)return;const joined=await api('/api/invites/'+encodeURIComponent(token)+'/accept',{method:'POST',body:'{}'});await loadLeagues();if(joined.league_id!==selectedLeague){document.querySelector('#league').value=joined.league_id;document.querySelector('#league').dispatchEvent(new Event('change'));}const choices=l.teams||[];if(choices.length){const selected=prompt('Scrivi il nome della squadra che gestisci:\n'+choices.map(t=>t.name).join('\n'));const team=choices.find(t=>t.name.toLowerCase()===String(selected||'').trim().toLowerCase());if(team){await api('/api/leagues/'+joined.league_id+'/join-team',{method:'POST',body:JSON.stringify({teamId:team.id})});await loadTeams();document.querySelector('#team').value=team.id;}}status.textContent='Sei entrato nella lega '+l.name+'.';history.replaceState({},'',location.pathname);}catch(e){status.textContent=e.message;}}}catch(e){alert(e.message);}};
-document.querySelector('#auth-close').onclick=()=>modal.style.display='none';
-document.querySelector('#login-tab').onclick=()=>authTab('login');document.querySelector('#register-tab').onclick=()=>authTab('register');
-document.querySelector('#auth-form').onsubmit=async e=>{e.preventDefault();const body={email:document.querySelector('#auth-email').value,password:document.querySelector('#auth-password').value};if(authMode==='register')body.displayName=document.querySelector('#auth-name').value;const m=document.querySelector('#auth-message');m.textContent='Attendi…';try{await api('/api/'+(authMode==='register'?'register':'login'),{method:'POST',body:JSON.stringify(body)});modal.style.display='none';await session();await handleInviteLink();}catch(err){m.textContent=err.message;}};
-document.querySelector('#new-league').onclick=async()=>{if(!currentUser){openAuth();return;}const name=prompt('Nome della lega');if(!name)return;const season=prompt('Stagione (es. 2026/27)','2026/27');if(!season)return;try{await api('/api/leagues',{method:'POST',body:JSON.stringify({name,season})});await loadLeagues();}catch(e){alert(e.message);}};
-document.querySelector('#new-team').onclick=async()=>{if(!currentUser){openAuth();return;}if(!selectedLeague){alert('Crea prima una lega.');return;}const name=prompt('Nome della squadra');if(!name)return;try{await api('/api/leagues/'+selectedLeague+'/teams',{method:'POST',body:JSON.stringify({name})});await loadTeams();}catch(e){alert(e.message);}};
-document.querySelector('#league').onchange=async e=>{selectedLeague=e.target.value;try{const d=await api('/api/leagues');currentRole=d.leagues.find(l=>l.id===selectedLeague)?.role||'member';document.querySelector('#invite-tools').style.display=['owner','admin'].includes(currentRole)?'block':'none';document.querySelector('.upload').style.display=['owner','admin'].includes(currentRole)?'block':'none';document.querySelector('#new-team').style.display=['owner','admin'].includes(currentRole)?'inline-block':'none';await loadTeams();}catch(err){alert(err.message);}};
-document.querySelector('#team').addEventListener('change',async e=>{if(!e.target.value||!selectedLeague||!currentUser)return;try{await api('/api/leagues/'+selectedLeague+'/join-team',{method:'POST',body:JSON.stringify({teamId:e.target.value})});document.querySelector('#account-status').textContent='Squadra collegata al tuo account.';}catch(err){alert(err.message);}});
-document.querySelector('#make-invite').onclick=async()=>{if(!selectedLeague)return;const status=document.querySelector('#invite-status');status.textContent='Creo il link…';try{const d=await api('/api/leagues/'+selectedLeague+'/invites',{method:'POST',body:JSON.stringify({days:14,maxUses:50})});const link=location.origin+'/?invite='+encodeURIComponent(d.invite.token);document.querySelector('#invite-url').value=link;activeInviteId=d.invite.id;document.querySelector('#invite-result').style.display='flex';status.textContent='Link creato. Condividilo con i partecipanti.';}catch(err){status.textContent=err.message;}};
-document.querySelector('#copy-invite').onclick=async()=>{const v=document.querySelector('#invite-url').value;try{await navigator.clipboard.writeText(v);document.querySelector('#invite-status').textContent='Link copiato!';}catch{document.querySelector('#invite-url').select();document.execCommand('copy');document.querySelector('#invite-status').textContent='Link copiato!';}};
-document.querySelector('#revoke-invite').onclick=async()=>{if(!activeInviteId||!confirm('Vuoi revocare questo link? Chi non è ancora entrato non potrà più usarlo.'))return;try{await api('/api/invites/'+activeInviteId,{method:'DELETE'});activeInviteId='';document.querySelector('#invite-result').style.display='none';document.querySelector('#invite-status').textContent='Invito revocato.';}catch(e){document.querySelector('#invite-status').textContent=e.message;}};
-document.addEventListener('click',e=>{const h=e.target.closest('.help');if(!h){document.querySelectorAll('.help.open').forEach(x=>x.classList.remove('open'));return;}document.querySelectorAll('.help.open').forEach(x=>{if(x!==h)x.classList.remove('open');});h.classList.toggle('open');});
-session();
-
-
-function safeText(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-const baseShowPage=showPage;
-showPage=async function(name){
- baseShowPage(name);
- if(name==='rose'){
-  const teamId=document.querySelector('#team').value;
-  if(!currentUser||!teamId){pageContent.innerHTML='<section class="panel"><h2>👥 La tua rosa</h2><div class="empty">Accedi, importa un file rose e seleziona una squadra per vedere i giocatori.</div></section>';return;}
-  try{
-   const d=await api('/api/teams/'+teamId+'/roster');
-   const rows=d.players.map(p=>'<tr><td>'+safeText(p.player_name)+'</td><td>'+safeText(p.role)+'</td><td>'+safeText(p.purchase_price??'')+'</td></tr>').join('');
-   pageContent.innerHTML='<section class="panel"><div class="head"><h2>👥 Rosa · '+safeText(d.players[0]?.team_name||'Squadra')+'</h2><span class="muted">'+d.players.length+' giocatori</span></div><table class="table"><thead><tr><th>Giocatore</th><th>Ruolo</th><th>Prezzo</th></tr></thead><tbody>'+rows+'</tbody></table></section>';
-  }catch(e){pageContent.innerHTML='<section class="panel"><h2>👥 La tua rosa</h2><div class="empty">'+safeText(e.message)+'</div></section>';}
- }
+$('#make-invite').onclick=async()=>{
+ if(!selectedLeague)return;const status=$('#invite-status');status.textContent='Creo il link…';
+ try{const d=await api('/api/leagues/'+selectedLeague+'/invites',{method:'POST',body:JSON.stringify({days:14,maxUses:50})});const link=location.origin+'/?invite='+encodeURIComponent(d.invite.token);$('#invite-url').value=link;activeInviteId=d.invite.id;$('#invite-result').style.display='flex';status.textContent='Link creato. Condividilo con i partecipanti.';}
+ catch(err){status.textContent=err.message;}
 };
-document.querySelector('#team').addEventListener('change',()=>{if(document.querySelector('[data-view="rose"].active'))showPage('rose');});
-
+$('#copy-invite').onclick=async()=>{
+ const v=$('#invite-url').value;
+ try{await navigator.clipboard.writeText(v);$('#invite-status').textContent='Link copiato!';}
+ catch{$('#invite-url').select();document.execCommand('copy');$('#invite-status').textContent='Link copiato!';}
+};
+$('#revoke-invite').onclick=async()=>{
+ if(!activeInviteId||!confirm('Vuoi revocare questo link? Chi non è ancora entrato non potrà più usarlo.'))return;
+ try{await api('/api/invites/'+activeInviteId,{method:'DELETE'});activeInviteId='';$('#invite-result').style.display='none';$('#invite-status').textContent='Invito revocato.';}
+ catch(e){$('#invite-status').textContent=e.message;}
+};
+document.addEventListener('click',e=>{
+ const h=e.target.closest('.help');
+ if(!h){document.querySelectorAll('.help.open').forEach(x=>x.classList.remove('open'));return;}
+ document.querySelectorAll('.help.open').forEach(x=>{if(x!==h)x.classList.remove('open');});
+ h.classList.toggle('open');
+});
+session().then(handleInviteLink);
 </script></body></html>
