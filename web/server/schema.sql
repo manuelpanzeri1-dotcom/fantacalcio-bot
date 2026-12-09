@@ -145,3 +145,15 @@ CREATE TABLE IF NOT EXISTS fantahub.subscriptions (
 );
 CREATE INDEX IF NOT EXISTS subscriptions_user_idx ON fantahub.subscriptions(user_id);
 CREATE INDEX IF NOT EXISTS subscriptions_league_idx ON fantahub.subscriptions(league_id);
+
+CREATE TABLE IF NOT EXISTS fantahub.plan_features (
+  plan_code text NOT NULL CHECK(plan_code IN ('free','individual_premium','league_premium')),
+  feature_code text NOT NULL,
+  enabled boolean NOT NULL DEFAULT true,
+  PRIMARY KEY(plan_code,feature_code)
+);
+INSERT INTO fantahub.plan_features(plan_code,feature_code,enabled) VALUES
+  ('free','league_management',true),('free','basic_rosters',true),('free','basic_standings',true),
+  ('individual_premium','advanced_ai',true),('individual_premium','personal_analytics',true),('individual_premium','trade_advisor',true),
+  ('league_premium','advanced_ai',true),('league_premium','personal_analytics',true),('league_premium','trade_advisor',true),('league_premium','fantalegends',true),('league_premium','league_reports',true)
+ON CONFLICT(plan_code,feature_code) DO NOTHING;
