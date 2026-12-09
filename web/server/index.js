@@ -87,7 +87,7 @@ async function route(req, res) {
       await client.query('COMMIT'); return send(res,201,{league:l.rows[0]});
     } catch(e){await client.query('ROLLBACK');if(e.code==='23505')return send(res,409,{error:'Hai già una lega con questo nome e stagione.'});throw e;}finally{client.release();}
   }
-  const importMatch=url.pathname.match(/^\\/api\\/leagues\\/([0-9a-f-]+)\\/import$/i);
+  const importMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/import$/i);
   if(importMatch && req.method==='POST') {
     const leagueId=importMatch[1];
     const member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
@@ -107,7 +107,7 @@ async function route(req, res) {
       await client.query('COMMIT');return send(res,200,{ok:true,saved});
     }catch(e){await client.query('ROLLBACK');return send(res,400,{error:e.message||'Importazione non riuscita.'});}finally{client.release();}
   }
-  const rosterMatch=url.pathname.match(/^\\/api\\/teams\\/([0-9a-f-]+)\\/roster$/i);
+  const rosterMatch=url.pathname.match(/^\/api\/teams\/([0-9a-f-]+)\/roster$/i);
   if(rosterMatch && req.method==='GET'){
     const teamId=rosterMatch[1];
     const r=await pool.query(`SELECT re.player_name,re.role,re.purchase_price,t.name AS team_name FROM fantahub.roster_entries re JOIN fantahub.teams t ON t.id=re.team_id JOIN fantahub.league_members lm ON lm.league_id=t.league_id WHERE re.team_id=$1 AND lm.user_id=$2 ORDER BY CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 ELSE 4 END,re.player_name`,[teamId,user.id]);
