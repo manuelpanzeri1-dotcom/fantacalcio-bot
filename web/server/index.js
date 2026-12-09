@@ -538,7 +538,7 @@ async function route(req, res) {
   }
   if(req.method==='POST'&&url.pathname==='/api/premium-codes/redeem'){
     if(limited('premium-code:'+user.id,8))return send(res,429,{error:'Hai provato troppi codici. Riprova più tardi.'});
-    const token=String(body.code||'').trim().toUpperCase().replace(/\\s+/g,'');
+    const token=String(body.code||'').trim().toUpperCase().replace(/\s+/g,'');
     if(!/^FH-[A-F0-9]{10}-[A-F0-9]{6}$/.test(token))return send(res,400,{error:'Inserisci un codice FantaHub valido.'});
     const client=await pool.connect();
     try{
