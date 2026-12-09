@@ -99,8 +99,8 @@ async function refreshLegendsForLeague(leagueId){
     const add=(teamId,result)=>{if(!resultsByTeam.has(teamId))resultsByTeam.set(teamId,[]);resultsByTeam.get(teamId).push(result);};
     for(const m of matches.rows){
       const hs=Number(m.home_score),as=Number(m.away_score);
-      add(m.home_team_id,{id:m.id,matchday:Number(m.matchday),won:hs>as,opponent:m.away_team});
-      add(m.away_team_id,{id:m.id,matchday:Number(m.matchday),won:as>hs,opponent:m.home_team});
+      add(m.home_team_id,{id:m.id,matchday:Number(m.matchday),won:hs>as,lost:hs<as,awayWin:false,opponent:m.away_team});
+      add(m.away_team_id,{id:m.id,matchday:Number(m.matchday),won:as>hs,lost:as<hs,awayWin:as>hs,opponent:m.home_team});
     }
     const award=async(teamId,code,sourceKey,points,title,detail)=>{
       for(const userId of usersByTeam.get(teamId)||[]){
@@ -121,7 +121,25 @@ async function refreshLegendsForLeague(leagueId){
         lastDay=result.matchday;
         if(streak===3){await award(teamId,'win_streak_3','win_streak_3:'+teamId+':'+result.id,60,'Tre vittorie consecutive','Tre vittorie consecutive completate alla giornata '+result.matchday+'.');streak=0;}
       }
+      if(ordered.filter(x=>x.won).length>=5)await award(teamId,'five_wins','five_wins:'+teamId,30,'Cinque vittorie','Hai raggiunto cinque vittorie nella stagione.');
+      if(ordered.some(x=>x.awayWin))await award(teamId,'away_win','away_win:'+teamId,20,'Colpo in trasferta','Hai vinto almeno una partita fuori casa.');
+      for(let i=0;i<=ordered.length-3;i++){const trio=ordered.slice(i,i+3);if(trio[2].matchday===trio[0].matchday+2&&trio.every(x=>!x.lost)){await award(teamId,'unbeaten_three','unbeaten_three:'+teamId+':'+trio[2].id,35,'Tre giornate senza sconfitte','Tre giornate consecutive senza sconfitte.');break;}}
     }
+    const latestStandings=await client.query(`SELECT sr.team_id,sr.position,sr.goals_for,sr.goals_against,t.name
+      FROM fantahub.standings_rows sr JOIN fantahub.standings_snapshots ss ON ss.id=sr.snapshot_id
+      JOIN fantahub.teams t ON t.id=sr.team_id
+      WHERE ss.league_id=$1 AND ss.imported_at=(SELECT max(imported_at) FROM fantahub.standings_snapshots WHERE league_id=$1)`,[leagueId]);
+    for(const row of latestStandings.rows){if(Number(row.position)<=3)await award(row.team_id,'podium_finish','podium_finish:'+row.team_id,25,'Zona podio','La squadra occupa una posizione sul podio nella classifica registrata.');}
+    if(latestStandings.rowCount){
+      const maxAttack=Math.max(...latestStandings.rows.map(x=>Number(x.goals_for||0)));
+      const active=latestStandings.rows.filter(x=>Number(x.goals_for||0)>0);
+      for(const row of active.filter(x=>Number(x.goals_for||0)===maxAttack))await award(row.team_id,'best_attack','best_attack:'+row.team_id,20,'Miglior attacco','Miglior numero di gol segnati nella classifica importata.');
+      const played=latestStandings.rows.filter(x=>Number(x.goals_for||0)+Number(x.goals_against||0)>0);
+      if(played.length){const minDefense=Math.min(...played.map(x=>Number(x.goals_against||0)));for(const row of played.filter(x=>Number(x.goals_against||0)===minDefense))await award(row.team_id,'best_defense','best_defense:'+row.team_id,20,'Miglior difesa','Minor numero di gol subiti nella classifica importata.');}
+    }
+    const trades=await client.query(`SELECT id,team_from_id,team_to_id,player_name FROM fantahub.transactions
+      WHERE league_id=$1 AND kind='scambio' AND team_from_id IS NOT NULL AND team_to_id IS NOT NULL ORDER BY created_at,id`,[leagueId]);
+    for(const trade of trades.rows){await award(trade.team_from_id,'first_trade','first_trade:'+trade.team_from_id,15,'Primo scambio','Hai concluso uno scambio registrato con '+trade.player_name+'.');await award(trade.team_to_id,'first_trade','first_trade:'+trade.team_to_id,15,'Primo scambio','Hai concluso uno scambio registrato con '+trade.player_name+'.');}
     const profits=await client.query(`SELECT DISTINCT ON (team_from_id) team_from_id,player_name,profit,id
       FROM fantahub.transactions WHERE league_id=$1 AND kind='plusvalenza' AND profit>0 AND team_from_id IS NOT NULL
       ORDER BY team_from_id,created_at,id`,[leagueId]);
@@ -942,9 +960,43 @@ async function route(req, res) {
       return send(res,200,{leaderboard:leaderboard.rows,events:events.rows,trophies:trophies.rows,profile:profile.rows[0]||null,missions:[
         {code:'first_win',title:'Prima vittoria',description:'Vinci la tua prima partita registrata.',points:40},
         {code:'win_streak_3',title:'Tre vittorie consecutive',description:'Vinci tre giornate consecutive.',points:60},
+        {code:'unbeaten_three',title:'Tre giornate senza sconfitte',description:'Resta imbattuto per tre giornate consecutive.',points:35},
+        {code:'five_wins',title:'Cinque vittorie',description:'Raggiungi cinque vittorie nella stagione.',points:30},
+        {code:'away_win',title:'Colpo in trasferta',description:'Vinci almeno una partita fuori casa.',points:20},
+        {code:'podium_finish',title:'Zona podio',description:'Entra nelle prime tre posizioni della classifica importata.',points:25},
+        {code:'best_attack',title:'Miglior attacco',description:'Registra il miglior numero di gol segnati.',points:20},
+        {code:'best_defense',title:'Miglior difesa',description:'Registra il minor numero di gol subiti tra le squadre con dati.',points:20},
+        {code:'first_trade',title:'Primo scambio',description:'Concludi uno scambio registrato nel mercato.',points:15},
         {code:'first_profit',title:'Prima plusvalenza positiva',description:'Registra una cessione con utile netto positivo.',points:20}
       ]});
     }
+  }
+  const reportMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/report$/i);
+  if(req.method==='GET'&&reportMatch){
+    const leagueId=reportMatch[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    const access=await hasPremium(user.id,leagueId);
+    if(!access.league)return send(res,403,{error:'I report condivisi sono inclusi in Premium Lega.'});
+    const matchday=Number(url.searchParams.get('matchday'));
+    if(!Number.isInteger(matchday)||matchday<1||matchday>60)return send(res,400,{error:'Indica una giornata valida.'});
+    const [league,matches,table]=await Promise.all([
+      pool.query('SELECT name,season FROM fantahub.leagues WHERE id=$1',[leagueId]),
+      pool.query(`SELECT h.name AS home_team,a.name AS away_team,m.home_score,m.away_score
+        FROM fantahub.matches m JOIN fantahub.matchdays md ON md.id=m.matchday_id
+        JOIN fantahub.teams h ON h.id=m.home_team_id JOIN fantahub.teams a ON a.id=m.away_team_id
+        WHERE md.league_id=$1 AND md.number=$2 AND m.played=true AND m.home_score IS NOT NULL AND m.away_score IS NOT NULL ORDER BY h.name`,[leagueId,matchday]),
+      pool.query(`SELECT t.name,sr.position,sr.points,sr.fantasy_points,sr.goals_for,sr.goals_against
+        FROM fantahub.standings_rows sr JOIN fantahub.standings_snapshots ss ON ss.id=sr.snapshot_id
+        JOIN fantahub.teams t ON t.id=sr.team_id
+        WHERE ss.league_id=$1 AND ss.imported_at=(SELECT max(imported_at) FROM fantahub.standings_snapshots WHERE league_id=$1) ORDER BY sr.position`,[leagueId])
+    ]);
+    if(!matches.rowCount)return send(res,404,{error:'Non ci sono risultati registrati per questa giornata.'});
+    const wins=matches.rows.filter(x=>Number(x.home_score)!==Number(x.away_score));
+    const draws=matches.rows.length-wins.length;
+    const winnerLines=wins.map(x=>(Number(x.home_score)>Number(x.away_score)?x.home_team:x.away_team)+' batte '+(Number(x.home_score)>Number(x.away_score)?x.away_team:x.home_team)+' ('+x.home_score+'-'+x.away_score+')');
+    const leader=table.rows[0],topAttack=[...table.rows].sort((a,b)=>Number(b.goals_for||0)-Number(a.goals_for||0))[0];
+    const report=[league.rows[0].name+' · '+league.rows[0].season,'REPORT GIORNATA '+matchday,'Partite registrate: '+matches.rowCount+' · Vittorie: '+wins.length+' · Pareggi: '+draws,...winnerLines,'',leader?'In testa alla classifica: '+leader.name+' ('+leader.points+' punti).':'Classifica non ancora disponibile.',topAttack?'Miglior attacco registrato: '+topAttack.name+' ('+topAttack.goals_for+' gol).':'Dati offensivi non disponibili.','', 'Report generato esclusivamente dai risultati e dalla classifica presenti in FantaHub.'];
+    return send(res,200,{league:league.rows[0],matchday,matches:matches.rows,table:table.rows,report:report.join('\n')});
   }
   const tradeSim=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/trade-simulator$/i);
   if(req.method==='POST'&&tradeSim){
@@ -989,7 +1041,9 @@ async function route(req, res) {
       pool.query('SELECT name,season FROM fantahub.leagues WHERE id=$1',[leagueId]),
       pool.query('SELECT id,name FROM fantahub.teams WHERE league_id=$1 ORDER BY name',[leagueId]),
       pool.query(`SELECT t.name AS team,r.player_name,r.role,r.purchase_price FROM fantahub.roster_entries r JOIN fantahub.teams t ON t.id=r.team_id WHERE t.league_id=$1 ORDER BY t.name,r.role,r.player_name`,[leagueId]),
-      pool.query(`SELECT t.name,s.position,s.points,s.fantasy_points,s.games_played,s.wins,s.draws,s.losses,s.goals_for,s.goals_against FROM fantahub.standings_rows s JOIN fantahub.teams t ON t.id=s.team_id WHERE s.league_id=$1 ORDER BY s.position`,[leagueId]),
+      pool.query(`SELECT t.name,s.position,s.points,s.fantasy_points,s.games_played,s.wins,s.draws,s.losses,s.goals_for,s.goals_against
+        FROM fantahub.standings_rows s JOIN fantahub.standings_snapshots ss ON ss.id=s.snapshot_id JOIN fantahub.teams t ON t.id=s.team_id
+        WHERE ss.league_id=$1 AND ss.imported_at=(SELECT max(imported_at) FROM fantahub.standings_snapshots WHERE league_id=$1) ORDER BY s.position`,[leagueId]),
       pool.query(`SELECT md.number,m.home_score,m.away_score,h.name AS home_team,a.name AS away_team,m.played FROM fantahub.matches m JOIN fantahub.matchdays md ON md.id=m.matchday_id JOIN fantahub.teams h ON h.id=m.home_team_id JOIN fantahub.teams a ON a.id=m.away_team_id WHERE md.league_id=$1 ORDER BY md.number DESC LIMIT 40`,[leagueId])
     ]);
     const context={league:league.rows[0],teams:teams.rows,rosters:rosters.rows,standings:standings.rows,latestMatches:calendar.rows};
