@@ -424,7 +424,7 @@ async function route(req, res) {
       await client.query('DELETE FROM fantahub.league_invites WHERE created_by=$1',[user.id]);
       await client.query('DELETE FROM fantahub.roster_changes WHERE changed_by=$1',[user.id]);
       await client.query('DELETE FROM fantahub.imports WHERE user_id=$1',[user.id]);
-      await client.query('DELETE FROM fantahub.subscriptions WHERE (scope=\'user\' AND user_id=$1) OR (scope=\'league\' AND league_id IN (SELECT id FROM fantahub.leagues WHERE owner_id=$1))',[user.id]);
+      await client.query('DELETE FROM fantahub.subscriptions WHERE (scope=\\'user\\' AND user_id=$1) OR (scope=\\'league\\' AND league_id=ANY($2::uuid[]))',[user.id,owned.rows.map(x=>x.id)]);
       await client.query('DELETE FROM fantahub.users WHERE id=$1',[user.id]);
       await client.query('COMMIT');
       return send(res,200,{ok:true,message:'Account eliminato. Le leghe con altri partecipanti sono state trasferite al prossimo amministratore o partecipante; le leghe senza altri membri sono state eliminate.'},{'set-cookie':cookie('',0)});
