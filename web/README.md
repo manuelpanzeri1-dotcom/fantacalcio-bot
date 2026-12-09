@@ -33,6 +33,14 @@ L'endpoint `POST /api/account/password` richiede la sessione autenticata, la pas
 
 Il recupero password via email e la verifica dell'indirizzo non sono attivi: richiedono un provider email configurato e non vengono simulati.
 
+## Premium, AI Coach e pagamenti
+
+Il Coach AI usa esclusivamente rose, classifica e risultati registrati nella lega selezionata. Non fornisce infortuni, titolarità o probabili formazioni live. È riservato agli abbonati Individual Premium o Lega Premium, con un limite di 20 richieste al giorno per utente e lega. Richiede `OPENAI_API_KEY`; senza la chiave il servizio risponde in modo esplicito che non è configurato.
+
+Stripe è integrato lato server: checkout ricorrente mensile, portale di gestione e webhook firmati con protezione dagli eventi duplicati. I piani proposti sono €2,99/mese Individuale e €5,99/mese Lega; possono essere modificati tramite `FANTAHUB_INDIVIDUAL_PRICE_CENTS` e `FANTAHUB_LEAGUE_PRICE_CENTS`. Gli incassi restano disattivati finché `STRIPE_SECRET_KEY` e `STRIPE_WEBHOOK_SECRET` non sono configurate. Configurare il webhook Stripe su `/api/webhooks/stripe` per gli eventi indicati in `.env.example`.
+
+Questa integrazione tecnica non sostituisce termini, privacy, informazioni fiscali, titolarità del servizio o verifica dei requisiti legali del venditore. Prima di attivare pagamenti reali, il titolare adulto dell'attività deve completare l'onboarding del gestore pagamenti e validare prezzo, rinnovo, cancellazione e rimborsi.
+
 ## Avvio
 
 1. Configura un database PostgreSQL dedicato.
