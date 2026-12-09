@@ -1,0 +1,115 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { Pool } from 'pg';
+
+const databaseUrl=process.env.FANTAHUB_TEST_DATABASE_URL||'postgres://postgres:postgres@127.0.0.1:5432/fantahub_test';
+const port=Number(process.env.FANTAHUB_TEST_PORT||3210);
+const origin='http://127.0.0.1:'+port;
+const db=new Pool({connectionString:databaseUrl});
+let server;
+let cookie='';
+const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+
+async function request(path,{method='GET',body,originHeader=true}={}){
+  const headers={};
+  if(cookie)headers.cookie=cookie;
+  if(body!==undefined){headers['content-type']='application/json';}
+  if(originHeader&&method!=='GET')headers.origin=origin;
+  const response=await fetch(origin+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
+  const setCookie=response.headers.get('set-cookie');
+  if(setCookie)cookie=setCookie.split(';')[0];
+  const data=await response.json().catch(()=>({}));
+  return {status:response.status,data};
+}
+async function ok(path,options){
+  const result=await request(path,options);
+  assert.ok(result.status>=200&&result.status<300,methodError(path,result));
+  return result.data;
+}
+function methodError(path,result){return path+' returned '+result.status+': '+JSON.stringify(result.data);}
+
+try{
+  await db.query('DROP SCHEMA IF EXISTS fantahub CASCADE');
+  await db.query(await readFile(new URL('./schema.sql',import.meta.url),'utf8'));
+  server=spawn(process.execPath,['web/server/index.js'],{
+    cwd:process.cwd(),
+    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin},
+    stdio:['ignore','pipe','pipe']
+  });
+  let ready=false,lastError='';
+  server.stderr.on('data',chunk=>{lastError+=chunk.toString();});
+  for(let i=0;i<80;i++){
+    if(server.exitCode!==null)throw new Error('FantaHub server exited early: '+lastError);
+    try{const r=await fetch(origin+'/api/health');if(r.status===200){ready=true;break;}}catch{}
+    await sleep(250);
+  }
+  assert.ok(ready,'Server did not become healthy: '+lastError);
+  const health=await ok('/api/health');
+  assert.equal(health.database,'connected');
+
+  const account=await ok('/api/register',{method:'POST',body:{email:'integration-'+Date.now()+'@example.test',displayName:'Test Coach',password:'test-password-123'}});
+  assert.equal(account.user.display_name,'Test Coach');
+  const missingOrigin=await request('/api/leagues',{method:'POST',body:{name:'Blocked',season:'2026/27'},originHeader:false});
+  assert.equal(missingOrigin.status,403,'Production writes without Origin must be rejected');
+
+  const league=(await ok('/api/leagues',{method:'POST',body:{name:'Integration League',season:'2026/27'}})).league;
+  const teamA=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Alpha'}})).team;
+  const teamB=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Beta'}})).team;
+  await ok('/api/leagues/'+league.id+'/join-team',{method:'POST',body:{teamId:teamA.id}});
+
+  const imported=await ok('/api/leagues/'+league.id+'/import/batch',{method:'POST',body:{imports:[
+    {kind:'rosters',rows:[
+      {team:'Team Alpha',player:'Player One',role:'A',price:10},
+      {team:'Team Beta',player:'Player Two',role:'D',price:5}
+    ]},
+    {kind:'standings',rows:[
+      {team:'Team Alpha',position:1,points:9,fantasyPoints:225,gamesPlayed:3,wins:3,draws:0,losses:0,goalsFor:3,goalsAgainst:0,goalDifference:3},
+      {team:'Team Beta',position:2,points:0,fantasyPoints:180,gamesPlayed:3,wins:0,draws:0,losses:3,goalsFor:0,goalsAgainst:3,goalDifference:-3}
+    ]},
+    {kind:'calendar',rows:[1,2,3].map(matchday=>({matchday,home:'Team Alpha',away:'Team Beta',homeScore:null,awayScore:null}))},
+    {kind:'results',rows:[1,2,3].map(matchday=>({matchday,home:'Team Alpha',away:'Team Beta',homeScore:75,awayScore:65}))}
+  ]}});
+  assert.equal(imported.atomic,true);
+  assert.equal(imported.totalSaved,8);
+
+  const before=await ok('/api/leagues/'+league.id+'/rosters');
+  assert.equal(before.rows.filter(x=>x.id).length,2);
+  const rollback=await request('/api/leagues/'+league.id+'/import/batch',{method:'POST',body:{imports:[
+    {kind:'rosters',rows:[{team:'Team Alpha',player:'Must Roll Back',role:'A',price:1}]},
+    {kind:'standings',rows:[{team:'',position:0,points:-1}]}
+  ]}});
+  assert.equal(rollback.status,400);
+  const after=await ok('/api/leagues/'+league.id+'/rosters');
+  assert.ok(after.rows.some(x=>x.player_name==='Player One'),'Earlier file in failed batch must be rolled back');
+  assert.ok(!after.rows.some(x=>x.player_name==='Must Roll Back'));
+
+  const sale=await ok('/api/leagues/'+league.id+'/transactions',{method:'POST',body:{player:'Player One',credits:20,kind:'plusvalenza',teamFrom:teamA.id,teamTo:null}});
+  assert.ok(sale.id);
+  const market=await ok('/api/leagues/'+league.id+'/transactions');
+  assert.equal(Number(market.transactions[0].purchase_price_at_sale),10);
+  assert.equal(Number(market.transactions[0].profit),10);
+  const afterSale=await ok('/api/leagues/'+league.id+'/rosters');
+  assert.ok(!afterSale.rows.some(x=>x.player_name==='Player One'),'Plusvalenza must remove the player from the seller roster');
+
+  const legends=await ok('/api/leagues/'+league.id+'/legends');
+  const me=legends.leaderboard.find(x=>x.user_id===account.user.id);
+  assert.equal(Number(me.xp),120,'Expected 40 first-win + 60 win-streak + 20 first-profit XP');
+  assert.equal(Number(me.trophies),3);
+  const again=await ok('/api/leagues/'+league.id+'/legends');
+  assert.equal(Number(again.leaderboard.find(x=>x.user_id===account.user.id).xp),120,'Legends refresh must be idempotent');
+
+  await ok('/api/leagues/'+league.id+'/legends/profile',{method:'POST',body:{nickname:'The Tester'}});
+  const profile=await ok('/api/leagues/'+league.id+'/legends');
+  assert.equal(profile.profile.nickname,'The Tester');
+  const history=await ok('/api/leagues/'+league.id+'/roster-history?limit=100');
+  assert.ok(history.changes.some(x=>x.player_name==='Player One'&&x.action==='delete'));
+
+  console.log('FantaHub integration tests passed: auth, CSRF, atomic imports/rollback, market plusvalenza, audit history, Legends XP/idempotence and profile.');
+}catch(error){
+  console.error(error);
+  process.exitCode=1;
+}finally{
+  if(server&&server.exitCode===null){server.kill('SIGTERM');await Promise.race([new Promise(resolve=>server.once('exit',resolve)),sleep(3000)]);}
+  await db.end();
+}
