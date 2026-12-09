@@ -56,6 +56,8 @@ try{
   assert.equal(invalidWebhook.status,400,'Stripe webhook signatures must be verified');
 
 
+  const unauthenticatedVerify=await request('/api/account/verification',{method:'POST',body:{}});
+  assert.equal(unauthenticatedVerify.status,401,'Email verification resend must require an authenticated account');
   const testEmail='integration-'+Date.now()+'@example.test';
   const account=await ok('/api/register',{method:'POST',body:{email:testEmail,displayName:'Test Coach',password:'test-password-123'}});
   assert.equal(account.user.display_name,'Test Coach');
