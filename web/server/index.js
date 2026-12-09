@@ -1,5 +1,6 @@
 import http from 'node:http';
 import crypto from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 import { Pool } from 'pg';
 
 const PORT = Number(process.env.FANTAHUB_PORT || 3100);
@@ -36,9 +37,10 @@ function limited(key, max = 12) {
 }
 async function route(req, res) {
   const url = new URL(req.url, 'http://localhost');
+  if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) { try { const html=await readFile(new URL('../index.html',import.meta.url)); res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'}); return res.end(html); } catch { return send(res,500,{error:'Frontend non disponibile.'}); } }
   if (req.method === 'GET' && url.pathname === '/api/health') return send(res, 200, { ok: true, service: 'fantahub-api' });
   if (!pool) return send(res, 503, { error: 'Database non configurato. Imposta FANTAHUB_DATABASE_URL.' });
-  if (['POST','PUT','PATCH','DELETE'].includes(req.method) && APP_ORIGIN && req.headers.origin !== APP_ORIGIN) return send(res, 403, { error: 'Origine non autorizzata.' });
+  if (['POST','PUT','PATCH','DELETE'].includes(req.method) && req.headers.origin) { const expected=APP_ORIGIN || ((req.headers['x-forwarded-proto'] || 'http') + '://' + req.headers.host); if(req.headers.origin !== expected) return send(res, 403, { error: 'Origine non autorizzata.' }); }
   const ip = req.socket.remoteAddress || 'unknown';
   if (req.method === 'POST' && ['/api/register','/api/login'].includes(url.pathname) && limited(ip + url.pathname, 8)) return send(res, 429, { error: 'Troppi tentativi. Riprova tra qualche minuto.' });
   let body = {};
