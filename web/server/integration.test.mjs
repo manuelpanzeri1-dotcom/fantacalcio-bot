@@ -56,6 +56,9 @@ try{
   const league=(await ok('/api/leagues',{method:'POST',body:{name:'Integration League',season:'2026/27'}})).league;
   const teamA=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Alpha'}})).team;
   const teamB=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Beta'}})).team;
+  await ok('/api/teams/'+teamA.id,{method:'PATCH',body:{kitPattern:'vertical',primaryColor:'#123456',secondaryColor:'#abcdef'}});
+  const branded=(await ok('/api/leagues/'+league.id+'/teams')).teams.find(x=>x.id===teamA.id);
+  assert.equal(branded.kit_pattern,'vertical');
   const ownerCookie=cookie;
   const outsider=(await ok('/api/register',{method:'POST',body:{email:'outsider-'+Date.now()+'@example.test',displayName:'Outside User',password:'outside-password-123'}})).user;
   const outsiderCookie=cookie;
