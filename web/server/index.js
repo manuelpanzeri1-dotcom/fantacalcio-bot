@@ -32,6 +32,7 @@ async function ensureDataSchema(){
     USING CASE WHEN purchase_price IS NULL THEN NULL ELSE round(purchase_price) END`);
   await pool.query(`DELETE FROM fantahub.roster_entries WHERE purchase_price=0`);
   await pool.query(`ALTER TABLE fantahub.transactions ALTER COLUMN credits TYPE numeric(10,0) USING round(credits)`);
+  await pool.query(`ALTER TABLE fantahub.standings_rows ADD COLUMN IF NOT EXISTS games_played integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS wins integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS draws integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS losses integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS goals_for integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS goals_against integer NOT NULL DEFAULT 0, ADD COLUMN IF NOT EXISTS goal_difference integer NOT NULL DEFAULT 0`);
   await pool.query('CREATE INDEX IF NOT EXISTS roster_entries_team_role_idx ON fantahub.roster_entries(team_id,role)');
   await pool.query('CREATE INDEX IF NOT EXISTS matches_matchday_idx ON fantahub.matches(matchday_id)');
   await pool.query("CREATE TABLE IF NOT EXISTS fantahub.roster_changes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE, team_id uuid NOT NULL REFERENCES fantahub.teams(id) ON DELETE CASCADE, roster_entry_id uuid, player_name text NOT NULL, action text NOT NULL CHECK(action IN ('add','update','delete')), before_data jsonb, after_data jsonb, changed_by uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE RESTRICT, created_at timestamptz NOT NULL DEFAULT now())");
@@ -191,12 +192,12 @@ async function route(req, res) {
           saved++;
         }
       } else if(kind==='standings'){
-        const clean=rows.map(r=>({team:String(r.team||'').trim(),position:Number(r.position),points:Number(r.points)||0,fantasyPoints:Number(r.fantasyPoints)||0})).filter(r=>r.team&&Number.isInteger(r.position)&&r.position>0&&Number.isFinite(r.points)&&Number.isFinite(r.fantasyPoints));
+        const clean=rows.map(r=>({team:String(r.team||'').trim(),position:Number(r.position),points:Number(r.points)||0,fantasyPoints:Number(r.fantasyPoints)||0,gamesPlayed:Number(r.gamesPlayed)||0,wins:Number(r.wins)||0,draws:Number(r.draws)||0,losses:Number(r.losses)||0,goalsFor:Number(r.goalsFor)||0,goalsAgainst:Number(r.goalsAgainst)||0,goalDifference:Number(r.goalDifference)||0})).filter(r=>r.team&&Number.isInteger(r.position)&&r.position>0&&Number.isFinite(r.points)&&Number.isFinite(r.fantasyPoints));
         if(!clean.length)throw new Error('Classifica non riconosciuta: servono squadra, posizione e punti.');
         const snap=await client.query('INSERT INTO fantahub.standings_snapshots(league_id) VALUES($1) RETURNING id',[leagueId]);
         for(const row of clean){
           const tr=await client.query('INSERT INTO fantahub.teams(league_id,name) VALUES($1,$2) ON CONFLICT(league_id,name) DO UPDATE SET name=EXCLUDED.name RETURNING id',[leagueId,row.team]);
-          await client.query('INSERT INTO fantahub.standings_rows(snapshot_id,team_id,position,points,fantasy_points) VALUES($1,$2,$3,$4,$5)',[snap.rows[0].id,tr.rows[0].id,row.position,row.points,row.fantasyPoints]);
+          await client.query('INSERT INTO fantahub.standings_rows(snapshot_id,team_id,position,points,fantasy_points,games_played,wins,draws,losses,goals_for,goals_against,goal_difference) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',[snap.rows[0].id,tr.rows[0].id,row.position,row.points,row.fantasyPoints,row.gamesPlayed,row.wins,row.draws,row.losses,row.goalsFor,row.goalsAgainst,row.goalDifference]);
           saved++;
         }
       } else {
@@ -312,11 +313,11 @@ async function route(req, res) {
       const snap=await client.query('INSERT INTO fantahub.standings_snapshots(league_id) VALUES($1) RETURNING id',[leagueId]);
       let saved=0;
       for(const row of rows){
-        const teamId=String(row.teamId||''),position=Number(row.position),points=Number(row.points),fantasy=Number(row.fantasyPoints??0);
+        const teamId=String(row.teamId||''),position=Number(row.position),points=Number(row.points),fantasy=Number(row.fantasyPoints??0),games=Number(row.gamesPlayed??0),wins=Number(row.wins??0),draws=Number(row.draws??0),losses=Number(row.losses??0),gf=Number(row.goalsFor??0),ga=Number(row.goalsAgainst??0),gd=Number(row.goalDifference??(gf-ga));
         if(!Number.isInteger(position)||position<1||!Number.isFinite(points)||points<0||!Number.isFinite(fantasy)||fantasy<0)continue;
         const t=await client.query('SELECT id FROM fantahub.teams WHERE id=$1 AND league_id=$2',[teamId,leagueId]);
         if(!t.rowCount)continue;
-        await client.query('INSERT INTO fantahub.standings_rows(snapshot_id,team_id,position,points,fantasy_points) VALUES($1,$2,$3,$4,$5)',[snap.rows[0].id,teamId,position,points,fantasy]);
+        await client.query('INSERT INTO fantahub.standings_rows(snapshot_id,team_id,position,points,fantasy_points,games_played,wins,draws,losses,goals_for,goals_against,goal_difference) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',[snap.rows[0].id,teamId,position,points,fantasy,games,wins,draws,losses,gf,ga,gd]);
         saved++;
       }
       if(!saved)throw new Error('Nessuna riga di classifica valida.');
@@ -335,7 +336,7 @@ async function route(req, res) {
   if(req.method==='GET'&&standingsRead){
     const leagueId=standingsRead[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
-    const r=await pool.query("SELECT sr.position,sr.team_id,t.name AS team_name,sr.points,sr.fantasy_points,s.imported_at FROM fantahub.standings_rows sr JOIN fantahub.standings_snapshots s ON s.id=sr.snapshot_id JOIN fantahub.teams t ON t.id=sr.team_id WHERE s.league_id=$1 AND s.imported_at=(SELECT max(imported_at) FROM fantahub.standings_snapshots WHERE league_id=$1) ORDER BY sr.position",[leagueId]);
+    const r=await pool.query("SELECT sr.position,sr.team_id,t.name AS team_name,sr.points,sr.fantasy_points,sr.games_played,sr.wins,sr.draws,sr.losses,sr.goals_for,sr.goals_against,sr.goal_difference,s.imported_at FROM fantahub.standings_rows sr JOIN fantahub.standings_snapshots s ON s.id=sr.snapshot_id JOIN fantahub.teams t ON t.id=sr.team_id WHERE s.league_id=$1 AND s.imported_at=(SELECT max(imported_at) FROM fantahub.standings_snapshots WHERE league_id=$1) ORDER BY sr.position",[leagueId]);
     return send(res,200,{rows:r.rows,imported_at:r.rows[0]?.imported_at||null});
   }
   const calendarRead=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/calendar$/i);
