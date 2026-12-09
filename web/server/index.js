@@ -309,7 +309,7 @@ async function processStripeEvent(event,db=pool){
     await db.query(`INSERT INTO fantahub.subscriptions(scope,user_id,league_id,plan_code,status,starts_at,ends_at,provider,provider_reference,provider_customer_id,provider_subscription_id,provider_price_id,provider_subscription_item_id,cancel_at_period_end)
       VALUES($1,$2,$3,$4,$5,COALESCE(to_timestamp($6),now()),$7,'stripe',$8,$9,$10,$11,$12,$13)
       ON CONFLICT(provider,provider_subscription_id) WHERE provider_subscription_id IS NOT NULL
-      DO UPDATE SET status=EXCLUDED.status,ends_at=EXCLUDED.ends_at,provider_customer_id=EXCLUDED.provider_customer_id,provider_price_id=EXCLUDED.provider_price_id,provider_subscription_item_id=EXCLUDED.provider_subscription_item_id,cancel_at_period_end=EXCLUDED.cancel_at_period_end`,
+      DO UPDATE SET status=EXCLUDED.status,ends_at=EXCLUDED.ends_at,provider_customer_id=EXCLUDED.provider_customer_id,provider_price_id=COALESCE(EXCLUDED.provider_price_id,fantahub.subscriptions.provider_price_id),provider_subscription_item_id=COALESCE(EXCLUDED.provider_subscription_item_id,fantahub.subscriptions.provider_subscription_item_id),cancel_at_period_end=EXCLUDED.cancel_at_period_end`,
       [scope,userId,leagueId,plan,status,object.current_period_start||null,periodEnd,object.id,typeof object.customer==='string'?object.customer:object.customer?.id,object.id,object.items?.data?.[0]?.price?.id||null,object.items?.data?.[0]?.id||null,!!object.cancel_at_period_end]);
   }else if(event.type==='invoice.payment_failed'){
     const subId=typeof object.subscription==='string'?object.subscription:object.subscription?.id;
@@ -491,8 +491,8 @@ async function route(req, res) {
     const access=leagueId?await hasPremium(user.id,leagueId):await hasPremium(user.id,null);
     const subs=await pool.query(`SELECT plan_code,status,starts_at,ends_at,cancel_at_period_end FROM fantahub.subscriptions
       WHERE (scope='user' AND user_id=$1) OR (scope='league' AND league_id=$2) ORDER BY created_at DESC LIMIT 10`,[user.id,leagueId||null]);
-    const customer=await pool.query(`SELECT provider_customer_id FROM fantahub.subscriptions WHERE provider='stripe'
-      AND ((scope='user' AND user_id=$1) OR (scope='league' AND league_id=$2)) AND provider_customer_id IS NOT NULL ORDER BY created_at DESC LIMIT 1`,[user.id,leagueId||null]);
+    const customer=await pool.query(`SELECT s.provider_customer_id FROM fantahub.subscriptions s LEFT JOIN fantahub.leagues l ON l.id=s.league_id WHERE s.provider='stripe'
+      AND ((s.scope='user' AND s.user_id=$1) OR (s.scope='league' AND s.league_id=$2 AND l.owner_id=$1)) AND s.provider_customer_id IS NOT NULL ORDER BY s.created_at DESC LIMIT 1`,[user.id,leagueId||null]);
     const prices=stripePrices(),participantCount=leagueId?Number((await pool.query('SELECT count(*)::int AS count FROM fantahub.league_members WHERE league_id=$1',[leagueId])).rows[0]?.count||0):0;return send(res,200,{...access,subscriptions:subs.rows,participantCount,portalAvailable:!!customer.rowCount,billingConfigured:!!stripeSecret()&&!!stripeWebhookSecret()&&!!process.env.FANTAHUB_LEGAL_NAME&&!!process.env.FANTAHUB_PRIVACY_EMAIL&&!!process.env.FANTAHUB_LEGAL_ADDRESS&&!!process.env.FANTAHUB_TERMS_URL&&!!process.env.FANTAHUB_PRIVACY_URL,aiConfigured:!!process.env.OPENAI_API_KEY,prices:{individual:prices.individual,league:prices.league,completePerParticipant:prices.completePerParticipant,completeTotalCents:participantCount*prices.completePerParticipant},legal:{termsUrl:process.env.FANTAHUB_TERMS_URL||'',privacyUrl:process.env.FANTAHUB_PRIVACY_URL||''}});
   }
   if(req.method==='POST'&&url.pathname==='/api/billing/checkout'){
@@ -535,10 +535,10 @@ async function route(req, res) {
   if(req.method==='POST'&&url.pathname==='/api/billing/portal'){
     if(!stripeSecret())return send(res,503,{error:'Portale pagamenti non configurato.'});
     const leagueId=String(body.leagueId||'');
-    const r=await pool.query(`SELECT provider_customer_id FROM fantahub.subscriptions WHERE provider='stripe'
-      AND provider_customer_id IS NOT NULL AND ((scope='user' AND user_id=$1) OR (scope='league' AND league_id=$2))
-      ORDER BY created_at DESC LIMIT 1`,[user.id,leagueId||null]);
-    if(!r.rowCount)return send(res,404,{error:'Non trovo un abbonamento da gestire.'});
+    const r=await pool.query(`SELECT s.provider_customer_id FROM fantahub.subscriptions s LEFT JOIN fantahub.leagues l ON l.id=s.league_id WHERE s.provider='stripe'
+      AND s.provider_customer_id IS NOT NULL AND ((s.scope='user' AND s.user_id=$1) OR (s.scope='league' AND s.league_id=$2 AND l.owner_id=$1))
+      ORDER BY s.created_at DESC LIMIT 1`,[user.id,leagueId||null]);
+    if(!r.rowCount)return send(res,404,{error:'Non trovo un abbonamento da gestire o non sei il proprietario della lega.'});
     const portal=await stripeApi('/billing_portal/sessions',{customer:r.rows[0].provider_customer_id,return_url:appOrigin()+'/?page=premium'});
     return send(res,200,{url:portal.url});
   }
