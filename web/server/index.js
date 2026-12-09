@@ -314,7 +314,7 @@ async function route(req, res) {
       let saved=0;
       for(const row of rows){
         const teamId=String(row.teamId||''),position=Number(row.position),points=Number(row.points),fantasy=Number(row.fantasyPoints??0),games=Number(row.gamesPlayed??0),wins=Number(row.wins??0),draws=Number(row.draws??0),losses=Number(row.losses??0),gf=Number(row.goalsFor??0),ga=Number(row.goalsAgainst??0),gd=Number(row.goalDifference??(gf-ga));
-        if(!Number.isInteger(position)||position<1||!Number.isFinite(points)||points<0||!Number.isFinite(fantasy)||fantasy<0)continue;
+        if(!Number.isInteger(position)||position<1||!Number.isFinite(points)||points<0||!Number.isFinite(fantasy)||fantasy<0||![games,wins,draws,losses,gf,ga,gd].every(Number.isInteger)||[games,wins,draws,losses,gf,ga].some(v=>v<0))continue;
         const t=await client.query('SELECT id FROM fantahub.teams WHERE id=$1 AND league_id=$2',[teamId,leagueId]);
         if(!t.rowCount)continue;
         await client.query('INSERT INTO fantahub.standings_rows(snapshot_id,team_id,position,points,fantasy_points,games_played,wins,draws,losses,goals_for,goals_against,goal_difference) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)',[snap.rows[0].id,teamId,position,points,fantasy,games,wins,draws,losses,gf,ga,gd]);
