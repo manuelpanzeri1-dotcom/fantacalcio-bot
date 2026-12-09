@@ -60,6 +60,19 @@ CREATE TABLE IF NOT EXISTS fantahub.roster_entries (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE(team_id, player_name)
 );
+CREATE TABLE IF NOT EXISTS fantahub.roster_changes (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
+  team_id uuid NOT NULL REFERENCES fantahub.teams(id) ON DELETE CASCADE,
+  roster_entry_id uuid,
+  player_name text NOT NULL,
+  action text NOT NULL CHECK(action IN ('add','update','delete')),
+  before_data jsonb,
+  after_data jsonb,
+  changed_by uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE RESTRICT,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS fantahub.matchdays (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
