@@ -1829,8 +1829,10 @@ async function route(req, res) {
         const power=squad.length?Math.round(squad.reduce((n,x)=>n+Number(x.overall)*Number(x.fitness)/100,0)/squad.length+Number(p.stadium_level)*1.5+Number(p.training_level)):0;
         const playedToday=await pool.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='match' AND action_day=CURRENT_DATE",[user.id]);
         const trainedToday=await pool.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='train' AND action_day=CURRENT_DATE",[user.id]);
+        const academyDoneToday=await pool.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='academy' AND action_day=CURRENT_DATE",[user.id]);
+        const academyPotential=await pool.query("SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id IS NULL AND age<=21 AND potential-overall>=10");
         const injuredCount=squad.filter(x=>Number(x.injury_days)>0).length;
-        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,counts,power,injuredCount,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,challenges:{incoming:incomingChallenges.rows,sent:sentChallenges.rows},universe:'fictional-independent'});
+        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,counts,power,injuredCount,academyAvailable:Number(academyPotential.rows[0].n)>0,academyDoneToday:!!academyDoneToday.rowCount,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,challenges:{incoming:incomingChallenges.rows,sent:sentChallenges.rows},universe:'fictional-independent'});
       }
       if(req.method==='POST'){
         await client.query('BEGIN');
@@ -1901,6 +1903,17 @@ async function route(req, res) {
           await client.query('UPDATE fantahub.legends_world_players SET fitness=LEAST(100,fitness+15),overall=LEAST(99,overall+CASE WHEN fitness>=90 THEN 1 ELSE 0 END) WHERE id=$1',[target.rows[0].id]);
           coinsDelta=-25;repDelta=5;detail='Seduta completata: '+target.rows[0].player_name+' ha guidato l’allenamento. Fitness recuperata e +5 reputazione.';
           actionCode='train';
+        }else if(action==='academy'){
+          const done=await client.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='academy' AND action_day=CURRENT_DATE",[user.id]);
+          if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già promosso un giovane oggi.'});}
+          const size=await client.query('SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id=$1',[user.id]);
+          if(Number(size.rows[0].n)>=25){await client.query('ROLLBACK');return send(res,409,{error:'Rosa completa: libera un posto prima di promuovere un giovane.'});}
+          const prospect=await client.query('SELECT id,player_name,role,age,overall,potential,market_value FROM fantahub.legends_world_players WHERE owner_user_id IS NULL AND age<=21 AND potential-overall>=10 ORDER BY potential DESC,overall ASC LIMIT 1 FOR UPDATE');
+          if(!prospect.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Al momento non ci sono giovani talenti disponibili.'});}
+          const x=prospect.rows[0],cost=Math.max(80,240-(Number(p.academy_level)-1)*10);
+          if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Servono '+cost+' monete per promuovere il giovane.'});}
+          await client.query('UPDATE fantahub.legends_world_players SET owner_user_id=$2 WHERE id=$1',[x.id,user.id]);
+          coinsDelta=-cost;repDelta=6;detail='Accademia: promosso '+x.player_name+', '+x.age+' anni, '+x.role+', OVR '+x.overall+' e POT '+x.potential+'. Costo '+cost+' monete.';actionCode='academy';
         }else if(action==='recover'){
           const done=await client.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='recover' AND action_day=CURRENT_DATE",[user.id]);
           if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già gestito un recupero medico oggi.'});}
