@@ -155,3 +155,20 @@ body{background-color:var(--fh-ink);background-image:radial-gradient(ellipse at 
  .mobile-nav button{flex:0 0 66px;min-width:66px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+
+
+/* Player portrait system: original, role-coded mini illustrations with readable contrast. */
+.roster-player{display:flex;align-items:center;gap:11px;padding:11px 9px;border-radius:12px;transition:background .18s ease,transform .18s ease}
+.roster-player:hover{background:#ffffff08;transform:translateX(2px)}
+.player-portrait{position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 46px;width:46px;height:50px;overflow:hidden;border:1px solid #ffffff25;border-radius:13px;background:linear-gradient(145deg,#2c4761,#17283d);box-shadow:inset 0 1px 0 #ffffff20,0 5px 13px #0003}
+.player-portrait:before{content:"";position:absolute;width:37px;height:37px;right:-12px;top:-13px;border-radius:50%;background:#ffffff12}
+.player-portrait>span{position:absolute;top:3px;right:4px;font-size:12px;filter:drop-shadow(0 1px 2px #0008)}
+.player-portrait>b{position:relative;margin-top:12px;font-size:14px;letter-spacing:-.04em;font-weight:950;color:#fff;text-shadow:0 2px 5px #0008}
+.player-portrait.role-P{background:linear-gradient(145deg,#766039,#352b25);border-color:#e7c77a66}
+.player-portrait.role-D{background:linear-gradient(145deg,#28704d,#183d32);border-color:#83d6a466}
+.player-portrait.role-C{background:linear-gradient(145deg,#28647d,#18394d);border-color:#79d3ed66}
+.player-portrait.role-A{background:linear-gradient(145deg,#82445b,#482a3b);border-color:#f19bb166}
+.roster-player-main{flex:1;min-width:0}
+.roster-player-main strong{font-size:12px;line-height:1.3}
+.roster-player-side{margin-left:auto}
+@media(max-width:700px){.player-portrait{width:42px;height:46px;flex-basis:42px}.roster-player{gap:9px;padding:10px 6px}}
