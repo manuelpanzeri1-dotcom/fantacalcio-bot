@@ -200,3 +200,20 @@ input::placeholder,textarea::placeholder{color:#8ea4ba!important;opacity:1}
 .roster-photo-tools{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:5px}
 .roster-photo-tools small{color:#9fb3c8;font-size:10px;line-height:1.5;flex:1;min-width:180px}
 .roster-photo-tools button:disabled{opacity:.65;cursor:wait;transform:none}
+
+/* Matchday dossiers: editorial hierarchy, generous reading width and safe wrapping. */
+.fh-report-output{display:grid;gap:12px;min-width:0;max-width:100%;overflow:visible}
+.fh-report-cover{padding:clamp(18px,3vw,30px);border:1px solid #c7ff8340;border-radius:22px;background:radial-gradient(circle at 90% 5%,#c7ff831c,transparent 35%),linear-gradient(135deg,#1c3446,#111a2b 70%);min-width:0}
+.fh-report-cover h2{margin:8px 0 2px;font-size:clamp(25px,4vw,38px);letter-spacing:-1px;overflow-wrap:anywhere}
+.fh-report-cover>p{margin:0 0 18px;color:#aabed0;font-size:12px}
+.fh-report-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:17px 0}
+.fh-report-kpis>div{padding:12px;border:1px solid #ffffff19;border-radius:13px;background:#07132170;min-width:0}
+.fh-report-kpis b,.fh-report-kpis small{display:block}
+.fh-report-kpis b{font-size:clamp(19px,3vw,27px);color:#c7ff83;font-variant-numeric:tabular-nums}
+.fh-report-kpis small{font-size:9px;color:#a9bbce;overflow-wrap:anywhere}
+.fh-report-section{padding:clamp(15px,2.4vw,23px);border:1px solid #ffffff17;border-radius:17px;background:linear-gradient(145deg,#17283d,#0e1929);min-width:0}
+.fh-report-section h3{margin:5px 0 11px;font-size:clamp(15px,2vw,19px);color:#f5f8fc;overflow-wrap:anywhere}
+.fh-report-section p{margin:0;color:#c1cfdd;font-size:12px;line-height:1.85;overflow-wrap:anywhere;white-space:normal}
+.fh-scout-card,.fh-feature-hero,.fh-lineup-result{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.fh-scout-card h3,.fh-player-pick b,.fh-manager-rank span{overflow-wrap:anywhere;word-break:normal}
+@media(max-width:620px){.fh-report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fh-report-cover{border-radius:17px}.fh-report-section{border-radius:14px}.fh-report-section p{font-size:11px;line-height:1.8}}
