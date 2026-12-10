@@ -234,3 +234,16 @@ html[data-theme="light"] .lm-tactic{background:#fff!important;color:#172233!impo
 .lm-injury{display:inline-flex!important;width:max-content;max-width:100%;margin-top:5px;padding:3px 6px;border-radius:6px;background:#ff65721c;color:#ff9ba7!important;font-size:8px!important;font-weight:950;letter-spacing:.07em}
 html[data-theme="light"] .lm-injury{background:#ffedf0;color:#b43e4b!important}
 .lm-action-card:has(#lm-recover){border-color:#ff8a3240}
+
+.lm-challenges{margin-top:16px}
+.lm-challenge-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0;border-top:1px solid #ffffff12}
+.lm-challenge-row strong,.lm-challenge-row small{display:block}
+.lm-challenge-row strong{font-size:12px;color:#fff}
+.lm-challenge-row small{font-size:9px;color:#aeb8c5;margin-top:3px}
+.lm-challenge-row>div:last-child{display:flex;gap:6px;flex-wrap:wrap}
+.lm-rank-row{grid-template-columns:26px minmax(0,1fr) auto auto auto}
+.lm-rank-row .btn{padding:5px 8px;min-height:28px}
+html[data-theme="light"] .lm-challenge-row{border-top-color:#e8edf3}
+html[data-theme="light"] .lm-challenge-row strong{color:#172233}
+html[data-theme="light"] .lm-challenge-row small{color:#59677a}
+@media(max-width:700px){.lm-rank-row{grid-template-columns:22px minmax(0,1fr) auto}.lm-rank-row em{display:none}.lm-rank-row .btn{font-size:9px;padding:5px 7px}.lm-challenge-row{align-items:flex-start}.lm-challenge-row>div:last-child{justify-content:flex-end}}
