@@ -18,10 +18,10 @@
 </nav>
 <div class="navlabel" id="legendsLabel">LEGENDS MANAGER</div>
 <nav class="nav hidden" id="legendsNav"><button data-page="club" class="active"><span>♜</span>Il club</button><button data-page="partita"><span>⚽</span>Partita live</button><button data-page="mercato"><span>⇄</span>Mercato</button><button data-page="carriera"><span>✦</span>Carriera</button></nav>
-<div class="side-bottom"><div class="user"><div class="avatar">SB</div><div><b>Super Barciolona</b><small>Manager · Demo account</small></div></div></div>
+<div class="side-bottom"><div class="user"><div class="avatar" id="userAvatar">FH</div><div><b id="userLabel">Ospite</b><small id="userMeta">Accedi per iniziare</small></div></div></div>
 </aside>
 <main class="main">
-<div class="top"><div class="crumb">Workspace / <b id="crumb">Panoramica</b></div><div class="topright"><span class="pill">◉ Stagione 2026/27 · Demo</span><button class="iconbtn" id="theme" title="Cambia tema">☼</button></div></div>
+<div class="top"><div class="crumb">Workspace / <b id="crumb">Panoramica</b></div><div class="topright"><select class="pill" id="leagueSelect" aria-label="Seleziona lega"><option value="">Nessuna lega collegata</option></select><button class="iconbtn" id="accountBtn">Accedi</button><button class="iconbtn" id="theme" title="Cambia tema">☼</button></div></div>
 <section id="page-home" class="page">
 <div class="head"><div><span class="demo">PROTOTIPO INTERATTIVO · DATI DIMOSTRATIVI</span><div class="eyebrow" style="margin-top:12px">MATCHDAY INTELLIGENCE</div><h1>La tua stagione, sotto controllo.</h1><p>Tutto quello che conta nella tua lega. In un unico spazio.</p></div><div class="actions"><button class="btn">↗ Centro partita</button><button class="btn primary" data-go="formazione">✦ Prepara formazione</button></div></div>
 <div class="grid kpis"><div class="card kpi"><label>POSIZIONE IN CLASSIFICA</label><strong>1°</strong><small>▲ 2 posizioni nell'ultimo mese</small></div><div class="card kpi"><label>PUNTI TOTALI</label><strong>42.5</strong><small>+4.5 rispetto alla media</small></div><div class="card kpi"><label>VALORE ROSA</label><strong>286 <small style="display:inline;color:var(--muted)">cr</small></strong><small>12 giocatori · 4 reparti</small></div><div class="card kpi"><label>PROSSIMO AVVERSARIO</label><strong style="font-size:21px">Real Mandrake</strong><small>3° · 38 punti</small></div></div>
@@ -38,5 +38,23 @@
 <section id="page-mercato" class="page hidden"><div class="head"><div><div class="eyebrow">LEGENDS MANAGER · TRANSFER ROOM</div><h1>Il mercato è una partita.</h1><p>Scouting, offerte, contratti e strategie economiche.</p></div><span class="demo">DATI DIMOSTRATIVI</span></div><div class="grid two"><div class="card"><div class="cardhead"><h2>Obiettivi osservati</h2><small>Shortlist demo</small></div><div class="playerlist"><div class="player"><div class="face">AM</div><div class="playerinfo"><b>Andrea Moretti</b><small>Attaccante · 22 anni · Potenziale alto</small></div><b class="points">€2.1M</b></div><div class="player"><div class="face">LC</div><div class="playerinfo"><b>Luca Conti</b><small>Centrocampista · 19 anni · Talento</small></div><b class="points">€1.4M</b></div><div class="player"><div class="face">GF</div><div class="playerinfo"><b>Giorgio Ferri</b><small>Difensore · 25 anni · Affidabile</small></div><b class="points">€1.8M</b></div></div></div><div class="card"><div class="cardhead"><h2>Bilancio club</h2><span class="tag warn">SIMULATO</span></div><strong style="font-size:30px">€12.4M</strong><p style="font-size:10px;color:var(--muted)">Disponibilità trasferimenti</p><div class="rank"><span class="rankname"><b>Ingaggi settimanali</b></span><b class="points">€84k</b></div><div class="rank"><span class="rankname"><b>Ricavi sponsor</b></span><b class="points up">€120k</b></div><div class="rank"><span class="rankname"><b>Offerte in trattativa</b></span><b class="points">2</b></div></div></div></section>
 <section id="page-carriera" class="page hidden"><div class="head"><div><div class="eyebrow">LEGENDS MANAGER · HALL OF FAME</div><h1>La tua storia prende forma.</h1><p>Stagioni, trofei, promozioni e generazioni future.</p></div><span class="demo">ESEMPIO DI PROGRESSIONE</span></div><div class="grid three"><div class="card"><div class="eyebrow">STAGIONI</div><strong style="font-size:34px">01</strong><p style="color:var(--muted);font-size:10px">La prima pagina della carriera.</p></div><div class="card"><div class="eyebrow">TROFEI</div><strong style="font-size:34px">0</strong><p style="color:var(--muted);font-size:10px">Ogni coppa ha una storia.</p></div><div class="card"><div class="eyebrow">REPUTAZIONE</div><strong style="font-size:34px">68</strong><p style="color:var(--muted);font-size:10px">La fiducia del mondo calcistico.</p></div></div></section>
 </main></div>
+<div class="auth-overlay" id="authOverlay" hidden>
+ <section class="auth-panel">
+  <div class="brand"><div class="mark">F</div><div>FANTAHUB<small>FOOTBALL INTELLIGENCE</small></div></div>
+  <div class="eyebrow">IL TUO SPAZIO FANTACALCIO</div>
+  <h1 id="authHeading">Bentornato.</h1>
+  <p id="authIntro">Accedi al tuo account per caricare le leghe e i dati salvati.</p>
+  <form id="authForm">
+   <label id="displayNameWrap" hidden>Nome visualizzato<input id="displayName" autocomplete="name" minlength="2" maxlength="60"></label>
+   <label>Email<input id="authEmail" type="email" autocomplete="email" required></label>
+   <label>Password<input id="authPassword" type="password" autocomplete="current-password" minlength="10" required></label>
+   <button class="btn primary" id="authSubmit" type="submit">Accedi</button>
+   <p class="auth-error" id="authError" role="alert"></p>
+  </form>
+  <button class="auth-switch" id="authSwitch" type="button">Non hai un account? Registrati</button>
+  <small>Accesso protetto. Le tue password non vengono salvate nel browser.</small>
+ </section>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="./prototype.js" defer></script>
 </body></html>
