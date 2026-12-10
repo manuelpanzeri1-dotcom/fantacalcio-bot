@@ -76,7 +76,7 @@ try{
 
   assert.ok(pageHtml.includes('id="fantahub-product-polish"')&&pageHtml.includes(':focus-visible'),'The final product layer must include accessible focus states and consistent interactions');
   assert.ok(pageHtml.includes('id="fantahub-my-season"')&&pageHtml.includes('my-season-grid'),'Dashboard must foreground the signed-in manager personal season statistics');
-  assert.ok(pageHtml.includes('data-game-action="train"')&&pageHtml.includes('data-game-action="scout"')&&pageHtml.includes('fh-game-hero'),'Legends must include the manager career and daily training actions');
+  assert.ok(pageHtml.includes('data-game-action="train"')&&pageHtml.includes('data-game-action="scout"')&&pageHtml.includes('data-game-action="challenge"')&&pageHtml.includes('fh-game-hero'),'Legends must include training, scouting and manager challenges');
   assert.ok(pageHtml.includes('fh-facility-grid')&&pageHtml.includes('fh-scouted-list'),'Legends must include upgradeable facilities and persistent scouting discoveries');
   assert.ok(pageHtml.includes('fantahub-native-select-fix')&&pageHtml.includes('select option'),'Native dropdown options must use readable dark contrast');
   assert.ok(pageHtml.includes('legends/game')&&pageHtml.includes('fh-game-feed')&&pageHtml.includes('fh-game-wallet'),'Legends must render saved manager resources and the career activity feed');
@@ -221,6 +221,10 @@ try{
   assert.equal(stadiumUpgrade.coins,340);
   const scoutDiscovery=await ok('/api/leagues/'+league.id+'/legends/game',{method:'POST',body:{action:'scout'}});
   assert.ok(scoutDiscovery.detail.includes('Catalog Test Forward'));
+  const managerChallenge=await ok('/api/leagues/'+league.id+'/legends/game',{method:'POST',body:{action:'challenge'}});
+  assert.ok(managerChallenge.detail.includes('Sfida manageriale'),'The manager game must resolve a daily challenge using scouted players');
+  const managerLeaderboard=await ok('/api/leagues/'+league.id+'/legends/game');
+  assert.ok(managerLeaderboard.leaderboard.some(x=>x.user_id===account.user.id),'Manager ranking must persist across sessions');
   assert.equal(imported.atomic,true);
   assert.equal(imported.totalSaved,11);
   assert.ok(pageHtml.includes("knownRoleOverrides={skorupski:'P',terracciano:'P',fazzini:'C',alajbegovic:'C'"),'Fantafulcho Classic known roles must override missing or wrong source role labels');
