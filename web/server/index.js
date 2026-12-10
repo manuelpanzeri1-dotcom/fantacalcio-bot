@@ -272,6 +272,21 @@ async function ensureLegendsTables(){
     UNIQUE(user_id,action_code,action_day)
   )`);
   await pool.query('CREATE INDEX IF NOT EXISTS legends_world_matches_user_idx ON fantahub.legends_world_matches(user_id,played_at DESC)');
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_challenges(
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    challenger_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    opponent_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    status text NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','declined','completed')),
+    challenger_tactic text NOT NULL DEFAULT 'balanced',
+    opponent_tactic text NOT NULL DEFAULT 'balanced',
+    challenger_score integer,
+    opponent_score integer,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    resolved_at timestamptz,
+    CHECK(challenger_id<>opponent_id)
+  )`);
+  await pool.query("CREATE INDEX IF NOT EXISTS legends_world_challenges_incoming_idx ON fantahub.legends_world_challenges(opponent_id,status,created_at DESC)");
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS legends_world_challenges_pending_idx ON fantahub.legends_world_challenges(challenger_id,opponent_id) WHERE status='pending'");
 
 }
 async function refreshLegendsForLeague(leagueId){
