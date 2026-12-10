@@ -955,10 +955,9 @@ async function route(req, res) {
               ON CONFLICT(league_id,season,player_name) DO UPDATE SET role=EXCLUDED.role,club=EXCLUDED.club,quotation=EXCLUDED.quotation,fvm=EXCLUDED.fvm,updated_at=now()`,
               [leagueId,season,row.player,row.role,row.club,row.quotation,row.fvm]);saved++;
           }
-          await client.query(`UPDATE fantahub.roster_entries re SET role=pc.role FROM fantahub.teams t
-            JOIN fantahub.player_catalog pc ON pc.league_id=t.league_id AND pc.season=$2
-              AND lower(trim(pc.player_name))=lower(trim(re.player_name))
-            WHERE re.team_id=t.id AND t.league_id=$1`,[leagueId,season]);
+          await client.query(`UPDATE fantahub.roster_entries re SET role=pc.role FROM fantahub.player_catalog pc
+            WHERE pc.league_id=$1 AND pc.season=$2 AND lower(trim(pc.player_name))=lower(trim(re.player_name))
+              AND EXISTS(SELECT 1 FROM fantahub.teams t WHERE t.id=re.team_id AND t.league_id=$1)`,[leagueId,season]);
         }else if(kind==='rosters'){
           const clean=[],seen=new Set();
           for(let i=0;i<rows.length;i++){
