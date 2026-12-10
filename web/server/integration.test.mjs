@@ -119,6 +119,7 @@ try{
   assert.ok(pageHtml.includes('id="fantahub-my-season"')&&pageHtml.includes('my-season-grid'),'Dashboard must foreground the signed-in manager personal season statistics');
   assert.ok(pageHtml.includes('data-lm-sell')&&pageHtml.includes('data-lm-buy')&&pageHtml.includes('id="lm-match"'),'Legends must support transfers and daily match actions');
   assert.ok(pageHtml.includes('lm-facility-grid')&&pageHtml.includes('lm-activity'),'Legends must include upgradeable facilities and a persistent activity feed');
+  assert.ok(pageHtml.includes('id="lm-recover"')&&pageHtml.includes('CENTRO MEDICO')&&pageHtml.includes('lm-injury'),'Legends must show injury status and a working medical recovery action');
   assert.ok(pageHtml.includes('fantahub-design-system-v3')&&pageHtml.includes('select option'),'Native dropdown options must use the unified readable dark contrast');
   assert.ok(pageHtml.includes('/api/legends/world')&&pageHtml.includes('lm-wallet')&&pageHtml.includes('lm-activity'),'Legends must render saved independent manager resources and its activity feed');
   assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
@@ -198,6 +199,17 @@ try{
   const worldAfterMatch=await ok('/api/legends/world');
   assert.equal(worldAfterMatch.matches.length,1,'The virtual match must persist in the manager history');
   assert.ok(worldAfterMatch.leaderboard.some(row=>row.user_id===account.user.id),'Independent clubs must appear in the manager leaderboard');
+  const injuredPlayer=worldAfterMatch.players[0];
+  await db.query('UPDATE fantahub.legends_world_players SET injury_days=0 WHERE owner_user_id=$1',[account.user.id]);
+  await db.query('UPDATE fantahub.legends_world_players SET injury_days=4 WHERE id=$1',[injuredPlayer.id]);
+  const injuredWorld=await ok('/api/legends/world');
+  assert.ok(injuredWorld.injuredCount>=1,'The manager world must report injured players');
+  const medicalResult=await ok('/api/legends/world',{method:'POST',body:{action:'recover'}});
+  assert.ok(medicalResult.detail.includes('Staff medico'),'Medical recovery must use the club medical system');
+  const afterMedical=await ok('/api/legends/world');
+  assert.equal(Number(afterMedical.players.find(x=>x.id===injuredPlayer.id).injury_days),3,'The medical treatment must reduce the selected injury prognosis');
+  const repeatedMedical=await request('/api/legends/world',{method:'POST',body:{action:'recover'}});
+  assert.equal(repeatedMedical.status,409,'Medical recovery must be limited to one treatment per day');
   const marketTarget=worldAfterMatch.market[0];
   await ok('/api/legends/world',{method:'POST',body:{action:'buy',playerId:marketTarget.id}});
   const worldAfterBuy=await ok('/api/legends/world');
