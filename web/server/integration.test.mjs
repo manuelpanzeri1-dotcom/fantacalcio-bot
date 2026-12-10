@@ -55,6 +55,11 @@ try{
   assert.equal(pageResponse.status,200,'Frontend must load');
   const pageHtml=await pageResponse.text();
   assert.ok(pageHtml.includes('/command-center.js')&&pageHtml.includes('/command-center.css'),'Frontend must include the Command Center assets');
+  assert.ok(pageHtml.includes('organizePageSections')&&pageHtml.includes('fh-page-tabs')&&pageHtml.includes('fh-page-panels'),'Long page sections must be navigable through clickable tabs');
+  assert.ok(pageHtml.includes('mobile-more-menu')&&pageHtml.includes('mobile-more-toggle'),'Mobile navigation must stay compact and expose secondary pages through More');
+  assert.ok(pageHtml.includes('maximumFractionDigits:0'),'User-facing numeric formatting must not show unnecessary decimal digits');
+  const serverSource=await readFile(new URL('./index.js',import.meta.url),'utf8');
+  assert.ok(serverSource.includes('a-z0-9.-')&&!serverSource.includes('!/^https:\\\\/\\\\/\\\\//i.test(info.thumburl)'),'Wikimedia portrait URLs must accept normal HTTPS hosts rather than requiring a malformed triple slash');
   assert.ok(pageHtml.includes('Listone calciatori (CSV standard)')&&pageHtml.includes('readImportWorkbook')&&pageHtml.includes('csvDelimiter'),'Frontend must import standard CSV listone files with delimiter detection');
   assert.ok(pageHtml.includes('data-page=\"listone\"')&&pageHtml.includes('player-catalog'),'Frontend must expose the seasonal player catalog page');
   assert.ok(pageHtml.includes('data-page=\"formation\"')&&pageHtml.includes('loadRecommendedLineupPage'),'Frontend must expose named-player lineup builder');
