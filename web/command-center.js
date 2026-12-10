@@ -5,7 +5,7 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
     const role = ["P","D","C","A"].includes(player.role) ? player.role : "C";
     const initials = String(player.player_name || "?").trim().split(/\s+/).slice(0,2).map(part => part[0] || "").join("").toUpperCase() || "?";
     const kit = {P:"🧤",D:"🛡️",C:"⚡",A:"🎯"}[role];
-    return '<div class="player-portrait role-' + role + '" role="img" aria-label="Illustrazione giocatore ' + safeText(player.player_name) + ', ' + ({P:"portiere",D:"difensore",C:"centrocampista",A:"attaccante"}[role]) + '"><span>' + kit + '</span><b>' + safeText(initials) + '</b></div>';
+    return player.photo_url ? '<div class="player-portrait role-' + role + ' has-photo"><img src="' + safeText(player.photo_url) + '" alt="Foto di ' + safeText(player.player_name) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove(\'has-photo\');this.remove()"><span>' + kit + '</span><b>' + safeText(initials) + '</b></div>' : '<div class="player-portrait role-' + role + '" role="img" aria-label="Avatar di ' + safeText(player.player_name) + ', ' + ({P:"portiere",D:"difensore",C:"centrocampista",A:"attaccante"}[role]) + '"><span>' + kit + '</span><b>' + safeText(initials) + '</b></div>';
   }
   function openPlayerEditor(player) {
     const ownerTeamId = player.owner_team_id || player.team_id;
@@ -18,6 +18,7 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
       '<div class="form-grid"><div class="field"><label>Ruolo</label><select name="role">' +
       ["P","D","C","A"].map(role => '<option value="' + role + '" ' + (player.role === role ? "selected" : "") + '>' + ({P:"Portiere",D:"Difensore",C:"Centrocampista",A:"Attaccante"}[role]) + '</option>').join("") +
       '</select></div><div class="field"><label>Prezzo</label><input name="price" type="number" min="0" step="1" required value="' + Number(player.purchase_price ?? 0) + '"></div></div>' +
+      '<div class="field"><label>Foto giocatore (URL https)</label><input name="photoUrl" type="url" placeholder="https://..." value="' + safeText(player.photo_url || '') + '"><small class="muted">Usa un’immagine di cui hai i diritti o una fonte autorizzata.</small></div>' +
       '<div class="field"><label>In prestito DA</label><select name="loanFromTeamId" class="control">' + loanFromOptions + '</select><small class="muted">Scegli la squadra proprietaria da cui arriva il calciatore. La squadra visualizzata è quella che lo riceve.</small></div>' +
       '<button class="btn primary">Salva modifiche</button><div class="status" id="command-edit-status"></div></form>';
     modalOpen("edit-modal");
@@ -26,7 +27,7 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
       const fields = new FormData(event.currentTarget), status = q("#command-edit-status");
       try {
         await api("/api/teams/" + ownerTeamId + "/roster/" + player.id, methodBody("PUT", {
-          player: fields.get("player"), role: fields.get("role"), price: Number(fields.get("price")),
+          player: fields.get("player"), role: fields.get("role"), price: Number(fields.get("price")), photoUrl: fields.get("photoUrl") || null,
           loanFromTeamId: fields.get("loanFromTeamId") || null, rosterTeamId
         }));
         modalClose("edit-modal");
