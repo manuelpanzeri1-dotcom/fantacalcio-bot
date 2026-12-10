@@ -210,7 +210,7 @@ try{
   assert.equal(suggestedLineup.complete,false);
   const opponentStudy=await ok('/api/leagues/'+league.id+'/opponent-study?teamId='+teamA.id+'&opponentId='+teamB.id);
   assert.equal(opponentStudy.opponent.name,'Team Beta');
-  assert.equal(opponentStudy.teamStats.played,3);assert.equal(opponentStudy.headToHead.length,3,'Opponent study must include all direct encounters');assert.equal(opponentStudy.teamSquadDetails.total,1);
+  assert.equal(opponentStudy.teamStats.played,3);assert.equal(opponentStudy.headToHead.length,3,'Opponent study must include all direct encounters');assert.equal(opponentStudy.teamSquadDetails.total,1);assert.equal(opponentStudy.teamPlayers[0].player_name,'Player One');assert.equal(opponentStudy.opponentPlayers[0].player_name,'Player Two');
   const managerState=await ok('/api/leagues/'+league.id+'/legends/game');
   assert.equal(managerState.profile.coins,500);
   const trainingReward=await ok('/api/leagues/'+league.id+'/legends/game',{method:'POST',body:{action:'train'}});
