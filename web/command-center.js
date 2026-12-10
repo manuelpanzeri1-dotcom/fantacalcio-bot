@@ -1,6 +1,12 @@
 window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
   const q = selector => document.querySelector(selector);
   const qa = selector => [...document.querySelectorAll(selector)];
+  function playerPortrait(player) {
+    const role = ["P","D","C","A"].includes(player.role) ? player.role : "C";
+    const initials = String(player.player_name || "?").trim().split(/\\s+/).slice(0,2).map(part => part[0] || "").join("").toUpperCase() || "?";
+    const kit = {P:"🧤",D:"🛡️",C:"⚡",A:"🎯"}[role];
+    return '<div class="player-portrait role-' + role + '" role="img" aria-label="Illustrazione giocatore ' + safeText(player.player_name) + ', ' + ({P:"portiere",D:"difensore",C:"centrocampista",A:"attaccante"}[role]) + '"><span>' + kit + '</span><b>' + safeText(initials) + '</b></div>';
+  }
   function openPlayerEditor(player) {
     const ownerTeamId = player.owner_team_id || player.team_id;
     const rosterTeamId = player.team_id;
@@ -53,8 +59,8 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
           const team = teams.find(item => item.id === player.team_id);
           const loanLabel = player.on_loan ? 'In prestito da ' + (player.owner_team_name || 'altra squadra') : '';
           return '<article class="roster-player" data-player-row data-search="' + safeText(player.player_name + " " + (team?.name || "") + " " + (player.owner_team_name || "")) + '">' +
-            '<div class="roster-player-main"><strong>' + safeText(player.player_name) + '</strong>' +
-            (selected === "all" ? '<small>' + safeText(team?.name || "Squadra") + (loanLabel ? ' · ' + safeText(loanLabel) : '') + '</small>' : (loanLabel ? '<small>' + safeText(loanLabel) + '</small>' : "")) + '</div>' +
+            playerPortrait(player) + '<div class="roster-player-main"><strong>' + safeText(player.player_name) + '</strong>' +
+            (selected === "all" ? '<small>' + safeText(team?.name || "Squadra") + (loanLabel ? ' · ' + safeText(loanLabel) : '') + '</small>' : (loanLabel ? '<small>' + safeText(loanLabel) + '</small>' : '<small>' + ({P:"PORTIERE",D:"DIFENSORE",C:"CENTROCAMPISTA",A:"ATTACCANTE"}[player.role] || "CALCIATORE") + '</small>')) + '</div>' +
             '<div class="roster-player-side"><span class="roster-price">' + (player.purchase_price == null ? "Prezzo n.d." : money(player.purchase_price) + " CR") + '</span>' +
             (player.on_loan ? '<span class="loan-badge">PRESTITO</span>' : '') +
             (isAdmin() ? '<button class="btn secondary small" data-edit-player="' + safeText(player.id) + '">Modifica</button>' : "") + '</div></article>';
