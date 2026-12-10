@@ -1226,7 +1226,7 @@ async function route(req, res) {
   }
   const revokeInvite=url.pathname.match(/^\/api\/invites\/([0-9a-f-]+)$/i);
   if(req.method==='DELETE' && revokeInvite){const r=await pool.query(`UPDATE fantahub.league_invites i SET revoked_at=now() FROM fantahub.league_members lm WHERE i.id=$1 AND lm.league_id=i.league_id AND lm.user_id=$2 AND lm.role IN ('owner','admin') RETURNING i.id`,[revokeInvite[1],user.id]);if(!r.rowCount)return send(res,404,{error:'Invito non trovato o permessi insufficienti.'});return send(res,200,{ok:true});}
-  const legendsRoute=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/legends(?:\/profile)?$/i);
+  const legendsRoute=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/legends(?:\/(?:profile|daily-checkin))?$/i);
   if(legendsRoute){
     const leagueId=legendsRoute[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
@@ -1254,9 +1254,7 @@ async function route(req, res) {
         return send(res,200,{ok:true,checkedIn:true,streak,total,points,message:streak%7===0?'Bonus fedeltà settimanale!':'Presenza registrata: +10 XP.'});
       }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
     }
-    if(req.method==='GET'&&!url.pathname.endsWith('/profile')){
-      const checkin=await pool.query("SELECT last_checkin::text AS last_checkin,streak,total_checkins,(last_checkin=CURRENT_DATE) AS checked_in_today FROM fantahub.legends_daily_checkins WHERE league_id=$1 AND user_id=$2",[leagueId,user.id]);
-      if(req.method==='POST'&&url.pathname.endsWith('/profile')){
+    if(req.method==='POST'&&url.pathname.endsWith('/profile')){
       const nickname=String(body.nickname||'').trim();
       if(nickname.length<2||nickname.length>24)return send(res,400,{error:'Il soprannome deve contenere da 2 a 24 caratteri.'});
       const r=await pool.query(`INSERT INTO fantahub.legends_profiles(league_id,user_id,nickname) VALUES($1,$2,$3)
@@ -1264,6 +1262,7 @@ async function route(req, res) {
       return send(res,200,{profile:r.rows[0]});
     }
     if(req.method==='GET'&&!url.pathname.endsWith('/profile')){
+      const checkin=await pool.query("SELECT last_checkin::text AS last_checkin,streak,total_checkins,(last_checkin=CURRENT_DATE) AS checked_in_today FROM fantahub.legends_daily_checkins WHERE league_id=$1 AND user_id=$2",[leagueId,user.id]);
       await refreshLegendsForLeague(leagueId);
       const leaderboard=await pool.query(`SELECT lm.user_id,COALESCE(lp.nickname,u.display_name) AS display_name,
         COALESCE((SELECT sum(x.points)::int FROM fantahub.legends_xp_events x WHERE x.league_id=lm.league_id AND x.user_id=lm.user_id),0) AS xp,
