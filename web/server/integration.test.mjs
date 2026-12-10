@@ -66,7 +66,7 @@ try{
   assert.ok(serverSource.includes('a-z0-9.-')&&!serverSource.includes('!/^https:\\\\/\\\\/\\\\//i.test(info.thumburl)'),'Wikimedia portrait URLs must accept normal HTTPS hosts rather than requiring a malformed triple slash');
   assert.ok(serverSource.includes('if(tokens.length<1)return null;')&&serverSource.includes('commons_photo_retry_v2'),'Single-name players must be eligible for portrait lookup and old failed attempts must be retried after the fix');
   assert.ok(pageHtml.includes('Listone della stagione corrente aggiornato')&&pageHtml.includes('Gli stati di disponibilità')&&pageHtml.includes('fmt(p.score)'),'The lineup must disclose data freshness and explain how player availability is verified');
-  assert.ok(pageHtml.includes('player-availability')&&pageHtml.includes('availability-form')&&pageHtml.includes('NON SCHIERABILI')&&pageHtml.includes('availability-sync'),'Lineup must provide an availability editor and clearly separate unavailable players');
+  assert.ok(pageHtml.includes('player-availability')&&pageHtml.includes('availability-form')&&pageHtml.includes('NON SCHIERABILI')&&pageHtml.includes('availability-sync')&&pageHtml.includes('Non verificati, non schierati'),'Lineup must provide an availability editor and clearly separate unavailable players');
   assert.ok(pageHtml.includes('Listone calciatori (CSV standard)')&&pageHtml.includes('readImportWorkbook')&&pageHtml.includes('csvDelimiter'),'Frontend must import standard CSV listone files with delimiter detection');
   assert.ok(pageHtml.includes('data-page=\"listone\"')&&pageHtml.includes('player-catalog'),'Frontend must expose the seasonal player catalog page');
   assert.ok(pageHtml.includes('data-page=\"formation\"')&&pageHtml.includes('loadRecommendedLineupPage'),'Frontend must expose named-player lineup builder');
@@ -225,6 +225,10 @@ try{
   ]}});
   const catalogResult=await ok('/api/leagues/'+league.id+'/player-catalog');
   assert.equal(catalogResult.rows.length,2,'Listone import must populate the current-season player catalog');
+  const unknownLineup=await ok('/api/leagues/'+league.id+'/recommended-lineup?teamId='+teamA.id);
+  assert.ok(!unknownLineup.starters.some(x=>x.player_name==='Player One'),'Players without verified availability must not be recommended');
+  assert.ok(unknownLineup.unverified.some(x=>x.player_name==='Player One'),'Unverified players must be listed separately');
+  await ok('/api/leagues/'+league.id+'/player-availability',{method:'PUT',body:{playerName:'Player One',status:'available',source:'Verifica manuale test'}});
   const suggestedLineup=await ok('/api/leagues/'+league.id+'/recommended-lineup?teamId='+teamA.id);
   assert.equal(suggestedLineup.starters[0].player_name,'Player One');
   assert.equal(suggestedLineup.complete,false);
@@ -256,7 +260,8 @@ try{
   assert.ok(clearedLineup.starters.some(x=>x.player_name==='Player One'),'Clearing a suspension must return the player to lineup eligibility');
   await ok('/api/leagues/'+league.id+'/player-availability',{method:'PUT',body:{playerName:'Player One',status:'red_card',reason:'Scadenza test',source:'Test',expiresAt:'2000-01-01T00:00:00.000Z'}});
   const expiredLineup=await ok('/api/leagues/'+league.id+'/recommended-lineup?teamId='+teamA.id);
-  assert.ok(expiredLineup.starters.some(x=>x.player_name==='Player One'),'Expired unavailability must not block a player forever');
+  assert.ok(!expiredLineup.starters.some(x=>x.player_name==='Player One'),'Expired availability must require a fresh verification rather than silently allowing a player');
+  assert.ok(expiredLineup.unverified.some(x=>x.player_name==='Player One'),'Expired player availability must be marked unverified');
   const opponentStudy=await ok('/api/leagues/'+league.id+'/opponent-study?teamId='+teamA.id+'&opponentId='+teamB.id);
   assert.equal(opponentStudy.opponent.name,'Team Beta');
   assert.equal(opponentStudy.teamStats.played,3);assert.equal(opponentStudy.headToHead.length,3,'Opponent study must include all direct encounters');assert.equal(opponentStudy.teamSquadDetails.total,1);assert.equal(opponentStudy.teamPlayers[0].player_name,'Player One');assert.equal(opponentStudy.opponentPlayers[0].player_name,'Player Two');
