@@ -1236,10 +1236,10 @@ async function route(req, res) {
       const client=await pool.connect();
       try{
         await client.query('BEGIN');
-        const prior=await client.query('SELECT last_checkin,streak,total_checkins FROM fantahub.legends_daily_checkins WHERE league_id=$1 AND user_id=$2 FOR UPDATE',[leagueId,user.id]);
+        const prior=await client.query('SELECT last_checkin,streak,total_checkins,(last_checkin=CURRENT_DATE) AS checked_today FROM fantahub.legends_daily_checkins WHERE league_id=$1 AND user_id=$2 FOR UPDATE',[leagueId,user.id]);
         const old=prior.rows[0],today=await client.query("SELECT CURRENT_DATE::text AS today");
         const day=today.rows[0].today;
-        if(old&&String(old.last_checkin).slice(0,10)===day){await client.query('ROLLBACK');return send(res,409,{error:'Hai già riscosso la ricompensa di oggi.',checkedIn:true,streak:Number(old.streak),total:Number(old.total_checkins)});}
+        if(old&&old.checked_today){await client.query('ROLLBACK');return send(res,409,{error:'Hai già riscosso la ricompensa di oggi.',checkedIn:true,streak:Number(old.streak),total:Number(old.total_checkins)});}
         const consecutive=old&&await client.query("SELECT ($1::date=CURRENT_DATE-1) AS yes",[old.last_checkin]);
         const streak=old?(consecutive.rows[0].yes?Number(old.streak)+1:1):1;
         const total=Number(old?.total_checkins||0)+1;
