@@ -15,7 +15,7 @@ Piattaforma web multi-lega per gestire un campionato di fantacalcio. Il bot What
 - Gestione squadre, rinomina, stemma emoji, colori e stile maglia (tinta unita, righe verticali/orizzontali o diagonale) salvati nel database, inviti e importazione di file XLSX/XLS/CSV.
 - Legends con missioni automatiche basate su risultati, sequenze, classifica e mercato, XP, livelli, trofei e classifica personale. Le sfide includono prima vittoria, riscossa dopo una sconfitta, serie di tre e cinque vittorie, imbattibilità, fortezza casalinga, podio, miglior attacco/difesa, colpi in trasferta, scambi ripetuti e traguardi di plusvalenza.
 - Analisi comparativa delle rose con conteggio per ruolo, crediti investiti e calciatori a costo zero, usando esclusivamente i dati caricati.
-- Interfaccia responsive, con navigazione ottimizzata per telefono, ritratti illustrati originali per ogni calciatore (iniziali e reparto, senza fingere fotografie ufficiali), stati missione leggibili e micro-interazioni sulle schede.
+- Interfaccia responsive, con navigazione ottimizzata per telefono, avatar grafici personalizzati per ogni calciatore, con iniziali e reparto (senza fingere fotografie ufficiali), stati missione leggibili e micro-interazioni sulle schede.
 - Sicurezza account: verifica email e recupero password tramite Resend configurato, cambio password autenticato, cancellazione account con trasferimento della proprietà delle leghe e revoca delle sessioni.
 
 ## Dati e permessi
