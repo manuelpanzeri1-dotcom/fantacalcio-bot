@@ -2016,7 +2016,18 @@ async function route(req, res) {
           const previous=await client.query("SELECT count(*)::int AS n FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2 AND match_type='league'",[user.id,p.season]);
           const matchday=Number(previous.rows[0].n)+1,fixture=await client.query('SELECT opponent_name,opponent_power FROM fantahub.legends_world_fixtures WHERE user_id=$1 AND season=$2 AND matchday=$3',[user.id,p.season,matchday]);
           if(!fixture.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Calendario non disponibile per questa giornata.'});}
-          const opponentName=fixture.rows[0].opponent_name,opponentPower=Number(fixture.rows[0].opponent_power);
+          let opponentName=fixture.rows[0].opponent_name,opponentPower=Number(fixture.rows[0].opponent_power),opponentUserId=null,opponentClub=null,opponentStaffRoles=new Set();
+          const candidate=await client.query("SELECT c.* FROM fantahub.legends_world_clubs c WHERE c.user_id<>$1 AND c.division=$2 AND c.season=$3 AND (SELECT count(*) FROM fantahub.legends_world_matches m WHERE m.user_id=c.user_id AND m.season=c.season AND m.match_type='league')=$4 AND NOT EXISTS(SELECT 1 FROM fantahub.legends_world_actions a WHERE a.user_id=c.user_id AND a.action_code='match' AND a.action_day=CURRENT_DATE) ORDER BY c.reputation DESC LIMIT 1 FOR UPDATE SKIP LOCKED",[user.id,p.division,p.season,Number(previous.rows[0].n)]);
+          if(candidate.rowCount){
+            const candidateClub=candidate.rows[0],candidateSquad=await client.query("SELECT count(*)::int AS n,COALESCE(avg(overall*fitness/100.0),0)::numeric AS avg_power FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0",[candidateClub.user_id]);
+            if(Number(candidateSquad.rows[0].n)>=11){
+              const candidateStaff=await client.query("SELECT staff_role FROM fantahub.legends_world_staff WHERE user_id=$1",[candidateClub.user_id]);
+              opponentStaffRoles=new Set(candidateStaff.rows.map(x=>x.staff_role));opponentUserId=candidateClub.user_id;opponentClub=candidateClub;opponentName=candidateClub.club_name;
+              opponentPower=Math.round(Number(candidateSquad.rows[0].avg_power)+Number(candidateClub.stadium_level)*1.5+Number(candidateClub.training_level)+(opponentStaffRoles.has('coach')?2:0));
+              await client.query('UPDATE fantahub.legends_world_fixtures SET opponent_name=$4,opponent_power=$5 WHERE user_id=$1 AND season=$2 AND matchday=$3',[user.id,p.season,matchday,opponentName,opponentPower]);
+              await client.query('UPDATE fantahub.legends_world_fixtures SET opponent_name=$4,opponent_power=$5 WHERE user_id=$1 AND season=$2 AND matchday=$3',[candidateClub.user_id,candidateClub.season,matchday,p.club_name,ownPower]);
+            }
+          }
           const ownScore=Math.max(0,Math.min(5,Math.round(1.25+(ownPower-opponentPower)/13+Math.random()*1.6))),awayScore=Math.max(0,Math.min(5,Math.round(1.2+(opponentPower-ownPower)/13+Math.random()*1.6)));
           const outcome=ownScore>awayScore?'W':ownScore===awayScore?'D':'L';
           coinsDelta=(outcome==='W'?180:outcome==='D'?110:60)+Number(p.stadium_level)*5;
