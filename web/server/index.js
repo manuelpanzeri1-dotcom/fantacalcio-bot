@@ -287,6 +287,7 @@ async function ensureLegendsTables(){
   )`);
   await pool.query("CREATE INDEX IF NOT EXISTS legends_world_challenges_incoming_idx ON fantahub.legends_world_challenges(opponent_id,status,created_at DESC)");
   await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS legends_world_challenges_pending_idx ON fantahub.legends_world_challenges(challenger_id,opponent_id) WHERE status='pending'");
+  await pool.query("CREATE UNIQUE INDEX IF NOT EXISTS legends_world_challenges_pair_pending_idx ON fantahub.legends_world_challenges(LEAST(challenger_id,opponent_id),GREATEST(challenger_id,opponent_id)) WHERE status='pending'");
 
 }
 async function refreshLegendsForLeague(leagueId){
@@ -1962,7 +1963,7 @@ async function route(req, res) {
         return send(res,200,{ok:true,detail,coins:nextCoins,reputation:nextRep,level:nextLevel});
       }
       return send(res,405,{error:'Metodo non supportato.'});
-    }catch(error){try{await client.query('ROLLBACK');}catch{}throw error;}finally{client.release();}
+    }catch(error){try{await client.query('ROLLBACK');}catch{}if(error.code==='23505')return send(res,409,{error:'Esiste già una sfida in attesa tra questi club.'});throw error;}finally{client.release();}
   }
   const legendsGameMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/legends\/game$/i);
   if(legendsGameMatch){
