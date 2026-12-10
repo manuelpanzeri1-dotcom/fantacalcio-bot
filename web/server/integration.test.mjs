@@ -60,6 +60,7 @@ try{
   assert.ok(pageHtml.includes('.roster-player-main strong')&&pageHtml.includes('.calendar-team strong'),'Theme must explicitly style roster and calendar player/team names');
   assert.ok(pageHtml.includes('id="fantahub-theme-final"'),'Final dark palette overrides must load after legacy inline styles');
   assert.ok(pageHtml.includes('id="fantahub-legends-portraits"')&&pageHtml.includes('legend-face'),'Legends must use distinct, readable participant portraits and responsive card polish');
+  assert.ok(pageHtml.includes('id="fantahub-product-polish"')&&pageHtml.includes(':focus-visible'),'The final product layer must include accessible focus states and consistent interactions');
   assert.ok(pageHtml.includes('Hall of Legends')&&pageHtml.includes('data-legend-filter')&&pageHtml.includes('legend-podium-card'),'Legends must render the competitive career, podium, and working mission filters');
   assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
   assert.ok(pageHtml.includes('autoLoansCount')&&pageHtml.includes('borrowers.length===1'),'Excel import must reconstruct unambiguous duplicate zero-cost loan copies');
