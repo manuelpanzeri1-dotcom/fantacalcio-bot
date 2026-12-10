@@ -139,6 +139,16 @@ try{
   assert.ok(styleSource.includes('.radar-hero'),'Command Center stylesheet must include FantaRadar styles');
   assert.ok(styleSource.includes('.player-portrait')&&styleSource.includes('.legend-mission-state'),'Styles must include player portrait and Legends challenge polish');
   assert.ok(styleSource.includes('select option')&&styleSource.includes('color-scheme:dark'),'Dropdown options must remain legible on native select menus');
+  const fh2CssResponse=await fetch(origin+'/fantahub-2.css');
+  assert.equal(fh2CssResponse.status,200,'FantaHub 2 visual system must be served as a real asset');
+  const fh2Css=await fh2CssResponse.text();
+  assert.ok(fh2Css.includes('.lm-hero')&&fh2Css.includes('--accent:#ff7a28'),'The orange design system and independent Legends interface must be served');
+  const themeScriptResponse=await fetch(origin+'/fantahub-theme.js');
+  assert.equal(themeScriptResponse.status,200,'The light/dark theme controller must be served');
+  const themeScript=await themeScriptResponse.text();
+  assert.ok(themeScript.includes('localStorage.setItem')&&pageHtml.includes('id="theme-toggle"'),'Theme choice must persist and have a working navigation control');
+  assert.ok(pageHtml.indexOf('href="/fantahub-2.css"')>pageHtml.lastIndexOf('</style>'),'The new visual system must load after legacy inline styles');
+
   const health=await ok('/api/health');
   assert.equal(health.database,'connected');
   const marketColumns=await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='transactions' AND column_name IN ('purchase_price_at_sale','profit')");
