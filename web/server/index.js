@@ -59,6 +59,8 @@ async function ensureDataSchema(){
     ALTER COLUMN purchase_price TYPE numeric(10,0)
     USING CASE WHEN purchase_price IS NULL THEN NULL ELSE round(purchase_price) END`);
   await pool.query('ALTER TABLE fantahub.roster_entries ADD COLUMN IF NOT EXISTS loan_to_team_id uuid REFERENCES fantahub.teams(id) ON DELETE SET NULL');
+  await pool.query('ALTER TABLE fantahub.roster_entries ADD COLUMN IF NOT EXISTS photo_url text');
+
   await pool.query('CREATE INDEX IF NOT EXISTS roster_entries_loan_to_idx ON fantahub.roster_entries(loan_to_team_id) WHERE loan_to_team_id IS NOT NULL');
   await pool.query(`ALTER TABLE fantahub.transactions ALTER COLUMN credits TYPE numeric(10,0) USING round(credits)`);
   await pool.query(`ALTER TABLE fantahub.transactions ADD COLUMN IF NOT EXISTS purchase_price_at_sale numeric(10,0), ADD COLUMN IF NOT EXISTS profit numeric(10,0)`);
@@ -100,6 +102,15 @@ async function ensureLegendsTables(){
     PRIMARY KEY(league_id,user_id,code)
   )`);
   await pool.query('CREATE INDEX IF NOT EXISTS legends_xp_leaderboard_idx ON fantahub.legends_xp_events(league_id,user_id)');
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_daily_checkins (
+    league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    last_checkin date NOT NULL,
+    streak integer NOT NULL DEFAULT 1 CHECK(streak>0),
+    total_checkins integer NOT NULL DEFAULT 1 CHECK(total_checkins>0),
+    PRIMARY KEY(league_id,user_id)
+  )`);
+
 }
 async function refreshLegendsForLeague(leagueId){
   const client=await pool.connect();
@@ -787,7 +798,7 @@ async function route(req, res) {
         for(const row of clean){
           const teamId=await ensureTeamId(row.team),loanToTeamId=row.loanTo?await ensureTeamId(row.loanTo):null;
           if(loanToTeamId===teamId)throw new Error(row.player+' non può essere in prestito alla stessa squadra proprietaria.');
-          const inserted=await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price,loan_to_team_id) VALUES($1,$2,$3,$4,$5) RETURNING id,player_name,role,purchase_price,loan_to_team_id',[teamId,row.player,row.role,row.price,loanToTeamId]);
+          const inserted=await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price,loan_to_team_id,photo_url) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,player_name,role,purchase_price,loan_to_team_id,photo_url',[teamId,row.player,row.role,row.price,loanToTeamId]);
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,teamId,inserted.rows[0].id,row.player,JSON.stringify(inserted.rows[0]),user.id]);
           saved++;
         }
@@ -911,19 +922,20 @@ async function route(req, res) {
     }
     if(!admin)return send(res,403,{error:'Solo il proprietario o un amministratore può modificare le rose.'});
     if(req.method==='POST'||req.method==='PUT'){
-      const player=String(body.player||body.player_name||'').trim(),role=String(body.role||'').toUpperCase(),price=Number(body.price??body.purchase_price);
+      const player=String(body.player||body.player_name||'').trim(),role=String(body.role||'').toUpperCase(),price=Number(body.price??body.purchase_price),photoUrl=body.photoUrl===undefined?null:String(body.photoUrl||'').trim();
       const hasLoanFrom=Object.prototype.hasOwnProperty.call(body,'loanFromTeamId');
       const loanFromTeamId=hasLoanFrom?(body.loanFromTeamId||null):null;
       const rosterTeamId=String(body.rosterTeamId||teamId);
       const loanToTeamId=body.loanToTeamId===undefined?(body.loan_to_team_id||null):(body.loanToTeamId||null);
       if(!player||player.length>100||!['P','D','C','A'].includes(role)||!Number.isInteger(price)||price<0||price>100000||loanToTeamId===teamId)return send(res,400,{error:'Inserisci nome, ruolo e prezzo validi e una squadra di prestito diversa dalla proprietaria.'});
+      if(photoUrl!==null&&photoUrl!==''&&(!/^https:\/\//i.test(photoUrl)||photoUrl.length>1000))return send(res,400,{error:'L’immagine deve avere un indirizzo HTTPS valido.'});
       if(loanToTeamId){const target=await pool.query('SELECT id FROM fantahub.teams WHERE id=$1 AND league_id=$2',[loanToTeamId,leagueId]);if(!target.rowCount)return send(res,400,{error:'La squadra che riceve il prestito non appartiene a questa lega.'});}
       const client=await pool.connect();
       try{
         await client.query('BEGIN');
         let r;
         if(req.method==='POST'){
-          r=await client.query("INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price,loan_to_team_id) VALUES($1,$2,$3,$4,$5) RETURNING id,player_name,role,purchase_price,loan_to_team_id",[teamId,player,role,price,loanToTeamId]);
+          r=await client.query("INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price,loan_to_team_id) VALUES($1,$2,$3,$4,$5) RETURNING id,player_name,role,purchase_price,loan_to_team_id",[teamId,player,role,price,loanToTeamId,photoUrl||null]);
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,teamId,r.rows[0].id,player,JSON.stringify(r.rows[0]),user.id]);
           await client.query('COMMIT');return send(res,201,{player:r.rows[0]});
         }
@@ -947,12 +959,12 @@ async function route(req, res) {
           const duplicate=await client.query("SELECT id,team_id,player_name,role,purchase_price,loan_to_team_id FROM fantahub.roster_entries WHERE team_id=$1 AND lower(player_name)=lower($2) AND id<>$3 FOR UPDATE",[effectiveOwner,player,entryId]);
           if(duplicate.rowCount){
             const canonical=duplicate.rows[0];
-            r=await client.query("UPDATE fantahub.roster_entries SET player_name=$1,role=$2,purchase_price=$3,loan_to_team_id=$4 WHERE id=$5 RETURNING id,team_id,player_name,role,purchase_price,loan_to_team_id",[player,role,price,effectiveLoanTo,canonical.id]);
+            r=await client.query("UPDATE fantahub.roster_entries SET player_name=$1,role=$2,purchase_price=$3,loan_to_team_id=$4,photo_url=COALESCE($6,photo_url) WHERE id=$5 RETURNING id,team_id,player_name,role,purchase_price,loan_to_team_id,photo_url",[player,role,price,effectiveLoanTo,canonical.id,photoUrl]);
             await client.query("DELETE FROM fantahub.roster_entries WHERE id=$1 AND team_id=$2",[entryId,teamId]);
             await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'update',$5::jsonb,$6::jsonb,$7)",[leagueId,effectiveOwner,canonical.id,player,JSON.stringify(canonical),JSON.stringify(r.rows[0]),user.id]);
             await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'delete',$5::jsonb,NULL,$6)",[leagueId,teamId,entryId,old.rows[0].player_name,JSON.stringify(old.rows[0]),user.id]);
           }else{
-            r=await client.query("UPDATE fantahub.roster_entries SET team_id=$1,player_name=$2,role=$3,purchase_price=$4,loan_to_team_id=$5 WHERE id=$6 AND team_id=$7 RETURNING id,team_id,player_name,role,purchase_price,loan_to_team_id",[effectiveOwner,player,role,price,effectiveLoanTo,entryId,teamId]);
+            r=await client.query("UPDATE fantahub.roster_entries SET team_id=$1,player_name=$2,role=$3,purchase_price=$4,loan_to_team_id=$5,photo_url=COALESCE($8,photo_url) WHERE id=$6 AND team_id=$7 RETURNING id,team_id,player_name,role,purchase_price,loan_to_team_id,photo_url",[effectiveOwner,player,role,price,effectiveLoanTo,entryId,teamId,photoUrl]);
             await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'update',$5::jsonb,$6::jsonb,$7)",[leagueId,teamId,entryId,player,JSON.stringify(old.rows[0]),JSON.stringify(r.rows[0]),user.id]);
           }
           await client.query('COMMIT');return send(res,200,{player:r.rows[0],mergedDuplicate:duplicate.rowCount>0});
@@ -1048,7 +1060,7 @@ async function route(req, res) {
   if(req.method==='GET'&&allRosters){
     const leagueId=allRosters[1],m=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!m.rowCount)return send(res,404,{error:'Lega non trovata.'});
-    const r=await pool.query("SELECT COALESCE(lt.id,t.id) AS team_id,COALESCE(lt.name,t.name) AS team_name,t.id AS owner_team_id,t.name AS owner_team_name,lt.id AS loan_to_team_id,lt.name AS loan_to_team_name,(lt.id IS NOT NULL) AS on_loan,re.id,re.player_name,re.role,re.purchase_price FROM fantahub.teams t LEFT JOIN fantahub.roster_entries re ON re.team_id=t.id LEFT JOIN fantahub.teams lt ON lt.id=re.loan_to_team_id AND lt.league_id=$1 WHERE t.league_id=$1 AND (re.id IS NULL OR NOT EXISTS (SELECT 1 FROM fantahub.roster_entries loan_owner WHERE loan_owner.team_id<>t.id AND loan_owner.loan_to_team_id=t.id AND lower(loan_owner.player_name)=lower(re.player_name))) ORDER BY COALESCE(lt.name,t.name),CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 WHEN 'A' THEN 4 ELSE 5 END,re.player_name",[leagueId]);
+    const r=await pool.query("SELECT COALESCE(lt.id,t.id) AS team_id,COALESCE(lt.name,t.name) AS team_name,t.id AS owner_team_id,t.name AS owner_team_name,lt.id AS loan_to_team_id,lt.name AS loan_to_team_name,(lt.id IS NOT NULL) AS on_loan,re.id,re.player_name,re.role,re.purchase_price,re.photo_url FROM fantahub.teams t LEFT JOIN fantahub.roster_entries re ON re.team_id=t.id LEFT JOIN fantahub.teams lt ON lt.id=re.loan_to_team_id AND lt.league_id=$1 WHERE t.league_id=$1 AND (re.id IS NULL OR NOT EXISTS (SELECT 1 FROM fantahub.roster_entries loan_owner WHERE loan_owner.team_id<>t.id AND loan_owner.loan_to_team_id=t.id AND lower(loan_owner.player_name)=lower(re.player_name))) ORDER BY COALESCE(lt.name,t.name),CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 WHEN 'A' THEN 4 ELSE 5 END,re.player_name",[leagueId]);
     return send(res,200,{rows:r.rows});
   }
   const rosterHistory=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/roster-history$/i);
@@ -1218,7 +1230,33 @@ async function route(req, res) {
   if(legendsRoute){
     const leagueId=legendsRoute[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
-    if(req.method==='POST'&&url.pathname.endsWith('/profile')){
+    if(req.method==='POST'&&url.pathname.endsWith('/daily-checkin')){
+      const membership=await pool.query('SELECT team_id FROM fantahub.team_memberships WHERE user_id=$1 AND team_id IN (SELECT id FROM fantahub.teams WHERE league_id=$2) ORDER BY created_at LIMIT 1',[user.id,leagueId]);
+      if(!membership.rowCount)return send(res,409,{error:'Collega una squadra alla tua utenza per partecipare alle Legends.'});
+      const client=await pool.connect();
+      try{
+        await client.query('BEGIN');
+        const prior=await client.query('SELECT last_checkin,streak,total_checkins FROM fantahub.legends_daily_checkins WHERE league_id=$1 AND user_id=$2 FOR UPDATE',[leagueId,user.id]);
+        const old=prior.rows[0],today=await client.query("SELECT CURRENT_DATE::text AS today");
+        const day=today.rows[0].today;
+        if(old&&String(old.last_checkin).slice(0,10)===day){await client.query('ROLLBACK');return send(res,409,{error:'Hai già riscosso la ricompensa di oggi.',checkedIn:true,streak:Number(old.streak),total:Number(old.total_checkins)});}
+        const consecutive=old&&await client.query("SELECT ($1::date=CURRENT_DATE-1) AS yes",[old.last_checkin]);
+        const streak=old?(consecutive.rows[0].yes?Number(old.streak)+1:1):1;
+        const total=Number(old?.total_checkins||0)+1;
+        await client.query(`INSERT INTO fantahub.legends_daily_checkins(league_id,user_id,last_checkin,streak,total_checkins)
+          VALUES($1,$2,CURRENT_DATE,$3,$4) ON CONFLICT(league_id,user_id) DO UPDATE SET last_checkin=CURRENT_DATE,streak=EXCLUDED.streak,total_checkins=EXCLUDED.total_checkins`,[leagueId,user.id,streak,total]);
+        const points=10+(streak%7===0?35:0);
+        await client.query(`INSERT INTO fantahub.legends_xp_events(league_id,user_id,team_id,source_key,mission_code,points,title,detail)
+          VALUES($1,$2,$3,$4,'daily_checkin',$5,$6,$7) ON CONFLICT(league_id,user_id,source_key) DO NOTHING`,[leagueId,user.id,membership.rows[0].team_id,'daily_checkin:'+day,points,streak%7===0?'Settimana perfetta':'Presenza quotidiana',streak%7===0?'Sette giorni consecutivi: bonus fedeltà incluso.':'Hai effettuato il check-in giornaliero.']);
+        if(total===1)await client.query(`INSERT INTO fantahub.legends_trophies(league_id,user_id,team_id,code,title,description)
+          VALUES($1,$2,$3,'daily_regular','Sempre in campo','Hai effettuato il tuo primo accesso giornaliero.') ON CONFLICT DO NOTHING`,[leagueId,user.id,membership.rows[0].team_id]);
+        await client.query('COMMIT');
+        return send(res,200,{ok:true,checkedIn:true,streak,total,points,message:streak%7===0?'Bonus fedeltà settimanale!':'Presenza registrata: +10 XP.'});
+      }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+    }
+    if(req.method==='GET'&&!url.pathname.endsWith('/profile')){
+      const checkin=await pool.query("SELECT last_checkin::text AS last_checkin,streak,total_checkins,(last_checkin=CURRENT_DATE) AS checked_in_today FROM fantahub.legends_daily_checkins WHERE league_id=$1 AND user_id=$2",[leagueId,user.id]);
+      if(req.method==='POST'&&url.pathname.endsWith('/profile')){
       const nickname=String(body.nickname||'').trim();
       if(nickname.length<2||nickname.length>24)return send(res,400,{error:'Il soprannome deve contenere da 2 a 24 caratteri.'});
       const r=await pool.query(`INSERT INTO fantahub.legends_profiles(league_id,user_id,nickname) VALUES($1,$2,$3)
@@ -1241,8 +1279,10 @@ async function route(req, res) {
         WHERE league_id=$1 AND user_id=$2 ORDER BY earned_at DESC`,[leagueId,user.id]);
       const profile=await pool.query('SELECT nickname FROM fantahub.legends_profiles WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
       const planAccess=await hasPremium(user.id,leagueId);
-      return send(res,200,{leaguePremium:planAccess.league,individualPremium:planAccess.individual,leaderboard:leaderboard.rows,events:events.rows,trophies:trophies.rows,profile:profile.rows[0]||null,missions:[
+      return send(res,200,{leaguePremium:planAccess.league,individualPremium:planAccess.individual,leaderboard:leaderboard.rows,events:events.rows,trophies:trophies.rows,profile:profile.rows[0]||null,checkin:checkin.rows[0]||null,missions:[
         {code:'first_win',title:'Prima vittoria',description:'Vinci la tua prima partita registrata.',points:40},
+        {code:'daily_checkin',title:'Presenza quotidiana',description:'Entra ogni giorno e riscuoti 10 XP. Ogni settimo giorno consecutivo ottieni 35 XP bonus.',points:10},
+
         {code:'win_streak_3',title:'Tre vittorie consecutive',description:'Vinci tre giornate consecutive.',points:60},
         {code:'comeback_win',title:'Riscatto immediato',description:'Vinci dopo una sconfitta nella giornata precedente.',points:25},
         {code:'unbeaten_three',title:'Tre giornate senza sconfitte',description:'Resta imbattuto per tre giornate consecutive.',points:35,premium:true},
