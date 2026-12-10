@@ -64,10 +64,10 @@ try{
   assert.ok(cssText.includes('FantaHub Matchday Club v2')&&cssText.includes('.nav:before')&&cssText.includes('.page-head{position:relative'),'The new Matchday Club application shell must replace the old layout on desktop and mobile');
   assert.ok(pageHtml.includes('/command-center.js')&&pageHtml.includes('/command-center.css'),'Frontend must include the Command Center assets');
   assert.ok(pageHtml.includes('function organizePageSections(){')&&!pageHtml.includes('button.dataset.fhTab=String(index)'),'Pages must not invent numbered section tabs; content stays in natural reading order');
-  assert.ok(pageHtml.includes('fantahub-readable-night-theme')&&pageHtml.includes('#page-content .card')&&pageHtml.includes('color:#f4f7fc!important'),'The final visual theme must keep card copy readable on dark surfaces');
-  assert.ok(pageHtml.includes("filter(item=>item.label.length>=3)")&&!pageHtml.includes("'Sezione '+(index+1)"),'Page navigation must use real section titles and never invent numbered placeholder labels');
+  assert.ok(pageHtml.includes('fantahub-design-system-v3')&&pageHtml.includes('--fh-ink:#f4f7fc')&&pageHtml.includes('#page-content .card'),'The unified Matchday Club design system must enforce readable contrast across app surfaces');
+  assert.ok(!pageHtml.includes('01 / OVERVIEW')&&!pageHtml.includes('02 / MATCH CENTER')&&!pageHtml.includes("'Sezione '+(index+1)"),'Dashboard headings must use meaningful Italian labels, never arbitrary section numbers');
   assert.ok(pageHtml.includes('mobile-more-menu')&&pageHtml.includes('mobile-more-toggle'),'Mobile navigation must stay compact and expose secondary pages through More');
-  assert.ok(pageHtml.includes('aria-controls="mobile-more-menu"')&&pageHtml.includes('id="fantahub-launch-polish"'),'The mobile More menu must use an independent overlay and the new high-contrast visual identity must load');
+  assert.ok(pageHtml.includes('aria-controls="mobile-more-menu"')&&pageHtml.includes('id="fantahub-design-system-v3"'),'The mobile More menu must use an independent overlay and the unified design system must load');
   assert.ok(pageHtml.includes('runNewsCheck(true)')&&pageHtml.includes('availabilityRowsHtml')&&pageHtml.includes('Ultimo controllo:'),'Player news must refresh automatically on the lineup page and show source-backed availability records');
   assert.ok(pageHtml.includes('fh-game-start')&&pageHtml.includes('Ricompense delle sfide')&&pageHtml.includes('Non modifica le rose reali'),'Legends must explain its onboarding, rewards and separation from the real league');
   assert.ok(pageHtml.includes('maximumFractionDigits:0'),'User-facing numeric formatting must not show unnecessary decimal digits');
