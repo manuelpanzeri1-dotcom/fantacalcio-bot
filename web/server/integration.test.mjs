@@ -246,6 +246,11 @@ try{
   const after=await ok('/api/leagues/'+league.id+'/rosters');
   assert.ok(after.rows.some(x=>x.player_name==='Player One'),'Earlier file in failed batch must be rolled back');
   assert.ok(!after.rows.some(x=>x.player_name==='Must Roll Back'));
+  const playerOne=after.rows.find(x=>x.player_name==='Player One');
+  const photoUpdated=await ok('/api/teams/'+teamA.id+'/roster/'+playerOne.id,{method:'PUT',body:{player:'Player One',role:'A',price:10,photoUrl:'https://example.com/player-one.jpg'}});
+  assert.equal(photoUpdated.player.photo_url,'https://example.com/player-one.jpg','Roster editor must persist authorised HTTPS player portraits');
+  const photoRoster=await ok('/api/leagues/'+league.id+'/rosters');
+  assert.equal(photoRoster.rows.find(x=>x.player_name==='Player One').photo_url,'https://example.com/player-one.jpg');
 
   const sale=await ok('/api/leagues/'+league.id+'/transactions',{method:'POST',body:{player:'Player One',credits:20,kind:'plusvalenza',teamFrom:teamA.id,teamTo:null}});
   assert.ok(sale.id);
