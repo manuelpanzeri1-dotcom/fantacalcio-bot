@@ -100,7 +100,7 @@ try{
   assert.ok(pageHtml.includes('CAMPIONATO')&&pageHtml.includes('INTELLIGENCE'),'Desktop navigation must have the original Matchday Club sections');
   assert.ok(pageHtml.includes('Studio avversario')&&pageHtml.includes('Rosa avversaria'),'Opponent study must show the opponent player roster');
   assert.ok(pageHtml.includes('Legends Manager')&&pageHtml.includes('/api/legends/world')&&pageHtml.includes('lm-facility-grid'),'Legends must be a persistent independent manager game');
-  assert.ok(pageHtml.includes('Scontri tra manager')&&pageHtml.includes('EVENTO IN ARRIVO')&&pageHtml.includes('non è ancora attiva'),'User-versus-user manager matches must be advertised as a future event, not an active feature');
+  assert.ok(pageHtml.includes('class="lm-separation"')&&pageHtml.includes('Non legge né modifica'),'Legends must clearly separate the manager universe from fantasy league data');
   assert.ok(pageHtml.includes('fh-report-section')&&pageHtml.includes('result.sections'),'Premium reports must render detailed sections');
   assert.ok(pageHtml.includes('id="fantahub-design-system-v3"')&&pageHtml.includes('--fh-ink:#f4f7fc'),'Frontend must load one unified high-contrast design system');
   assert.ok(pageHtml.includes('#page-content .team-brand-info>strong')&&pageHtml.includes('#page-content .roster-player-main strong'),'Team names and roster names must use the unified readable text palette');
