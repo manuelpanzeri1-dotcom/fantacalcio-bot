@@ -1474,32 +1474,53 @@ async function route(req, res) {
       }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
     }
   }
-  const reportMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/report$/i);
+
+  const reportMatch=url.pathname.match(/^\\/api\\/leagues\\/([0-9a-f-]+)\\/report$/i);
   if(req.method==='GET'&&reportMatch){
     const leagueId=reportMatch[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
-    const access=await hasPremium(user.id,leagueId);
-    if(!access.league)return send(res,403,{error:'I report condivisi sono inclusi in Premium Lega.'});
-    const matchday=Number(url.searchParams.get('matchday'));
-    if(!Number.isInteger(matchday)||matchday<1||matchday>60)return send(res,400,{error:'Indica una giornata valida.'});
-    const [league,matches,table]=await Promise.all([
+    const access=await hasPremium(user.id,leagueId);if(!access.league)return send(res,403,{error:'I report condivisi sono inclusi in Premium Lega.'});
+    const matchday=Number(url.searchParams.get('matchday'));if(!Number.isInteger(matchday)||matchday<1||matchday>60)return send(res,400,{error:'Indica una giornata valida.'});
+    const [league,round,allMatches,table,rosters]=await Promise.all([
       pool.query('SELECT name,season FROM fantahub.leagues WHERE id=$1',[leagueId]),
-      pool.query(`SELECT h.name AS home_team,a.name AS away_team,m.home_score,m.away_score
-        FROM fantahub.matches m JOIN fantahub.matchdays md ON md.id=m.matchday_id
-        JOIN fantahub.teams h ON h.id=m.home_team_id JOIN fantahub.teams a ON a.id=m.away_team_id
-        WHERE md.league_id=$1 AND md.number=$2 AND m.played=true AND m.home_score IS NOT NULL AND m.away_score IS NOT NULL ORDER BY h.name`,[leagueId,matchday]),
-      pool.query(`SELECT t.name,sr.position,sr.points,sr.fantasy_points,sr.goals_for,sr.goals_against
-        FROM fantahub.standings_rows sr JOIN fantahub.standings_snapshots ss ON ss.id=sr.snapshot_id
-        JOIN fantahub.teams t ON t.id=sr.team_id
-        WHERE ss.league_id=$1 AND ss.imported_at=(SELECT max(imported_at) FROM fantahub.standings_snapshots WHERE league_id=$1) ORDER BY sr.position`,[leagueId])
+      pool.query(`SELECT md.number AS matchday,h.id AS home_id,a.id AS away_id,h.name AS home_team,a.name AS away_team,m.home_score,m.away_score
+       FROM fantahub.matches m JOIN fantahub.matchdays md ON md.id=m.matchday_id JOIN fantahub.teams h ON h.id=m.home_team_id JOIN fantahub.teams a ON a.id=m.away_team_id
+       WHERE md.league_id=$1 AND md.number=$2 AND m.played=true AND m.home_score IS NOT NULL AND m.away_score IS NOT NULL ORDER BY h.name`,[leagueId,matchday]),
+      pool.query(`SELECT md.number AS matchday,m.home_team_id,m.away_team_id,m.home_score,m.away_score,m.played,h.name AS home_team,a.name AS away_team
+       FROM fantahub.matches m JOIN fantahub.matchdays md ON md.id=m.matchday_id JOIN fantahub.teams h ON h.id=m.home_team_id JOIN fantahub.teams a ON a.id=m.away_team_id
+       WHERE md.league_id=$1 ORDER BY md.number`,[leagueId]),
+      pool.query(`SELECT t.id AS team_id,t.name AS team_name,sr.position,sr.points,sr.fantasy_points,sr.games_played,sr.wins,sr.draws,sr.losses,sr.goals_for,sr.goals_against,sr.goal_difference
+       FROM fantahub.standings_rows sr JOIN fantahub.standings_snapshots ss ON ss.id=sr.snapshot_id JOIN fantahub.teams t ON t.id=sr.team_id
+       WHERE ss.league_id=$1 AND ss.imported_at=(SELECT max(imported_at) FROM fantahub.standings_snapshots WHERE league_id=$1) ORDER BY sr.position`,[leagueId]),
+      pool.query(`SELECT t.name AS team_name,re.role,count(*)::int AS count,COALESCE(sum(re.purchase_price),0)::numeric AS credits
+       FROM fantahub.roster_entries re JOIN fantahub.teams t ON t.id=re.team_id WHERE t.league_id=$1 GROUP BY t.id,t.name,re.role ORDER BY t.name,re.role`,[leagueId])
     ]);
-    if(!matches.rowCount)return send(res,404,{error:'Non ci sono risultati registrati per questa giornata.'});
-    const wins=matches.rows.filter(x=>Number(x.home_score)!==Number(x.away_score));
-    const draws=matches.rows.length-wins.length;
-    const winnerLines=wins.map(x=>(Number(x.home_score)>Number(x.away_score)?x.home_team:x.away_team)+' batte '+(Number(x.home_score)>Number(x.away_score)?x.away_team:x.home_team)+' ('+x.home_score+'-'+x.away_score+')');
-    const leader=table.rows[0],topAttack=[...table.rows].sort((a,b)=>Number(b.goals_for||0)-Number(a.goals_for||0))[0];
-    const report=[league.rows[0].name+' · '+league.rows[0].season,'REPORT GIORNATA '+matchday,'Partite registrate: '+matches.rowCount+' · Vittorie: '+wins.length+' · Pareggi: '+draws,...winnerLines,'',leader?'In testa alla classifica: '+leader.name+' ('+leader.points+' punti).':'Classifica non ancora disponibile.',topAttack?'Miglior attacco registrato: '+topAttack.name+' ('+topAttack.goals_for+' gol).':'Dati offensivi non disponibili.','', 'Report generato esclusivamente dai risultati e dalla classifica presenti in FantaHub.'];
-    return send(res,200,{league:league.rows[0],matchday,matches:matches.rows,table:table.rows,report:report.join('\n')});
+    if(!round.rowCount)return send(res,404,{error:'Non ci sono risultati registrati per questa giornata.'});
+    const played=allMatches.rows.filter(m=>m.played&&m.home_score!=null&&m.away_score!=null),wins=round.rows.filter(m=>Number(m.home_score)!==Number(m.away_score)),draws=round.rows.length-wins.length;
+    const teams=[...new Map(allMatches.rows.flatMap(m=>[[m.home_team_id,{id:m.home_team_id,name:m.home_team}],[m.away_team_id,{id:m.away_team_id,name:m.away_team}]]).map(x=>[x[0],x[1]])).values()];
+    const metrics=id=>{const g=played.filter(m=>m.home_team_id===id||m.away_team_id===id),gf=g.reduce((n,m)=>n+Number(m.home_team_id===id?m.home_score:m.away_score),0),ga=g.reduce((n,m)=>n+Number(m.home_team_id===id?m.away_score:m.home_score),0),w=g.filter(m=>Number(m.home_team_id===id?m.home_score:m.away_score)>Number(m.home_team_id===id?m.away_score:m.home_score)).length,d=g.filter(m=>Number(m.home_score)===Number(m.away_score)).length;return{played:g.length,wins:w,draws:d,losses:g.length-w-d,gf,ga,gd:gf-ga,points:w*3+d,avg:g.length?gf/g.length:0};};
+    const ranking=table.rows.length?table.rows:teams.map(t=>({team_id:t.id,team_name:t.name,...metrics(t.id)})).sort((a,b)=>b.points-a.points||b.gd-a.gd);
+    const sortedAttack=[...ranking].sort((a,b)=>Number(b.goals_for??b.gf??0)-Number(a.goals_for??a.gf??0)),sortedDefense=[...ranking].sort((a,b)=>Number(a.goals_against??a.ga??0)-Number(b.goals_against??b.ga??0));
+    const totalGoals=played.reduce((n,m)=>n+Number(m.home_score)+Number(m.away_score),0),avgGoals=played.length?totalGoals/played.length:0;
+    const roundGoals=round.rows.reduce((n,m)=>n+Number(m.home_score)+Number(m.away_score),0),roundAvg=round.rows.length?roundGoals/round.rows.length:0;
+    const winners=wins.map(m=>Number(m.home_score)>Number(m.away_score)?m.home_team:m.away_team),biggest=[...round.rows].sort((a,b)=>Math.abs(Number(b.home_score)-Number(b.away_score))-Math.abs(Number(a.home_score)-Number(a.away_score)))[0];
+    const rosterByTeam=new Map();for(const r of rosters.rows){if(!rosterByTeam.has(r.team_name))rosterByTeam.set(r.team_name,{P:0,D:0,C:0,A:0,credits:0,total:0});const x=rosterByTeam.get(r.team_name);x[r.role]=Number(x[r.role]||0)+Number(r.count);x.total+=Number(r.count);x.credits+=Number(r.credits||0);}
+    const sections=[];
+    sections.push(['APERTURA EDITORIALE',`La giornata ${matchday} di ${league.rows[0].name} consegna un nuovo capitolo della stagione ${league.rows[0].season}. Sono state registrate ${round.rows.length} partite, con ${wins.length} successi e ${draws} pareggi. Il tabellino complessivo segna ${roundGoals} gol, una media di ${roundAvg.toFixed(2)} per incontro. Il dato racconta una giornata ${roundAvg>=3?'ad alto ritmo offensivo':roundAvg>=2?'equilibrata sul piano realizzativo':'bloccata e tattica'}: il campo ha premiato ${wins.length?'chi ha saputo trasformare le occasioni in vittorie':'la capacità di non perdere'}.`]);
+    sections.push(['IL FILM DELLA GIORNATA',...round.rows.map(m=>`${m.home_team} ${m.home_score} - ${m.away_score} ${m.away_team}. ${Number(m.home_score)>Number(m.away_score)?'Vittoria casalinga.':Number(m.home_score)<Number(m.away_score)?'Colpo esterno.':'Un punto a testa.'}`)].join('\n'));
+    sections.push(['I VERDETTI',`Vittorie: ${winners.length?winners.join(', '):'nessuna vittoria registrata'}. ${biggest?'Il margine più ampio è quello di '+(Number(biggest.home_score)>Number(biggest.away_score)?biggest.home_team:biggest.away_team)+', con '+Math.abs(Number(biggest.home_score)-Number(biggest.away_score))+' gol di scarto.':'Non emerge un margine dominante.'} ${round.rows.filter(m=>Number(m.home_score)===Number(m.away_score)).length?'I pareggi hanno distribuito punti senza cambiare il segno delle sfide.':'Nessun pareggio in questa giornata: ogni confronto ha avuto un vincitore.'}`]);
+    const leader=ranking[0],last=ranking[ranking.length-1],attack=sortedAttack[0],defense=sortedDefense[0];
+    sections.push(['LA CORSA AL TITOLO',`La vetta appartiene a ${leader?.team_name||'una squadra non ancora identificata'}${leader?' con '+leader.points+' punti':''}. ${last?'In coda troviamo '+last.team_name+(last.points!=null?' a '+last.points+' punti':'')+'.':''} ${ranking.length>1?'La distanza tra prima e ultima posizione è di '+(Number(leader?.points||0)-Number(last?.points||0))+' punti.':''} La classifica riportata è l'ultimo snapshot importato: se non è stata aggiornata dopo questa giornata, può non riflettere ancora i risultati appena caricati.`]);
+    sections.push(['NUMERI DEL CAMPIONATO',`Sono disponibili ${played.length} partite concluse e ${allMatches.rows.length-played.length} ancora da disputare. Il totale dei gol registrati è ${totalGoals}, con una media di ${avgGoals.toFixed(2)} per incontro. ${attack?'Il miglior attacco è '+attack.team_name+' ('+(attack.goals_for??attack.gf??0)+' gol segnati).':'I dati sul miglior attacco non sono completi.'} ${defense?'La difesa che ha concesso meno reti è '+defense.team_name+' ('+(defense.goals_against??defense.ga??0)+' gol subiti).':'I dati sulla miglior difesa non sono completi.'}`]);
+    sections.push(['FORMA E IDENTITÀ DELLE SQUADRE',...ranking.slice(0,8).map((t,i)=>{const m=metrics(t.team_id);return `${i+1}. ${t.team_name}: ${m.wins} vittorie, ${m.draws} pareggi, ${m.losses} sconfitte; ${m.gf} gol fatti, ${m.ga} subiti, differenza ${m.gd>=0?'+':''}${m.gd}. Media offensiva ${m.avg.toFixed(2)} gol a partita.`;})].join('\n'));
+    const rosterLines=[...rosterByTeam.entries()].map(([name,x])=>`${name}: ${x.total} calciatori, P ${x.P}, D ${x.D}, C ${x.C}, A ${x.A}; ${x.credits} crediti investiti.`);
+    sections.push(['IL MERCATO E LA PROFONDITÀ DELLE ROSE',rosterLines.length?rosterLines.join('\n'):'Non sono ancora state importate rose complete.','Questa sezione descrive la composizione e l’investimento registrati: non equivale a una valutazione delle prestazioni individuali.'].join('\n'));
+    const fixtures=allMatches.rows.filter(m=>!m.played).sort((a,b)=>Number(a.matchday)-Number(b.matchday)),nextDay=fixtures[0]?.matchday,nextFixtures=fixtures.filter(m=>m.matchday===nextDay);
+    sections.push(['IL PROSSIMO APPUNTAMENTO',nextFixtures.length?`La prossima giornata non disputata presente nel calendario è la ${nextDay}. Gli incroci in programma sono: ${nextFixtures.map(m=>m.home_team+' - '+m.away_team).join('; ')}.`:'Il calendario importato non contiene altri incontri da disputare.']);
+    sections.push(['LETTURA STRATEGICA',`Per chi insegue, la priorità è trasformare le partite ancora disponibili in punti senza inseguire la classifica con mosse impulsive. Per chi è davanti, la continuità difensiva e la gestione delle alternative di rosa diventano decisive. Le statistiche mostrano ciò che è successo; non forniscono da sole una previsione certa dei risultati futuri. Prima di prendere decisioni di mercato conviene controllare che rose, risultati e classifica siano stati aggiornati alla stessa giornata.`]);
+    sections.push(['METODO E AFFIDABILITÀ',`Questo report utilizza esclusivamente dati salvati in FantaHub: risultati importati, calendario, ultimo snapshot della classifica e rose registrate. Non inventa infortuni, titolarità, voti individuali, xG o informazioni esterne. I numeri di classifica possono essere più vecchi dei risultati se l’ultimo snapshot non è stato aggiornato. Partite considerate: ${played.length}; squadre rilevate: ${teams.length}; rose con almeno un calciatore: ${rosterByTeam.size}.`]);
+    const report=sections.map(([title,body])=>title+'\n'+body).join('\n\n');
+    return send(res,200,{league:league.rows[0],matchday,matches:round.rows,table:ranking,sections:sections.map(([title,body])=>({title,body})),report,metrics:{played:played.length,total:allMatches.rows.length,goals:totalGoals,averageGoals:Number(avgGoals.toFixed(2)),roundGoals,roundAverage:Number(roundAvg.toFixed(2))}});
   }
   const tradeSim=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/trade-simulator$/i);
   if(req.method==='POST'&&tradeSim){
