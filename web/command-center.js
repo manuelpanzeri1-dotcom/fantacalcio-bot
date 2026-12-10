@@ -67,7 +67,7 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
           const team = teams.find(item => item.id === player.team_id);
           const loanLabel = player.on_loan ? 'In prestito da ' + (player.owner_team_name || 'altra squadra') : '';
           return '<article class="roster-player" data-player-row data-search="' + safeText(player.player_name + " " + (team?.name || "") + " " + (player.owner_team_name || "")) + '">' +
-            playerPortrait(player) + '<div class="roster-player-main"><strong>' + safeText(player.player_name) + '</strong>' +
+            playerPortrait(player) + '<div class="roster-player-main"><strong>' + safeText(player.player_name) + '</strong>' + (player.availability_status&&player.availability_status!=='available'?'<small class="badge bad">'+({injured:'INFORTUNATO',suspended:'SQUALIFICATO',red_card:'ESPULSO',doubtful:'IN DUBBIO'}[player.availability_status]||'DA VERIFICARE')+'</small>':player.availability_status==='available'?'<small class="badge good">DISPONIBILE · VERIFICATO</small>':'<small class="badge">DISPONIBILITÀ NON VERIFICATA</small>') +
             (selected === "all" ? '<small>' + safeText(team?.name || "Squadra") + (loanLabel ? ' · ' + safeText(loanLabel) : '') + '</small>' : (loanLabel ? '<small>' + safeText(loanLabel) + '</small>' : '<small>' + ({P:"PORTIERE",D:"DIFENSORE",C:"CENTROCAMPISTA",A:"ATTACCANTE"}[player.role] || "CALCIATORE") + '</small>')) + playerPhotoCredit(player) + '</div>' +
             '<div class="roster-player-side"><span class="roster-price">' + (player.purchase_price == null ? "Prezzo n.d." : money(player.purchase_price) + " CR") + '</span>' +
             (player.on_loan ? '<span class="loan-badge">PRESTITO</span>' : '') +
