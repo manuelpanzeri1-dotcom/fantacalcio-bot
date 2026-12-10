@@ -166,6 +166,36 @@ try{
   assert.equal(blockedCheckout.status,403,'Checkout must be blocked throughout the free launch');
   assert.equal(billing.aiConfigured,false,'AI must report unavailable without a provider key');
   assert.equal(billing.prices.completePerParticipant,149,'Complete default price must be 149 cents per participant');
+  // Legends Manager must work before a user creates or joins any real fantasy league.
+  const virtualStart=await ok('/api/legends/world');
+  assert.equal(virtualStart.universe,'fictional-independent','Legends must identify its independent fictional world');
+  assert.equal(virtualStart.players.length,18,'A new manager must receive a complete virtual starting squad');
+  assert.deepEqual(virtualStart.counts,{P:3,D:5,C:6,A:4},'The virtual squad must contain a balanced set of all four roles');
+  assert.ok(virtualStart.market.length>0,'The independent transfer market must contain virtual free agents');
+  assert.equal(Number(virtualStart.profile.coins),2500,'New clubs must receive their own starting currency');
+  await ok('/api/legends/world',{method:'POST',body:{action:'rename',clubName:'Nebula United'}});
+  const renamedWorld=await ok('/api/legends/world');
+  assert.equal(renamedWorld.profile.club_name,'Nebula United','Club identity must persist independently of fantasy leagues');
+  const virtualTraining=await ok('/api/legends/world',{method:'POST',body:{action:'train'}});
+  assert.equal(virtualTraining.coins,2475,'Daily training must deduct its virtual cost');
+  const repeatedVirtualTraining=await request('/api/legends/world',{method:'POST',body:{action:'train'}});
+  assert.equal(repeatedVirtualTraining.status,409,'Daily training must not be repeatable');
+  const virtualMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match'}});
+  assert.ok(virtualMatch.detail.includes('Giornata 1:'),'The first virtual match must create a persistent matchday result');
+  const repeatedVirtualMatch=await request('/api/legends/world',{method:'POST',body:{action:'match'}});
+  assert.equal(repeatedVirtualMatch.status,409,'Only one virtual league match may be played per day');
+  const worldAfterMatch=await ok('/api/legends/world');
+  assert.equal(worldAfterMatch.matches.length,1,'The virtual match must persist in the manager history');
+  assert.ok(worldAfterMatch.leaderboard.some(row=>row.user_id===account.user.id),'Independent clubs must appear in the manager leaderboard');
+  const marketTarget=worldAfterMatch.market[0];
+  await ok('/api/legends/world',{method:'POST',body:{action:'buy',playerId:marketTarget.id}});
+  const worldAfterBuy=await ok('/api/legends/world');
+  assert.ok(worldAfterBuy.players.some(row=>row.id===marketTarget.id),'A market purchase must add the virtual player to the club');
+  await ok('/api/legends/world',{method:'POST',body:{action:'sell',playerId:marketTarget.id}});
+  const worldAfterSell=await ok('/api/legends/world');
+  assert.ok(!worldAfterSell.players.some(row=>row.id===marketTarget.id),'A sale must remove the player from the club roster');
+  assert.ok(worldAfterSell.market.some(row=>row.id===marketTarget.id),'A sold player must return to the shared virtual market');
+
 
   const blockedReport=await request('/api/leagues/00000000-0000-0000-0000-000000000001/report?matchday=1');
   assert.equal(blockedReport.status,404,'League reports must not expose leagues to non-members');
