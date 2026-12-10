@@ -60,6 +60,8 @@ try{
   assert.ok(pageHtml.includes('maximumFractionDigits:0'),'User-facing numeric formatting must not show unnecessary decimal digits');
   const serverSource=await readFile(new URL('./index.js',import.meta.url),'utf8');
   assert.ok(serverSource.includes('a-z0-9.-')&&!serverSource.includes('!/^https:\\\\/\\\\/\\\\//i.test(info.thumburl)'),'Wikimedia portrait URLs must accept normal HTTPS hosts rather than requiring a malformed triple slash');
+  assert.ok(serverSource.includes('if(tokens.length<1)return null;')&&serverSource.includes('commons_photo_retry_v2'),'Single-name players must be eligible for portrait lookup and old failed attempts must be retried after the fix');
+  assert.ok(pageHtml.includes('feed live affidabile')&&pageHtml.includes('Controllo obbligatorio prima della consegna')&&pageHtml.includes('fmt(p.score)'),'The lineup must disclose missing live injury/suspension data and display rounded values');
   assert.ok(pageHtml.includes('Listone calciatori (CSV standard)')&&pageHtml.includes('readImportWorkbook')&&pageHtml.includes('csvDelimiter'),'Frontend must import standard CSV listone files with delimiter detection');
   assert.ok(pageHtml.includes('data-page=\"listone\"')&&pageHtml.includes('player-catalog'),'Frontend must expose the seasonal player catalog page');
   assert.ok(pageHtml.includes('data-page=\"formation\"')&&pageHtml.includes('loadRecommendedLineupPage'),'Frontend must expose named-player lineup builder');
