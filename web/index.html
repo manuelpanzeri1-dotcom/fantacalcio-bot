@@ -1050,7 +1050,7 @@ async function loadRecommendedLineupPage(){
    try{
     const data=await api('/api/leagues/'+selectedLeague+'/recommended-lineup?teamId='+encodeURIComponent(linkedTeamId)+'&formation='+encodeURIComponent($('#lineup-shape').value));
     const role={P:'Portiere',D:'Difensore',C:'Centrocampista',A:'Attaccante'};
-    const statusText=p=>p.availability_status==='doubtful'?'IN DUBBIO':p.availability_status==='available'?'DISPONIBILE':'DA VERIFICARE';
+    const statusText=p=>{const label=p.availability_status==='doubtful'?'IN DUBBIO':'DISPONIBILE',date=p.availability_checked_at?new Date(p.availability_checked_at).toLocaleDateString('it-IT'):'data n.d.';return label+' · '+(p.availability_source||'fonte n.d.')+' · '+date;};
     const cards=list=>list.map((p,i)=>'<article class="fh-player-pick"><span class="fh-pick-number">'+(i+1)+'</span>'+(p.photo_url?'<img src="'+safeText(playerImageSrc(p.photo_url))+'" alt="" loading="lazy">':'<span class="fh-pick-avatar">'+role[p.role].slice(0,1)+'</span>')+'<span class="fh-pick-name"><b>'+safeText(p.player_name)+'</b><small>'+role[p.role]+' · '+safeText(p.score_source)+' · '+statusText(p)+'</small></span><strong>'+fmt(p.score)+'</strong></article>').join('');
     const excluded=(data.unavailable||[]).map(p=>'<div class="fh-availability-row"><b>'+safeText(p.player_name)+'</b><span>'+safeText(statusLabels[p.status]||p.status)+'</span><small>'+safeText(p.reason||'Motivo non specificato')+' · Fonte: '+safeText(p.source||'non indicata')+'</small></div>').join('');
     const doubts=(data.doubtful||[]).map(p=>'<div class="fh-availability-row"><b>'+safeText(p.player_name)+'</b><span>In dubbio</span><small>'+safeText(p.reason||'Disponibilità da confermare')+'</small></div>').join('');
