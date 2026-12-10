@@ -61,6 +61,9 @@ try{
   assert.ok(pageHtml.includes('id="fantahub-theme-final"'),'Final dark palette overrides must load after legacy inline styles');
   assert.ok(pageHtml.includes('id="fantahub-legends-portraits"')&&pageHtml.includes('legend-face'),'Legends must use distinct, readable participant portraits and responsive card polish');
   assert.ok(pageHtml.includes('id="fantahub-product-polish"')&&pageHtml.includes(':focus-visible'),'The final product layer must include accessible focus states and consistent interactions');
+  assert.ok(pageHtml.includes('id="fantahub-my-season"')&&pageHtml.includes('my-season-grid'),'Dashboard must foreground the signed-in manager personal season statistics');
+  assert.ok(pageHtml.includes('id="fantahub-legends-daily"')&&pageHtml.includes('tactic-build')&&pageHtml.includes('daily-checkin'),'Legends must include a daily reward and an interactive tactics activity');
+  assert.ok(pageHtml.includes('fantahub-native-select-fix')&&pageHtml.includes('select option'),'Native dropdown options must use readable dark contrast');
   assert.ok(pageHtml.includes('Hall of Legends')&&pageHtml.includes('data-legend-filter')&&pageHtml.includes('legend-podium-card'),'Legends must render the competitive career, podium, and working mission filters');
   assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
   assert.ok(pageHtml.includes('autoLoansCount')&&pageHtml.includes('borrowers.length===1'),'Excel import must reconstruct unambiguous duplicate zero-cost loan copies');
@@ -70,12 +73,14 @@ try{
   const commandSource=await commandResponse.text();
   assert.ok(commandSource.includes('loadRadarPage')&&commandSource.includes('loadRoster'),'Command Center must expose the new pages');
   assert.ok(commandSource.includes('function playerPortrait(player)')&&commandSource.includes('player-portrait'),'Every roster player must receive a role-coded illustrated portrait');
+  assert.ok(commandSource.includes('photo_url')&&commandSource.includes('photoUrl'),'Roster cards and editor must support real player image URLs with a fallback');
   assert.doesNotThrow(()=>new vm.Script(commandSource),'Command Center JavaScript must be syntactically valid');
   const styleResponse=await fetch(origin+'/command-center.css');
   assert.equal(styleResponse.status,200,'Command Center stylesheet must be served');
   const styleSource=await styleResponse.text();
   assert.ok(styleSource.includes('.radar-hero'),'Command Center stylesheet must include FantaRadar styles');
   assert.ok(styleSource.includes('.player-portrait')&&styleSource.includes('.legend-mission-state'),'Styles must include player portrait and Legends challenge polish');
+  assert.ok(styleSource.includes('select option')&&styleSource.includes('color-scheme:dark'),'Dropdown options must remain legible on native select menus');
   const health=await ok('/api/health');
   assert.equal(health.database,'connected');
   const marketColumns=await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='transactions' AND column_name IN ('purchase_price_at_sale','profit')");
