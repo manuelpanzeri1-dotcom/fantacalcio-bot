@@ -550,7 +550,7 @@ body{background:radial-gradient(ellipse at 82% -15%,#273c5c 0,transparent 34%),r
     <div class="nav-group-label">UNIVERSO FANTAHUB</div>
     <button data-page="legends">✧ Legends Manager</button><button data-page="premium">✦ Premium</button><button data-page="league">⚙ Impostazioni lega</button>
   </nav>
-  <button class="account" id="account-btn">Accedi / Registrati</button>
+  <button type="button" id="theme-toggle">☼ Tema chiaro</button>\n  <button class="account" id="account-btn">Accedi / Registrati</button>
 </header>
 <div class="layout"><main class="main">
 <div id="page-content"></div>
@@ -584,7 +584,7 @@ body{background:radial-gradient(ellipse at 82% -15%,#273c5c 0,transparent 34%),r
 <div class="modal-backdrop" id="reset-modal"><section class="modal"><div class="modal-head"><h2>Reimposta password</h2><button class="btn ghost small" id="reset-close">✕</button></div><form id="reset-form" class="grid"><div class="field"><label>Nuova password</label><input id="reset-password" type="password" minlength="10" maxlength="200" required autocomplete="new-password"></div><button class="btn primary">Salva nuova password</button><div class="status" id="reset-message"></div></form></section></div>
 <div class="modal-backdrop" id="edit-modal"><section class="modal"><div class="modal-head"><h2 id="edit-title">Modifica</h2><button class="btn ghost small" id="edit-close">✕</button></div><div id="edit-content"></div></section></div>
 <input id="files" type="file" accept=".xlsx,.xls,.csv" multiple hidden>
-<script src="/command-center.js"></script>
+<script src="/command-center.js"></script>\n<script src="/fantahub-theme.js" defer></script>
 <script>
 function importNorm(value){return String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');}
 function importNumber(value){
