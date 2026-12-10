@@ -157,6 +157,14 @@ CREATE TABLE IF NOT EXISTS fantahub.player_availability (
   PRIMARY KEY(league_id,player_name)
 );
 CREATE INDEX IF NOT EXISTS player_availability_expiry_idx ON fantahub.player_availability(league_id,expires_at);
+CREATE TABLE IF NOT EXISTS fantahub.player_news_syncs (
+  league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
+  team_id uuid NOT NULL REFERENCES fantahub.teams(id) ON DELETE CASCADE,
+  checked_at timestamptz NOT NULL DEFAULT now(),
+  players_checked integer NOT NULL DEFAULT 0,
+  signals_found integer NOT NULL DEFAULT 0,
+  PRIMARY KEY(league_id,team_id)
+);
 
 CREATE TABLE IF NOT EXISTS fantahub.player_catalog (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
