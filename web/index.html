@@ -1041,7 +1041,7 @@ async function loadRecommendedLineupPage(){
    try{
     const result=await api('/api/leagues/'+selectedLeague+'/player-availability/news-sync?teamId='+encodeURIComponent(linkedTeamId),methodBody('POST',{}));
     if(status)status.textContent=result.skipped?'Notizie già controllate di recente. Prossimo controllo automatico tra qualche ora.':'Controllate '+result.checked+' schede giocatore · '+result.signals+' segnali da notizie recenti. Le informazioni non confermate restano da verificare.';
-    if(!silent&&result.signals>0)await render();
+    if(result.signals>0)await render();
    }catch(error){if(status&&!silent)status.textContent='Controllo notizie non disponibile: '+error.message;}
    finally{if(newsButton){newsButton.disabled=false;newsButton.textContent='↻ Controlla notizie';}}
   };
