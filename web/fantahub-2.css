@@ -113,3 +113,31 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
  .layout,.footer{margin-left:0}
 }
 @media(max-width:700px){.layout,.footer{margin-left:0}}
+
+/* Accessible light theme, switched by the persistent theme control. */
+html[data-theme="light"]{color-scheme:light;--bg:#f4f6f9;--surface:#fff;--surface2:#f8fafc;--surface3:#edf1f6;--line:#dce3ec;--text:#172233;--muted:#59677a}
+html[data-theme="light"] body{background:radial-gradient(ellipse at 10% 0%,#ffe4cf 0,transparent 34%),#f4f6f9!important;color:#172233!important}
+html[data-theme="light"] .topbar{background:#ffffffed!important;border-bottom-color:#dfe5ec!important;box-shadow:0 8px 26px #26364a0c}
+html[data-theme="light"] .brand{color:#172233}
+html[data-theme="light"] .brand-tagline{color:#68778a}
+html[data-theme="light"] .top-select label{color:#657286!important}
+html[data-theme="light"] .top-select select,html[data-theme="light"] .account{background:#fff!important;color:#172233!important;border:1px solid #d6deea!important}
+html[data-theme="light"] .nav{background:linear-gradient(180deg,#fff,#f7f9fc)!important;border-color:#e1e6ee!important}
+html[data-theme="light"] .nav button{color:#526176!important}
+html[data-theme="light"] .nav button.active{background:#fff0e4!important;border-color:#ffd0ad!important;color:#9c4a13!important;box-shadow:inset 3px 0 #f27b2b!important}
+html[data-theme="light"] .nav-group-label{color:#7a8798!important}
+html[data-theme="light"] .page-head h1,html[data-theme="light"] #page-content :is(h1,h2,h3,h4,h5,strong,b){color:#172233!important}
+html[data-theme="light"] .page-head p,html[data-theme="light"] #page-content :is(p,small,label,li,dt,dd,figcaption){color:#59677a}
+html[data-theme="light"] #page-content .card,html[data-theme="light"] #page-content .kpi,html[data-theme="light"] #page-content .roster-stat,html[data-theme="light"] #page-content .roster-role-card,html[data-theme="light"] #page-content .calendar-overview>div,html[data-theme="light"] #page-content .calendar-round,html[data-theme="light"] #page-content .calendar-day,html[data-theme="light"] #page-content .calendar-match,html[data-theme="light"] #page-content .radar-match-card,html[data-theme="light"] #page-content .radar-scout-card,html[data-theme="light"] #page-content .team-item,html[data-theme="light"] #page-content .tool,html[data-theme="light"] #page-content .standing-row,html[data-theme="light"] #page-content .fixture-card,html[data-theme="light"] #page-content .podium-card,html[data-theme="light"] #page-content .empty,html[data-theme="light"] #page-content .table-wrap,html[data-theme="light"] #page-content .fh-scout-card,html[data-theme="light"] #page-content .fh-report-section,html[data-theme="light"] #page-content .fh-lineup-result,html[data-theme="light"] #page-content .fh-game-rules,html[data-theme="light"] #page-content .fh-game-roster,html[data-theme="light"] #page-content .fh-feature-panel,html[data-theme="light"] #page-content .fh-leader-panel,html[data-theme="light"] #page-content .fh-quick-panel,html[data-theme="light"] #page-content .fh-game-start,html[data-theme="light"] #page-content .fh-game-action,html[data-theme="light"] #page-content .fh-facility-card,html[data-theme="light"] #page-content .fh-game-feed,html[data-theme="light"] #page-content .fh-manager-rank,html[data-theme="light"] #page-content .roster-controls,html[data-theme="light"] #page-content .team-brand-row{background:linear-gradient(145deg,#fff,#f7f9fc)!important;color:#172233!important;border-color:#dce3ec!important;box-shadow:0 8px 22px #26364a0a!important}
+html[data-theme="light"] #page-content .kpi-value,html[data-theme="light"] #page-content .fh-stat-card strong{color:#172233!important}
+html[data-theme="light"] #page-content .table th{background:#edf1f6!important;color:#526176!important}
+html[data-theme="light"] #page-content .table td{border-top-color:#e7ebf1!important;color:#27364a}
+html[data-theme="light"] #page-content .field input,html[data-theme="light"] #page-content .field select,html[data-theme="light"] #page-content .field textarea,html[data-theme="light"] #page-content .control{background:#fff!important;color:#172233!important;border-color:#cfd8e4!important}
+html[data-theme="light"] .modal{background:#fff!important;color:#172233!important;border-color:#d5deea!important}
+html[data-theme="light"] .mobile-nav{background:#ffffffed!important;border-top-color:#dce3ec!important}
+html[data-theme="light"] .mobile-nav button{color:#526176}
+html[data-theme="light"] .mobile-nav button.active{background:#fff0e4;color:#9c4a13}
+html[data-theme="light"] .footer{color:#738095;border-top-color:#dce3ec}
+#theme-toggle{white-space:nowrap;min-height:38px;padding:8px 11px;border:1px solid #46546a;border-radius:11px;background:#1a2535;color:#f7f8fb;font-size:11px;font-weight:850}
+html[data-theme="light"] #theme-toggle{background:#fff;color:#243247;border-color:#d6deea}
+@media(max-width:700px){#theme-toggle{font-size:10px;padding:8px 9px}.topbar{grid-template-columns:minmax(0,1fr) auto auto}.account{max-width:35vw}}
