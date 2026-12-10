@@ -27,7 +27,7 @@ async function request(path,{method='GET',body,originHeader=true}={}){
 }
 async function ok(path,options){
   const result=await request(path,options);
-  assert.ok(result.status>=200&&result.status<300,methodError(path,result));
+  if(result.status<200||result.status>=300){await sleep(100);throw new Error(methodError(path,result));}
   return result.data;
 }
 function methodError(path,result){return path+' returned '+result.status+': '+JSON.stringify(result.data)+(serverError?'\nServer log: '+serverError:'');}
@@ -44,6 +44,7 @@ try{
   });
   let ready=false;
   server.stderr.on('data',chunk=>{serverError+=chunk.toString();});
+  server.stdout.on('data',chunk=>{serverError+=chunk.toString();});
   for(let i=0;i<80;i++){
     if(server.exitCode!==null)throw new Error('FantaHub server exited early: '+serverError);
     try{const r=await fetch(origin+'/api/health');if(r.status===200){ready=true;break;}}catch{}
