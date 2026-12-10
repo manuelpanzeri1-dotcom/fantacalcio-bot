@@ -288,13 +288,23 @@ try{
   assert.equal(incomingChallengeState.challenges.incoming.length,1,'The challenged manager must receive an inbox request');
   const acceptedChallenge=await ok('/api/legends/world',{method:'POST',body:{action:'respond_challenge',challengeId:incomingChallengeState.challenges.incoming[0].id,accept:true,tactic:'defence'}});
   assert.ok(acceptedChallenge.detail.includes('Sfida manageriale'),'Accepting a challenge must resolve a real manager-versus-manager match');
+  const outsiderWarmup=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'balanced'}});
+  assert.ok(outsiderWarmup.detail.includes('Giornata 1:'),'A second manager can begin their own league season');
+  await db.query("UPDATE fantahub.legends_world_actions SET action_day=CURRENT_DATE-1 WHERE user_id IN ($1,$2) AND action_code='match' AND action_day=CURRENT_DATE",[account.user.id,outsider.id]);
+  cookie=ownerCookie;
+  const sharedManagerMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'possession'}});
+  assert.ok(sharedManagerMatch.detail.includes('avversario manageriale'),'Managers in the same division and matchday must be paired automatically');
+  const ownerSharedWorld=await ok('/api/legends/world');
+  assert.ok(ownerSharedWorld.matches.some(match=>match.opponent_user_id===outsider.id),'The active manager must store the other manager as their scheduled opponent');
+  cookie=outsiderCookie;
   const outsiderAfterChallenge=await ok('/api/legends/world');
-  assert.ok(outsiderAfterChallenge.matches.some(match=>match.opponent_name==='Nebula United'),'The receiving club must store the shared challenge result');
+  assert.ok(outsiderAfterChallenge.matches.some(match=>match.opponent_name==='Nebula United'),'The receiving club must store the direct challenge result');
+  assert.ok(outsiderAfterChallenge.matches.some(match=>match.opponent_user_id===account.user.id),'The offline manager must also store the automatically simulated shared fixture');
   cookie=ownerCookie;
   const ownerAfterChallenge=await ok('/api/legends/world');
-  assert.ok(ownerAfterChallenge.matches.some(match=>match.opponent_name==='Nuovo Club'),'The challenging club must store the same match result');
+  assert.ok(ownerAfterChallenge.matches.some(match=>match.opponent_name==='Nuovo Club'),'The challenging club must store the direct challenge result');
   assert.equal(ownerAfterChallenge.challenges.sent.length,0,'Completed challenges must leave the pending outbox');
-  await db.query("INSERT INTO fantahub.legends_world_matches(user_id,season,match_type,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) SELECT $1,1,'league',day,'Season Test Rival',70,60,2,0,'W',0,0 FROM generate_series(2,35) AS day",[account.user.id]);
+  await db.query("INSERT INTO fantahub.legends_world_matches(user_id,season,match_type,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) SELECT $1,1,'league',day,'Season Test Rival',70,60,2,0,'W',0,0 FROM generate_series(3,35) AS day",[account.user.id]);
   await db.query("UPDATE fantahub.legends_world_actions SET action_day=CURRENT_DATE-1 WHERE user_id=$1 AND action_code='match' AND action_day=CURRENT_DATE",[account.user.id]);
   const finalSeasonMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'possession'}});
   assert.ok(finalSeasonMatch.detail.includes('Stagione completata'),'The 36th league match must close the current season');
@@ -302,7 +312,7 @@ try{
   assert.equal(Number(promotedWorld.profile.season),2,'Completing 36 matches must start the next manager season');
   assert.equal(Number(promotedWorld.nextFixture.matchday),1,'A new season must start with a fresh scheduled calendar');
   assert.equal(promotedWorld.profile.division,'Silver','A high-points season must promote a Bronze club to Silver');
-  assert.ok(Number(promotedWorld.seasonHistory[0].wins)>=34,'The completed season record must persist all 36 match outcomes');
+  assert.ok(Number(promotedWorld.seasonHistory[0].wins)>=33,'The completed season record must persist all 36 match outcomes');
 
 
   await db.query('UPDATE fantahub.users SET launch_access_until=NULL WHERE id=$1',[outsider.id]);
