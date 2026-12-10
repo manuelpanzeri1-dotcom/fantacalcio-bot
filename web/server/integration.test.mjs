@@ -190,8 +190,9 @@ try{
   assert.equal(virtualTraining.coins,2475,'Daily training must deduct its virtual cost');
   const repeatedVirtualTraining=await request('/api/legends/world',{method:'POST',body:{action:'train'}});
   assert.equal(repeatedVirtualTraining.status,409,'Daily training must not be repeatable');
-  const virtualMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match'}});
+  const virtualMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'attack'}});
   assert.ok(virtualMatch.detail.includes('Giornata 1:'),'The first virtual match must create a persistent matchday result');
+  assert.ok(virtualMatch.detail.includes('Tattica: Attacco totale'),'The selected tactical approach must affect and appear in the match report');
   const repeatedVirtualMatch=await request('/api/legends/world',{method:'POST',body:{action:'match'}});
   assert.equal(repeatedVirtualMatch.status,409,'Only one virtual league match may be played per day');
   const worldAfterMatch=await ok('/api/legends/world');
