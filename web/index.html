@@ -330,141 +330,9 @@ body{background:radial-gradient(ellipse at 2% 0%,#dcebd4 0,transparent 35%),radi
 .team-brand-row{display:flex;align-items:center;gap:12px;padding:13px;border-radius:16px;background:linear-gradient(110deg,#fff,#f7faf5);border:1px solid #e3ebe0;margin:7px 0}.team-brand-mark{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:15px;background:var(--brand);color:var(--kit);font-size:23px;border:3px solid #fff;box-shadow:0 4px 12px #203b2518}.team-brand-info{min-width:0;flex:1}.team-brand-info>strong{font-size:12px;color:#21392a}.team-kit-preview{display:flex;align-items:center;gap:4px;margin-top:7px}.team-kit-preview i{width:17px;height:17px;border-radius:5px;border:1px solid #17291f1a}.team-kit-preview span{font-size:8px;letter-spacing:.1em;color:#93a095;font-weight:900;margin-left:4px}.team-brand-actions{display:flex;flex-wrap:wrap;gap:6px}.team-brand-actions .btn{min-height:34px;padding:6px 9px;font-size:9px}
 @media(max-width:700px){.team-brand-row{gap:9px;padding:10px}.team-brand-mark{width:42px;height:42px;flex-basis:42px}.team-brand-actions{flex-direction:column}.team-brand-actions .btn{min-height:31px}}
 </style>
-<style id="fantahub-contrast-fix">
-/* Unify legacy light cards with the dark FantaHub palette and keep team/player names readable. */
-:root{--fh-text:#f5f8fc;--fh-muted:#b2c2d4;--fh-panel:#101e30;--fh-panel-2:#172b42;--fh-border:#354d68}
-body{background:#08111f!important;color:var(--fh-text)!important}
-#page-content .role-card,
-#page-content .tool,
-#page-content .standing-row,
-#page-content .fixture-card,
-#page-content .podium-card,
-#page-content .calendar-day,
-#page-content .team-item,
-#page-content .team-brand-row,
-#page-content .table-wrap,
-#page-content .empty{
- background:linear-gradient(145deg,#172b42,#101b2c)!important;
- color:var(--fh-text)!important;
- border-color:#354d68!important;
- box-shadow:0 10px 28px #0003!important
-}
-#page-content .role-body{background:#101b2c!important;color:var(--fh-text)!important}
-#page-content .role-title{border-bottom:1px solid #ffffff18!important}
-#page-content .role-title.P{background:linear-gradient(100deg,#55452a,#302b24)!important;color:#ffe4a8!important}
-#page-content .role-title.D{background:linear-gradient(100deg,#204a35,#183327)!important;color:#c9f4b4!important}
-#page-content .role-title.C{background:linear-gradient(100deg,#1d485b,#173446)!important;color:#bcecff!important}
-#page-content .role-title.A{background:linear-gradient(100deg,#572c3a,#39232f)!important;color:#ffc8d1!important}
-#page-content .player-name,
-#page-content .team-cell b,
-#page-content .team-cell span,
-#page-content .standing-score strong,
-#page-content .standing-fantasy strong,
-#page-content .tool strong,
-#page-content .podium-team b,
-#page-content .podium-points,
-#page-content .highlight-number,
-#page-content .match-team,
-#page-content .fixture-side b,
-#page-content .day-head strong,
-#page-content .team-brand-info>strong,
-#page-content .roster-player-main strong,
-#page-content .calendar-team strong,
-#page-content .radar-team-identity strong,
-#page-content .radar-power-team strong,
-#page-content .radar-scout-row>strong{color:#f5f8fc!important}
-#page-content .player-price,
-#page-content .standing-meta,
-#page-content .podium-points small,
-#page-content .highlight-number small,
-#page-content .day-head span,
-#page-content .match-number,
-#page-content .team-kit-preview span,
-#page-content .tool p,
-#page-content .roster-player-main small,
-#page-content .roster-price,
-#page-content .calendar-team small,
-#page-content .radar-side>small,
-#page-content .radar-power-team small,
-#page-content .radar-scout-row small{color:#b2c2d4!important}
-#page-content .standing-rank{background:#243c56!important;color:#c7f49c!important}
-#page-content .dot{background:#344a60!important;color:#e3edf8!important}
-#page-content .dot.W{background:#285b3c!important;color:#d1f6b6!important}
-#page-content .dot.D{background:#66522d!important;color:#ffe4a8!important}
-#page-content .dot.L{background:#67313c!important;color:#ffd0d7!important}
-#page-content .fixture-score,
-#page-content .match-score,
-#page-content .scorebox{background:#213a53!important;color:#d5f7ad!important;border:1px solid #45617c!important}
-#page-content .day-head{background:linear-gradient(100deg,#1d3852,#14273c)!important;color:#f5f8fc!important}
-#page-content .match-row{background:#101e30!important;color:#f5f8fc!important;border-color:#263e58!important}
-#page-content .table{color:#eef4fb!important}
-#page-content .table th{background:#1b3048!important;color:#b7c8da!important}
-#page-content .table td{color:#eef4fb!important;border-color:#2b4058!important}
-#page-content .toolbar .control,
-#page-content .field input,
-#page-content .field select,
-#page-content .field textarea{background:#0b1929!important;color:#f5f8fc!important;border-color:#3a526e!important}
-#page-content input::placeholder,
-#page-content textarea::placeholder{color:#8296ac!important;opacity:1}
-#page-content .team-brand-mark{border-color:#536b82!important}
-@media(max-width:700px){
- body{background:#08111f!important}
- #page-content .role-card,#page-content .tool,#page-content .standing-row,#page-content .fixture-card,
- #page-content .podium-card,#page-content .calendar-day,#page-content .team-item,#page-content .team-brand-row,
- #page-content .table-wrap,#page-content .empty{background:linear-gradient(145deg,#172b42,#101b2c)!important}
-}
-</style>
 
-<style id="fantahub-theme-final">
-:root{color-scheme:dark}
-body{background:#08111f!important;color:#f5f8fc!important}
-#page-content{color:#f5f8fc!important}
-#page-content .card,#page-content .roster-role-card,#page-content .roster-controls,
-#page-content .roster-stat,#page-content .calendar-overview>div,
-#page-content .calendar-round,#page-content .calendar-day,
-#page-content .radar-hero,#page-content .radar-card,#page-content .radar-panel,
-#page-content .radar-match-card,#page-content .radar-scout-card,
-#page-content .team-brand-row,#page-content .team-item,#page-content .tool,
-#page-content .standing-row,#page-content .fixture-card,#page-content .podium-card,
-#page-content .empty,#page-content .table-wrap{
- background:linear-gradient(145deg,#172b42,#101b2c)!important;
- color:#f5f8fc!important;border-color:#354d68!important;
-}
-#page-content .roster-role-body{background:#101b2c!important;color:#f5f8fc!important}
-#page-content .roster-player{background:#14263b!important;border-color:#2b4058!important;color:#f5f8fc!important}
-#page-content .roster-player-main strong,#page-content .roster-player-main small,
-#page-content .roster-price,#page-content .roster-stat strong,
-#page-content .calendar-team strong,#page-content .calendar-team small,
-#page-content .radar-team-identity strong,#page-content .radar-power-team strong,
-#page-content .radar-scout-row>strong,#page-content .team-brand-info>strong,
-#page-content .team-item strong,#page-content .tool strong,
-#page-content .team-cell b,#page-content .team-cell span,
-#page-content .standing-score strong,#page-content .standing-fantasy strong,
-#page-content .podium-team b,#page-content .match-team,#page-content .fixture-side b,
-#page-content .day-head strong,#page-content .player-name{color:#f5f8fc!important}
-#page-content .roster-player-main small,#page-content .roster-price,
-#page-content .roster-stat span,#page-content .roster-stat small,
-#page-content .calendar-overview span,#page-content .calendar-team small,
-#page-content .radar-side>small,#page-content .radar-power-team small,
-#page-content .radar-scout-row small,#page-content .standing-meta,
-#page-content .podium-meta,#page-content .day-head span,
-#page-content .match-number,#page-content .tool p{color:#b2c2d4!important}
-#page-content .roster-role-head.role-P{background:#55452a!important;color:#ffe4a8!important}
-#page-content .roster-role-head.role-D{background:#204a35!important;color:#c9f4b4!important}
-#page-content .roster-role-head.role-C{background:#1d485b!important;color:#bcecff!important}
-#page-content .roster-role-head.role-A{background:#572c3a!important;color:#ffc8d1!important}
-#page-content .field input,#page-content .field select,#page-content .field textarea,
-#page-content .control,#page-content input,#page-content select,#page-content textarea{
- background:#0b1929!important;color:#f5f8fc!important;border-color:#405a76!important;color-scheme:dark
-}
-#page-content input::placeholder,#page-content textarea::placeholder{color:#91a5bc!important;opacity:1}
-#page-content .radar-hero p,#page-content .radar-card p,#page-content .radar-panel p,
-#page-content .calendar-team small{color:#b2c2d4!important}
-#page-content .table th{background:#1b3048!important;color:#c6d4e4!important}
-#page-content .table td{background:#101e30!important;color:#eef4fb!important;border-color:#2b4058!important}
-#page-content .team-brand-mark{border-color:#536b82!important}
-#page-content .loan-badge{display:inline-flex;align-items:center;border:1px solid #6bc9e955;background:#6bc9e91a;color:#a8e8f7!important;border-radius:20px;padding:2px 7px;font-size:9px;font-weight:850}
-</style>
+
+
 
 <style id="fantahub-product-polish">
 /* Final product-wide layer: hierarchy, keyboard focus, readable surfaces and tactile feedback. */
@@ -514,204 +382,156 @@ body{background:#08111f!important;color:#f5f8fc!important}
 .tactic-result{margin-top:13px;padding:12px;border:1px solid #b7f27e30;border-radius:12px;background:#b7f27e0b;color:#eaf5e1;font-size:12px}.tactic-result strong{font-size:18px}.tactic-result p{margin:5px 0}.tactic-result small{color:#a8bed2}
 .tactics-orbit{display:grid;justify-items:center;gap:13px}.tactics-pitch{position:relative;width:145px;height:175px;display:grid;place-content:center;text-align:center;border:2px solid #b7f27e88;border-radius:13px;background:repeating-linear-gradient(0deg,#236342 0 25px,#1c583a 25px 50px);box-shadow:0 0 35px #8bdcf522}.tactics-pitch:before{content:"";position:absolute;inset:50% 0 auto;border-top:1px solid #ffffff88}.tactics-pitch:after{content:"";position:absolute;width:52px;height:52px;left:calc(50% - 26px);top:calc(50% - 26px);border:1px solid #ffffff88;border-radius:50%}.tactics-pitch b{z-index:1;font-size:30px;color:white;text-shadow:0 2px 6px #000}.tactics-pitch small{z-index:1;color:#e2f5e8;font-size:8px;font-weight:950;letter-spacing:.1em}.tactics-counts{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}.tactics-counts span{padding:5px 8px;border-radius:20px;background:#ffffff12;color:#d9e8f4;font-size:9px}
 @media(max-width:650px){.tactics-lab{grid-template-columns:1fr}.tactics-orbit{grid-row:1}.daily-hub-bottom{align-items:flex-start;flex-direction:column}}
-</style><style id="fantahub-native-select-fix">select,select.control{color:#f3f7fc!important;background-color:#102236!important;border-color:#46617d!important;color-scheme:dark}select option,select optgroup{color:#f3f7fc!important;background:#102236!important}select:disabled{color:#8193a6!important}</style><style id="fantahub-legends-portraits">
+</style><style id="fantahub-legends-portraits">
 .legend-face{display:grid;place-items:center;flex-shrink:0;border-radius:50%;font-weight:950;letter-spacing:-.04em;color:#101827!important;text-shadow:none!important;border:2px solid #ffffff70;box-shadow:0 6px 18px #0003}
 .legend-podium-avatar.legend-face{width:52px;height:52px;font-size:15px}
 .legend-rank-avatar.legend-face{width:36px;height:36px;font-size:11px}
 .legend-podium-card{transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
 .legend-podium-card:hover{transform:translateY(-4px);box-shadow:0 16px 35px #0005}
-</style><style id="fantahub-neo-identity">
-:root{--bg:#0b0b12;--surface:#14131d;--surface2:#1b1927;--surface3:#242033;--line:#39334b;--text:#f7f4fb;--muted:#b3aabe;--green:#c4f36a;--green2:#9ed64d;--blue:#8bdcf5;--purple:#c3a5ff;--amber:#ffbd78;--shadow:0 20px 55px #0006}
-body{background:radial-gradient(ellipse at 85% -12%,#48306466,transparent 34%),radial-gradient(ellipse at 0% 40%,#293c4b33,transparent 38%),var(--bg);color:#f7f4fb}
-.topbar{background:#0b0a12f2;border-bottom:1px solid #c3a5ff24}
-.brand-mark{background:linear-gradient(135deg,#ffd18b,#ff7c91);color:#25111a;box-shadow:0 7px 25px #ff8b9b30}
-.brand em{color:#d5b9ff}
-.nav button{color:#c0b7ce}.nav button:hover,.nav button.active{background:#b18aff20;border-color:#c3a5ff55;color:#e0ceff}
-.account{background:#1c1928;border-color:#55456b;color:#f5efff}
-.btn.primary,.btn.primary:hover{background:linear-gradient(120deg,#ffd18b,#ff8b9d);color:#29121c;border:0;box-shadow:0 8px 24px #ff8b9d24}
-.btn.secondary{background:#272136;border-color:#55456d;color:#f3eaff}
-.btn.ghost{background:#191724;border-color:#51465f;color:#ded3ec}
-.card,.legend-panel{background:linear-gradient(145deg,#1b1927,#11111a);border-color:#b99be32b;box-shadow:0 14px 36px #0004}
-.page-head h1{letter-spacing:-1.6px}
-.eyebrow,.legend-kicker,.fh-mini-kicker{color:#d5b9ff}
-.fh-command-hero{border-color:#c3a5ff35;background:radial-gradient(circle at 82% 18%,#c3a5ff24,transparent 32%),linear-gradient(120deg,#30223e,#171923 68%,#24243a)}
-.fh-live-pill{background:#c3a5ff17;border-color:#c3a5ff55;color:#e6d5ff}
-.fh-live-pill i{background:#c4f36a}
-.fh-hero-copy h2 em{color:#ffd18b}
-.fh-stat-card,.my-season-panel{border-color:#c3a5ff32}
-.my-season-panel{background:radial-gradient(circle at 95% 0%,#ffbd781c,transparent 35%),linear-gradient(140deg,#211c2e,#101018 75%)}
-.my-win-rate{border-color:#ffbd7866;background:#ffbd7817}.my-win-rate strong{color:#ffd18b}
-.legend-hero{background:radial-gradient(circle at 85% 12%,#c3a5ff2c,transparent 38%),linear-gradient(130deg,#34223f,#161621 65%,#222034);border-color:#c3a5ff42}
-.legend-progress-track i{background:linear-gradient(90deg,#c3a5ff,#ffbd78)}
-.legend-level-chip,.legend-xp-pill{background:#c3a5ff1c;border-color:#c3a5ff4d;color:#e4d4ff}
-.legend-podium-card,.legend-mission,.legend-trophy-card,.legend-rank-row{background:#191723;border-color:#c3a5ff22}
-.legend-mission.is-done{border-color:#a8e7ae55;background:#1a2a25}
-.legend-mission-state{background:#c3a5ff18;color:#e4d4ff}
-.legends-daily-hub,.tactics-lab{background:radial-gradient(circle at 90% 5%,#c3a5ff22,transparent 36%),linear-gradient(135deg,#241c31,#11111b);border-color:#c3a5ff40}
-.daily-streak{border-color:#ffbd7866;background:#ffbd7815}
-.daily-streak strong{color:#ffd18b}
-.tactic-recommendation{border-color:#ffbd7866;background:#ffbd7815;color:#ffe4c5}
-.tactic-recommendation b{color:#ffd18b}
-select,select.control,.control select{background:#171523!important;color:#f7f4fb!important;border-color:#5a4d6e!important;color-scheme:dark}
-select option,select optgroup{background:#171523!important;color:#f7f4fb!important}
-input,textarea,.field input,.field select,.field textarea{background:#171523!important;color:#f7f4fb!important;border-color:#4b425c!important}
-input::placeholder,textarea::placeholder{color:#a89bb8!important}
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
-</style><style id="fantahub-navigation-redesign">
-@media(min-width:701px){
- .shell{max-width:1800px}
- .topbar{position:sticky;top:0;z-index:90;min-height:82px;padding-left:0;padding-right:0;display:flex;align-items:center}
- .top-select{margin-left:auto}
- .nav{position:fixed;z-index:85;top:82px;left:0;bottom:0;width:238px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:5px;overflow-y:auto;overflow-x:hidden;padding:18px 12px 26px;background:#091423;border-right:1px solid #b9d4f01c}
- .nav-group-label{margin:15px 9px 5px;color:#8196ae;font-size:9px;font-weight:950;letter-spacing:.15em}
- .nav button{width:100%;text-align:left;white-space:normal;padding:11px 13px;border-radius:11px;font-size:12px}
- .layout{margin-left:238px;padding-top:24px}
- .footer{margin-left:238px}
+</style><style>.page-head>*{position:relative;z-index:1}</style>
+
+
+
+<style id="fantahub-design-system-v3">
+/* FANTAHUB / MATCHDAY CLUB. One design system, one contrast rule. */
+:root{color-scheme:dark;--fh-bg:#090f1c;--fh-shell:#0d1728;--fh-panel:#121f33;--fh-panel-2:#182941;--fh-panel-3:#20334c;--fh-line:#2b405b;--fh-ink:#f4f7fc;--fh-muted:#b2bfd1;--fh-soft:#879ab3;--fh-lime:#c7f36b;--fh-lime-2:#a9df4d;--fh-violet:#a99aff;--fh-cyan:#77d6e8;--fh-orange:#ffb36b;--fh-red:#ff8292;--fh-green:#75d6a2;--fh-shadow:0 18px 48px #0005}
+html{background:var(--fh-bg);scroll-behavior:smooth}
+body{background:radial-gradient(ellipse at 82% -15%,#273c5c 0,transparent 34%),radial-gradient(ellipse at 0% 50%,#173b3525 0,transparent 35%),var(--fh-bg)!important;color:var(--fh-ink)!important}
+.shell{max-width:1800px;padding:0 30px 42px}
+.topbar{min-height:82px;gap:20px;background:#0b1525f5!important;border-bottom:1px solid #ffffff13!important;box-shadow:0 8px 30px #0002;backdrop-filter:blur(20px)}
+.brand{font-size:25px;letter-spacing:-1.3px;color:#f8faff}.brand em{color:var(--fh-lime)!important}.brand-mark{width:42px;height:42px;border-radius:14px;background:linear-gradient(145deg,#d9ff8d,#7bbd43)!important;color:#14220d!important;box-shadow:0 8px 24px #b9ec6b35!important}
+.brand-tagline{display:block;font-size:8px;line-height:1.1;letter-spacing:.2em;color:#94a6bd;margin-top:3px}
+.top-select{gap:10px}.top-select label{color:#aabbd0!important;font-size:9px;letter-spacing:.14em}.top-select select{min-width:190px}
+.account{background:#1b2b42!important;border:1px solid #405672!important;color:#f6f8fc!important;padding:10px 16px}
+.nav{scrollbar-width:thin}
+.nav button{color:#aebdd0!important;border:1px solid transparent!important;border-radius:11px!important;transition:background .16s,border-color .16s,color .16s}
+.nav button:hover{background:#ffffff0b!important;color:#fff!important}
+.nav button.active{background:linear-gradient(100deg,#c7f36b20,#c7f36b08)!important;border-color:#c7f36b40!important;color:#d9ff9b!important;box-shadow:inset 3px 0 #c7f36b}
+.nav-group-label{color:#7186a1!important;font-size:9px!important;letter-spacing:.17em!important}
+@media(min-width:701px){.topbar{padding-left:0;padding-right:0}.top-select{margin-left:auto}.nav{position:fixed;z-index:85;top:82px;left:0;bottom:0;width:246px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:5px;overflow-y:auto;overflow-x:hidden;padding:22px 13px 30px;background:linear-gradient(180deg,#0d192a,#091321)!important;border-right:1px solid #ffffff12}.nav button{width:100%;text-align:left;white-space:normal;padding:12px 14px;font-size:12px}.nav-group-label{margin:18px 10px 5px}.layout{margin-left:246px;padding-top:28px}.footer{margin-left:246px}}
+.layout{gap:24px}.main{min-width:0}.page-head{margin:8px 0 25px!important;padding:0!important;background:transparent!important;box-shadow:none!important;border:0!important;color:var(--fh-ink)!important}
+.page-head .eyebrow,.eyebrow{color:var(--fh-lime)!important;font-size:9px!important;font-weight:950;letter-spacing:.17em!important}
+.page-head h1{color:#f7f9ff!important;font-size:clamp(29px,3.2vw,43px)!important;letter-spacing:-1.5px!important}
+.page-head p{color:var(--fh-muted)!important;max-width:760px;line-height:1.65}
+#page-content{color:var(--fh-ink)!important;min-width:0}
+#page-content :is(h1,h2,h3,h4,h5,strong,b){color:#f5f7fc}
+#page-content :is(p,small,label,li,dt,dd,figcaption){color:var(--fh-muted)}
+#page-content .card,#page-content .kpi,#page-content .roster-stat,#page-content .roster-role-card,#page-content .calendar-overview>div,#page-content .calendar-round,#page-content .calendar-day,#page-content .calendar-match,#page-content .radar-match-card,#page-content .radar-scout-card,#page-content .team-item,#page-content .tool,#page-content .standing-row,#page-content .fixture-card,#page-content .podium-card,#page-content .empty,#page-content .table-wrap,#page-content .fh-scout-card,#page-content .fh-report-section,#page-content .fh-lineup-result,#page-content .fh-game-rules,#page-content .fh-game-roster,#page-content .fh-feature-panel,#page-content .fh-leader-panel,#page-content .fh-quick-panel,#page-content .fh-game-start,#page-content .fh-game-action,#page-content .fh-facility-card,#page-content .fh-game-feed,#page-content .fh-manager-rank,#page-content .roster-controls,#page-content .team-brand-row{
+ background:linear-gradient(145deg,#17263b,#111d30)!important;color:var(--fh-ink)!important;border:1px solid #354b66!important;box-shadow:0 12px 30px #0003!important;border-radius:17px
 }
-@media(max-width:700px){
- .mobile-nav{display:flex;align-items:stretch;justify-content:space-around;gap:3px;padding:7px 7px calc(7px + env(safe-area-inset-bottom))}
- .mobile-nav>button{flex:1;min-width:0;font-size:10px;padding:7px 3px}
- .mobile-nav>button span{font-size:17px}
- .mobile-more-menu{display:none;position:absolute;left:10px;right:10px;bottom:calc(100% + 8px);grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:10px;border:1px solid #49617a;border-radius:16px;background:#101f32;box-shadow:0 16px 42px #0009}
- .mobile-more-menu.open{display:grid}
- .mobile-more-menu button{min-height:42px;border:1px solid #ffffff14;border-radius:10px;background:#172b42;color:#dce7f3;text-align:left;padding:9px 11px;font-size:11px;font-weight:800}
- .mobile-more-menu button.active{border-color:#b7f27e66;color:#d4f9b0;background:#b7f27e16}
-}
-</style><style id="fantahub-clickable-page-sections">
-.fh-page-tabs{display:flex;gap:8px;overflow-x:auto;padding:5px 2px 12px;margin:0 0 12px;scrollbar-width:thin}.fh-page-tab{flex:0 0 auto;max-width:230px;min-height:40px;padding:9px 14px;border:1px solid #344c67;border-radius:11px;background:#102239;color:#aebfd2;font-size:11px;font-weight:850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fh-page-tab.active{background:#b7f27e18;border-color:#b7f27e70;color:#d4f9b0;box-shadow:inset 0 0 0 1px #b7f27e12}.fh-page-panels{min-width:0}.fh-page-panel[hidden]{display:none!important}.fh-page-panel{animation:fh-panel-in .16s ease-out}@keyframes fh-panel-in{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
-</style><style>.page-head>*{position:relative;z-index:1}</style><style id="fantahub-launch-polish">
-:root{color-scheme:light;--bg:#f3f5fa;--surface:#fff;--surface2:#eef1f7;--surface3:#e5e9f2;--line:#dce2ed;--text:#1b2540;--muted:#66748d;--green:#6758dc;--green2:#5142c5;--blue:#2789b9;--red:#d94f68;--amber:#b77a21;--purple:#7659d6;--shadow:0 18px 48px #29345112}
-body{background:radial-gradient(ellipse at 86% -12%,#dcd8ff 0,transparent 34%),#f3f5fa!important;color:#1b2540!important}
-.topbar{background:#ffffffed!important;border-bottom:1px solid #e3e7f0!important;color:#1b2540!important}
-.brand em{color:#6758dc!important}.brand-mark{background:linear-gradient(135deg,#7769eb,#a69cff)!important;color:#fff!important;box-shadow:0 7px 22px #6758dc30!important}
-.account{background:#f1f3f8!important;border:1px solid #dfe4ee!important;color:#26314a!important}
-.nav{background:linear-gradient(180deg,#202a45,#171f35)!important;border-color:#d9deea!important}
-.nav button{color:#cbd2e3!important}.nav button.active{background:linear-gradient(100deg,#6758dc,#8478e9)!important;border-color:#a59cf5!important;color:#fff!important;box-shadow:inset 3px 0 #ffb36e!important}
-.nav-group-label{color:#9ba8c5!important}
-.mobile-nav{background:#fff!important;border-top:1px solid #e0e5ef!important;box-shadow:0 -10px 28px #26334c12!important}
-.mobile-nav button{color:#66728a!important}.mobile-nav button.active{color:#6758dc!important;background:#f0efff!important}
-#mobile-more-menu{display:none;position:fixed!important;z-index:140!important;left:12px!important;right:12px!important;bottom:calc(78px + env(safe-area-inset-bottom))!important;max-height:min(65vh,520px);overflow-y:auto;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;border:1px solid #dce1ed;border-radius:18px;background:#fff!important;box-shadow:0 20px 55px #1c274733!important}
-#mobile-more-menu.open{display:grid!important}
-#mobile-more-menu button{min-height:46px;border:1px solid #e4e7f0;border-radius:12px;background:#f6f7fb;color:#26314a;text-align:left;padding:10px 12px;font-size:12px;font-weight:850}
-#mobile-more-menu button.active{border-color:#9c93ed;background:#f0efff;color:#5a4bc9}
-.page-head{background:linear-gradient(120deg,#fff,#efedff)!important;border:1px solid #e2defa!important;box-shadow:0 14px 36px #26334c0b!important;color:#1b2540!important}
-.page-head h1{color:#1b2540!important}.page-head p{color:#66748d!important}.eyebrow{color:#6758dc!important}
-.card,.roster-stat,.fh-scout-card,.fh-report-section,.fh-lineup-result,.fh-game-rules,.fh-game-roster,.fh-feature-hero{background:#fff!important;border:1px solid #e2e7f0!important;color:#1e2941!important;box-shadow:0 12px 32px #26334c0b!important}
-.card h2,.card h3,.fh-scout-card h3,.fh-report-section h3{color:#1d2942!important}
-.card p,.fh-scout-card p,.fh-game-rules p,.fh-report-section p,.muted,.tiny.muted{color:#65728a!important}
-.kpi{background:linear-gradient(145deg,#fff,#f8f8ff)!important;border-color:#e3e4f2!important}.kpi-value{color:#1d2942!important}.kpi-label{color:#64718a!important}
-.badge{background:#f2f4f9!important;border-color:#e1e5ef!important;color:#56627a!important}.badge.good{background:#e8f7f0!important;color:#167a57!important;border-color:#c4ead8!important}.badge.bad{background:#fff0f2!important;color:#b43e54!important;border-color:#f5d0d7!important}.badge.blue{background:#eaf5fb!important;color:#216c94!important}
-.btn.primary{background:linear-gradient(135deg,#7062e4,#5848c8)!important;color:#fff!important;box-shadow:0 7px 18px #6758dc2c!important}.btn.secondary{background:#f0f2f8!important;border-color:#dce2ed!important;color:#35415b!important}.btn.ghost{border-color:#d9deea!important;color:#58657d!important}
-.table-wrap{border-color:#e1e6ef!important}.table th{background:#f0f2f8!important;color:#64718a!important}.table td{border-top-color:#e8ebf2!important;color:#29344c!important}.table tr:hover td{background:#f8f9fc!important}
-.field label{color:#64718a!important}.field input,.field select,.field textarea,.control,input,select,textarea{background:#fff!important;color:#1c2942!important;border-color:#d8deea!important;color-scheme:light!important}.field input:focus,.field select:focus,.field textarea:focus,.control:focus{border-color:#7769e5!important;box-shadow:0 0 0 3px #6758dc18!important}.field input::placeholder,textarea::placeholder{color:#97a1b3!important}
-.notice{background:#f0f4fa!important;border-color:#dfe6f0!important;color:#52617a!important}.notice.warn{background:#fff7e9!important;border-color:#f1dfb8!important;color:#805b20!important}.notice.success{background:#eaf7f0!important;border-color:#c9ead7!important;color:#256c4d!important}
-.fh-page-tabs{background:#f3f5fa!important}.fh-page-tab{background:#fff!important;border-color:#dfe4ef!important;color:#596780!important}.fh-page-tab.active{background:#eeedff!important;border-color:#9e95ee!important;color:#5d4fc9!important}
-.fh-availability-manager{background:#fff!important;border-color:#dfe4ef!important}.fh-availability-row{background:#f7f8fb!important;border-color:#e4e8f0!important}.fh-availability-row>b{color:#26314a!important}.fh-availability-row>span{color:#9b5b16!important}.fh-availability-row>small{color:#66738a!important}.fh-availability-empty{display:grid;gap:5px;padding:15px;border:1px dashed #d8deea;border-radius:12px;background:#f8f9fc;color:#66738a;font-size:12px}.fh-availability-empty b{color:#26314a}
-.fh-game-hero{background:radial-gradient(ellipse at 85% 12%,#a69cff66,transparent 34%),radial-gradient(ellipse at 6% 100%,#ffb36e44,transparent 35%),linear-gradient(130deg,#27214d,#252c51 58%,#172d42)!important;border:1px solid #aaa1ef!important;box-shadow:0 22px 50px #332b6b22!important;color:#fff!important}
-.fh-game-hero .eyebrow{color:#d8d2ff!important}.fh-game-hero p,.fh-game-hero small{color:#e2e2f5!important}.fh-game-title h2{color:#fff!important}.fh-game-title h2 em{color:#ffbd83!important}.fh-game-wallet>div{background:#ffffff13!important;border:1px solid #ffffff22!important}
-.fh-game-start{margin:14px 0;padding:20px;border:1px solid #e1e2f1;border-radius:20px;background:linear-gradient(145deg,#fff,#f6f5ff);box-shadow:0 12px 30px #2934510a;color:#24304a}
-.fh-game-start-head h3{margin:4px 0 6px;font-size:21px;color:#1d2942}.fh-game-start-head p{margin:0;color:#66738a;font-size:12px;line-height:1.65}
-.fh-game-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:15px 0}
-.fh-game-steps article{display:grid;align-content:start;gap:7px;padding:13px;border:1px solid #e5e2f7;border-radius:14px;background:#fff;min-width:0}
-.fh-game-steps article>span{display:grid;place-items:center;width:29px;height:29px;border-radius:9px;background:#eeedff;color:#6253d0;font-size:11px;font-weight:950}
-.fh-game-steps b{font-size:12px;color:#26314a}.fh-game-steps p{margin:0;color:#66738a;font-size:10px;line-height:1.6}.fh-game-steps p strong{color:#5749c2}
-.fh-game-rewards{display:grid;gap:5px;padding:13px 15px;border:1px solid #e6e2f8;border-radius:13px;background:#f7f6ff;color:#4f477e;font-size:11px}.fh-game-rewards>b{color:#30295c;font-size:12px}.fh-game-rewards small{color:#7a7695}
-.fh-game-separation-note{margin-top:11px;padding:12px 14px;border-left:3px solid #f0a36b;border-radius:9px;background:#fff5ec;color:#75512f;font-size:11px;line-height:1.6}
-.fh-game-action,.fh-facility-card,.fh-scout-card .fh-scouted-player,.fh-game-feed,.fh-manager-rank{background:#fff!important;border-color:#e1e6ef!important;color:#26314a!important}
-.fh-game-action b,.fh-facility-card h3,.fh-game-action strong,.fh-manager-rank span{color:#26314a!important}.fh-game-action small,.fh-facility-card p,.fh-upgrade-cost{color:#66738a!important}
-.fh-game-challenge{background:#f7f6ff!important;border-color:#dedaf8!important}.fh-challenge-levels button{background:#fff!important;border-color:#dedaf8!important;color:#3d356e!important}.fh-challenge-levels button small{color:#6c6788!important}
-.fh-game-rules{background:#fff!important;color:#26314a!important}.fh-game-rules p{color:#66738a!important}
-.fh-report-section{background:#fff!important}.fh-report-section p{color:#4d5a72!important}.fh-report-kpis>div{background:#f5f6fb!important;border-color:#e4e8f0!important}.fh-report-kpis b{color:#6758dc!important}.fh-report-kpis small{color:#69768d!important}
-.roster-role-card{background:#fff!important;border-color:#e1e6ef!important}.roster-role-body{background:#fff!important}.roster-player{border-bottom-color:#edf0f5!important}.roster-player-main strong{color:#26314a!important}.roster-player-main small{color:#66738a!important}
-@media(max-width:700px){.fh-game-steps{grid-template-columns:repeat(2,minmax(0,1fr))}.topbar{background:#ffffffed!important}.mobile-nav{z-index:120!important}.page-head{box-shadow:0 8px 24px #26334c0a!important}}
-@media(max-width:430px){.fh-game-steps{grid-template-columns:1fr}.fh-game-start{padding:15px}.fh-game-rewards{font-size:10px}}
-</style>
-<style id="fantahub-readable-night-theme">
-/* One consistent high-contrast night-match palette. */
-:root{color-scheme:dark;--fh-copy:#f4f7fc;--fh-copy-muted:#bdcadd}
-body{background:radial-gradient(ellipse at 82% -10%,#233d60 0,transparent 34%),radial-gradient(ellipse at 4% 40%,#163d3733 0,transparent 32%),#080f1c!important;color:var(--fh-copy)!important}
-.topbar{background:#0b1727f5!important;border-color:#344b6655!important}
-.account{background:#17283e!important;border-color:#415a76!important;color:#f4f7fc!important}
-.top-select label{color:#bdcadd!important}
-.top-select select,.field input,.field select,.field textarea,.control,input,select,textarea{background:#0d1a2b!important;color:#f4f7fc!important;border-color:#405a76!important;color-scheme:dark!important}
-select option,select optgroup{background:#0d1a2b!important;color:#f4f7fc!important}
-#page-content .card,#page-content .roster-stat,#page-content .roster-role-card,#page-content .roster-role-body,#page-content .fh-scout-card,#page-content .fh-report-section,#page-content .fh-lineup-result,#page-content .fh-game-rules,#page-content .fh-game-roster,#page-content .fh-feature-hero,#page-content .fh-feature-panel,#page-content .fh-leader-panel,#page-content .fh-quick-panel,#page-content .fh-game-start,#page-content .fh-game-action,#page-content .fh-facility-card,#page-content .fh-game-feed,#page-content .fh-manager-rank,#page-content .tool,#page-content .standing-row,#page-content .fixture-card,#page-content .podium-card,#page-content .calendar-day,#page-content .team-item,#page-content .team-brand-row,#page-content .empty{background:linear-gradient(145deg,#17283e,#101b2c)!important;color:#f4f7fc!important;border-color:#3a506b!important;box-shadow:0 12px 30px #0003!important}
-#page-content .page-head{background:linear-gradient(115deg,#182d43,#111c2e)!important;border:1px solid #405a76!important;color:#f4f7fc!important}
-#page-content .page-head h1,#page-content .card h2,#page-content .card h3,#page-content .fh-scout-card h3,#page-content .fh-report-section h3,#page-content .fh-game-start h3,#page-content .fh-game-action b,#page-content .fh-game-action strong,#page-content .fh-facility-card h3,#page-content .tool strong,#page-content .standing-score strong,#page-content .standing-fantasy strong,#page-content .podium-team b,#page-content .podium-points,#page-content .team-cell b,#page-content .team-cell span,#page-content .player-name,#page-content .roster-player-main strong,#page-content .match-team,#page-content .fixture-side b,#page-content .day-head strong,#page-content .team-brand-info>strong{color:#f4f7fc!important}
-#page-content p,#page-content small,#page-content .muted,#page-content .tiny.muted,#page-content .card-head .sub,#page-content .kpi-label,#page-content .kpi-foot,#page-content .player-price,#page-content .standing-meta,#page-content .fh-report-section p,#page-content .fh-game-start-head p,#page-content .fh-game-action small,#page-content .fh-facility-card p,#page-content .tool p,#page-content .fh-availability-row>small{color:#bdcadd!important}
-#page-content .eyebrow,#page-content .fh-mini-kicker{color:#c7f36b!important}
-#page-content .kpi,#page-content .fh-stat-card{background:linear-gradient(145deg,#1b3048,#122136)!important;border-color:#405a76!important}
-#page-content .kpi-value,#page-content .fh-stat-card>strong{color:#fff!important}
-#page-content .table-wrap{background:#101b2c!important;border-color:#3a506b!important}
-#page-content .table{color:#eaf1fa!important}
-#page-content .table th{background:#1b3048!important;color:#c4d2e3!important}
-#page-content .table td{color:#eaf1fa!important;border-color:#344b66!important}
-#page-content .table tr:hover td{background:#ffffff09!important}
-#page-content .standing-row.mine{background:linear-gradient(100deg,#203b36,#17283e)!important;border-color:#8dbb6c!important}
-#page-content .day-head{background:#1c334b!important;color:#f4f7fc!important}
-#page-content .match-score,#page-content .scorebox,#page-content .fixture-score{background:#263c52!important;color:#f4f7fc!important}
-#page-content .badge{background:#24374d!important;border-color:#49617b!important;color:#e3edf8!important}
-#page-content .badge.good{background:#173c31!important;border-color:#36765d!important;color:#b8f1d3!important}
-#page-content .badge.bad{background:#482a37!important;border-color:#875065!important;color:#ffc2cf!important}
-#page-content .badge.blue{background:#17384b!important;border-color:#376b84!important;color:#b8edff!important}
-#page-content .notice{background:#172b40!important;border-color:#405a76!important;color:#d4dfec!important}
-#page-content .notice.warn{background:#3a3020!important;border-color:#816637!important;color:#ffe1a6!important}
-#page-content .notice.success{background:#19392d!important;border-color:#39775a!important;color:#c8f2d8!important}
-#page-content .fh-page-tabs{background:transparent!important}
-#page-content .fh-page-tab{background:#14263b!important;border-color:#405a76!important;color:#d0dbea!important}
-#page-content .fh-page-tab.active{background:#29402f!important;border-color:#a6d86b!important;color:#e2ffc2!important}
-#page-content .fh-game-steps article,#page-content .fh-game-rewards,#page-content .fh-game-challenge,#page-content .fh-availability-row,#page-content .fh-opponent-player{background:#0e1b2c!important;border-color:#3b536d!important;color:#f1f5fb!important}
-#page-content .fh-game-steps b,#page-content .fh-game-rewards>b,#page-content .fh-opponent-player>b,#page-content .fh-availability-row>b{color:#f4f7fc!important}
-#page-content .fh-game-steps p,#page-content .fh-game-rewards small,#page-content .fh-opponent-player>small{color:#bdcadd!important}
-#page-content .fh-challenge-levels button{background:#1a2e45!important;border-color:#4a6380!important;color:#f4f7fc!important}
-#page-content .fh-challenge-levels button small{color:#c0cede!important}
-#page-content .fh-game-separation-note{background:#3a2b20!important;color:#ffe0bf!important;border-color:#d99461!important}
-#page-content .roster-role-head{border-color:#405a76!important}
-#page-content .roster-player-main small,#page-content .player-photo-credit,#page-content .player-photo-credit a{color:#c4d2e3!important}
-#page-content .fh-availability-empty{background:#0e1b2c!important;border-color:#405a76!important;color:#bdcadd!important}
-#page-content .fh-availability-empty b{color:#f4f7fc!important}
-#page-content .btn.secondary{background:#20364e!important;border-color:#49617b!important;color:#f2f6fc!important}
-#page-content .btn.ghost{background:#14263b!important;border-color:#49617b!important;color:#d8e2ee!important}
-#page-content .btn.primary{background:linear-gradient(135deg,#c7f36b,#91d64f)!important;color:#142311!important}
-#page-content .field label{color:#c4d2e3!important}
-#page-content input::placeholder,#page-content textarea::placeholder{color:#9eafc3!important;opacity:1}
-#page-content a{color:#9de5f2}
-@media(max-width:700px){.topbar{background:#0b1727f8!important}.mobile-nav{background:#0b1727f7!important;border-top-color:#405a76!important}.mobile-nav button{color:#b8c6d8!important}.mobile-nav button.active{background:#263d32!important;color:#d9ffad!important}.fh-page-tabs{background:#080f1c!important}}
-</style>
-<style id="fantahub-readable-design">
-:root{color-scheme:light;--bg:#f4f6fb;--surface:#fff;--surface2:#eef1f7;--surface3:#e5e9f2;--line:#dce2ed;--text:#202b45;--muted:#64718a;--green:#6657d8;--green2:#5142c5;--blue:#287ca7;--red:#c94c62;--amber:#9a651b;--purple:#7059cc}
-body{background:radial-gradient(ellipse at 82% -10%,#e4e0ff 0,transparent 34%),#f4f6fb!important;color:#202b45!important}
-#page-content{color:#202b45!important}
-#page-content .card,#page-content .fh-scout-card,#page-content .fh-report-section,#page-content .fh-lineup-result,#page-content .fh-game-rules,#page-content .fh-game-roster,#page-content .fh-feature-hero,#page-content .roster-role-card,#page-content .roster-stat,#page-content .calendar-round,#page-content .calendar-day,#page-content .radar-match-card,#page-content .radar-scout-card,#page-content .team-item,#page-content .tool,#page-content .standing-row,#page-content .fixture-card,#page-content .podium-card,#page-content .empty,#page-content .table-wrap{
- background:#fff!important;color:#202b45!important;border:1px solid #e1e6ef!important;box-shadow:0 10px 28px #26334c0b!important
-}
-#page-content .card :is(h1,h2,h3,h4,strong,b,label,p,small,span,li,td,th),#page-content .fh-scout-card :is(h1,h2,h3,h4,strong,b,label,p,small,span,li),#page-content .fh-report-section :is(h1,h2,h3,h4,strong,b,label,p,small,span),#page-content .fh-game-rules :is(h1,h2,h3,h4,strong,b,label,p,small,span),#page-content .fh-game-roster :is(h1,h2,h3,h4,strong,b,label,p,small,span),#page-content .roster-role-card :is(strong,b,span,small),#page-content .roster-stat :is(strong,b,span,small),#page-content .calendar-round :is(strong,b,span,small),#page-content .calendar-day :is(strong,b,span,small),#page-content .radar-match-card :is(strong,b,span,small),#page-content .radar-scout-card :is(strong,b,span,small),#page-content .tool :is(strong,b,p,small),#page-content .team-item :is(strong,b,span,small),#page-content .empty :is(strong,b,span,small){color:#26334d!important}
-#page-content .card p,#page-content .fh-scout-card p,#page-content .fh-report-section p,#page-content .fh-game-rules p,#page-content .fh-game-roster p,#page-content .tool p,#page-content .muted,#page-content .tiny,#page-content .sub{color:#64718a!important}
-#page-content .kpi,#page-content .fh-stat-card{background:linear-gradient(145deg,#fff,#f8f7ff)!important;border-color:#e1e2f2!important}
-#page-content .kpi-value,#page-content .fh-stat-card>strong,#page-content .roster-stat strong{color:#28264f!important}
-#page-content .eyebrow,#page-content .fh-mini-kicker{color:#6657d8!important}
-#page-content .badge{background:#f0f2f8!important;border-color:#e0e5ef!important;color:#53617a!important}
-#page-content .badge.good{background:#e8f7f0!important;color:#167a57!important;border-color:#c4ead8!important}
-#page-content .badge.bad{background:#fff0f2!important;color:#b43e54!important;border-color:#f5d0d7!important}
-#page-content .badge.blue{background:#eaf5fb!important;color:#216c94!important;border-color:#d0e8f4!important}
-#page-content .btn.primary{background:linear-gradient(135deg,#7062e4,#5848c8)!important;color:#fff!important}
-#page-content .btn.secondary{background:#edf0f7!important;border-color:#dce2ed!important;color:#35415b!important}
-#page-content .btn.ghost{background:#fff!important;border-color:#d9deea!important;color:#58657d!important}
-#page-content .table th{background:#eef1f7!important;color:#596780!important}
-#page-content .table td{color:#29344c!important;border-color:#e8ebf2!important}
-#page-content .field label{color:#586780!important}
-#page-content .field input,#page-content .field select,#page-content .field textarea,#page-content .control{background:#fff!important;color:#202b45!important;border-color:#d8deea!important;color-scheme:light!important}
-#page-content .notice{background:#f0f4fa!important;border-color:#dfe6f0!important;color:#52617a!important}
-#page-content .notice.warn{background:#fff7e9!important;border-color:#f1dfb8!important;color:#805b20!important}
-#page-content .notice.success{background:#eaf7f0!important;border-color:#c9ead7!important;color:#256c4d!important}
-#page-content .fh-game-hero,#page-content .dashboard-hero,#page-content .radar-hero{background:linear-gradient(130deg,#28234f,#313b69 60%,#263d50)!important;color:#fff!important;border-color:#b7aef0!important}
-#page-content .fh-game-hero :is(h1,h2,h3,h4,strong,b,p,small,span),#page-content .dashboard-hero :is(h1,h2,h3,h4,strong,b,p,small,span),#page-content .radar-hero :is(h1,h2,h3,h4,strong,b,p,small,span){color:#fff!important}
-#page-content .fh-game-hero .eyebrow,#page-content .dashboard-hero .eyebrow,#page-content .radar-hero .eyebrow{color:#d8d2ff!important}
-#page-content .fh-pitch-lineup{color:#fff!important}
-#page-content .fh-pitch-lineup :is(strong,b,span,small){color:#fff!important}
-#page-content .fh-page-tabs,#page-content .fh-page-panels{display:none!important}
-.page-head{color:#202b45!important}
-@media(max-width:700px){.topbar{background:#ffffffed!important}.mobile-nav{background:#fff!important;border-top:1px solid #e0e5ef!important}.mobile-nav button{color:#66728a!important}.mobile-nav button.active{color:#6657d8!important;background:#f0efff!important}}
+#page-content .card{padding:20px}
+#page-content .card-head{margin-bottom:16px}
+#page-content .card-head h2,#page-content .card h3{color:#f6f8fc!important;font-size:15px;font-weight:850;letter-spacing:-.25px}
+#page-content .card-head .sub,#page-content .muted,#page-content .tiny,#page-content .sub{color:#b0bfd1!important}
+#page-content .kpi{background:radial-gradient(circle at 100% 0,#c7f36b12,transparent 42%),linear-gradient(145deg,#1b2c43,#121f32)!important}
+#page-content .kpi-label{color:#b9c7d8!important;font-size:10px;font-weight:800;letter-spacing:.06em}
+#page-content .kpi-value{color:#f8fbff!important;font-size:32px;font-weight:950;letter-spacing:-1px}
+#page-content .kpi-foot{color:#9eafc4!important}
+#page-content .fh-stat-card{border:1px solid #3b506b!important;background:linear-gradient(150deg,#1c2d44,#111e31)!important;border-radius:17px!important;box-shadow:0 12px 28px #0003}
+#page-content .fh-stat-card :is(small,.fh-stat-foot){color:#b4c3d6!important}
+#page-content .fh-stat-card strong{color:#fff!important}
+#page-content .fh-stat-card.stat-lime{border-top:3px solid var(--fh-lime)!important}
+#page-content .fh-stat-card.stat-blue{border-top:3px solid var(--fh-cyan)!important}
+#page-content .fh-stat-card.stat-violet{border-top:3px solid var(--fh-violet)!important}
+#page-content .fh-stat-card.stat-orange{border-top:3px solid var(--fh-orange)!important}
+#page-content .fh-section-intro{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;margin:26px 0 14px}
+#page-content .fh-section-intro h2{color:#f7f9ff!important;font-size:clamp(20px,2.4vw,27px);letter-spacing:-.7px;margin:5px 0 0}
+#page-content .fh-section-mark{padding:6px 10px;border:1px solid #3a506b;border-radius:30px;background:#17263a;color:#c5d1e0!important;font-size:9px;font-weight:900;letter-spacing:.1em}
+#page-content .fh-command-hero{position:relative;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(230px,.85fr);gap:20px;align-items:center;overflow:hidden;padding:clamp(22px,4vw,42px);border:1px solid #53667d;border-radius:24px;background:radial-gradient(circle at 82% 45%,#8dce4b24,transparent 30%),linear-gradient(120deg,#1c3048,#101b2c 65%,#142b32)!important;box-shadow:0 24px 60px #0005}
+#page-content .fh-hero-noise{position:absolute;inset:0;opacity:.12;pointer-events:none;background-image:linear-gradient(120deg,transparent 48%,#fff 49%,transparent 50%);background-size:8px 8px}
+#page-content .fh-hero-copy{position:relative;z-index:1}
+#page-content .fh-live-pill{display:inline-flex;align-items:center;gap:8px;padding:7px 11px;border:1px solid #b9ee7a55;border-radius:30px;background:#b9ee7a14;color:#dcffb0!important;font-size:9px;font-weight:950;letter-spacing:.1em}
+#page-content .fh-live-pill i{width:7px;height:7px;border-radius:50%;background:#c7f36b;box-shadow:0 0 12px #c7f36b}
+#page-content .fh-hero-overline{margin:19px 0 7px;color:#a8bed2!important;font-size:9px;font-weight:900;letter-spacing:.19em}
+#page-content .fh-hero-copy h2{margin:0;color:#fff!important;font-size:clamp(32px,5vw,58px);line-height:.98;letter-spacing:-2.3px}
+#page-content .fh-hero-copy h2 em{font-style:normal;color:var(--fh-lime)!important}
+#page-content .fh-hero-description{max-width:470px;margin:14px 0 20px;color:#c0ccda!important;font-size:13px;line-height:1.7}
+#page-content .fh-hero-actions{display:flex;gap:9px;flex-wrap:wrap}
+#page-content .fh-hero-art{position:relative;display:grid;place-items:center;min-height:230px}
+#page-content .fh-orbit{position:absolute;border:1px solid #c7f36b40;border-radius:50%;transform:rotate(-24deg)}
+#page-content .fh-orbit-a{width:210px;height:130px}.fh-orbit-b{width:250px;height:165px;border-color:#8bdcf544}
+#page-content .fh-hero-ball{display:grid;place-items:center;width:120px;height:120px;border:1px solid #ffffff45;border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff8,#fff0 38%),linear-gradient(145deg,#c7f36b,#5f9b44);font-size:58px;box-shadow:0 0 65px #c7f36b3b}
+#page-content .fh-art-chip{position:absolute;display:flex;align-items:center;gap:7px;padding:9px 12px;border:1px solid #ffffff2a;border-radius:11px;background:#0b1729d9;color:#eaf1fa!important;box-shadow:0 8px 20px #0004}
+#page-content .fh-art-chip span{color:#c5d2e1!important;font-size:8px;font-weight:900;letter-spacing:.1em}
+#page-content .fh-art-chip b{color:#d5ff9b!important;font-size:18px}
+#page-content .chip-top{top:12%;right:5%}#page-content .chip-bottom{bottom:12%;left:5%}
+#page-content .fh-hero-foot{grid-column:1/-1;display:flex;justify-content:space-between;gap:12px;padding-top:14px;border-top:1px solid #ffffff25;color:#aebed0!important;font-size:9px;font-weight:900;letter-spacing:.08em}
+#page-content .fh-main-grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(250px,.65fr);gap:14px}
+#page-content .fh-feature-panel,#page-content .fh-leader-panel{padding:19px}
+#page-content .fh-panel-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
+#page-content .fh-panel-heading h3{margin:4px 0;color:#f6f8fc!important}
+#page-content .fh-mini-kicker{color:#c6e99a!important;font-size:9px;font-weight:950;letter-spacing:.13em}
+#page-content .fh-side-stack{display:grid;gap:12px}
+#page-content .btn{min-height:40px;padding:10px 14px;border-radius:11px;font-size:11px;font-weight:900;letter-spacing:.01em;transition:transform .16s,box-shadow .16s,filter .16s}
+#page-content .btn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 8px 22px #0004}
+#page-content .btn.primary{background:linear-gradient(135deg,#d5ff8b,#a5df4b)!important;border:1px solid #e1ffb1!important;color:#14200c!important;box-shadow:0 8px 22px #b9ec6b20!important}
+#page-content .btn.secondary{background:#243a55!important;border:1px solid #506984!important;color:#f0f5fb!important}
+#page-content .btn.ghost{background:#17273c!important;border:1px solid #415a76!important;color:#d6e1ee!important}
+#page-content .btn.danger{background:#522d3b!important;border:1px solid #9b5064!important;color:#ffe4e8!important}
+#page-content .badge{display:inline-flex;align-items:center;gap:5px;padding:5px 9px;border:1px solid #405571!important;border-radius:30px;background:#22344b!important;color:#dce7f3!important;font-size:9px;font-weight:900}
+#page-content .badge.good{background:#173e35!important;border-color:#327b61!important;color:#a8f0cb!important}
+#page-content .badge.bad{background:#4b2937!important;border-color:#985066!important;color:#ffc0ca!important}
+#page-content .badge.blue{background:#193c50!important;border-color:#36718a!important;color:#b8efff!important}
+#page-content .notice{padding:13px 15px;border:1px solid #405874!important;border-radius:13px;background:#1a2c43!important;color:#e1eaf4!important;line-height:1.65}
+#page-content .notice :is(strong,b){color:#fff!important}
+#page-content .notice.warn{background:#40331e!important;border-color:#85632d!important;color:#ffe0a2!important}
+#page-content .notice.success{background:#183c32!important;border-color:#32745c!important;color:#b7f2d1!important}
+#page-content .empty{padding:22px;text-align:center;border-style:dashed!important;color:#d3deeb!important}
+#page-content .empty strong{display:block;color:#f7f9fc!important;margin-bottom:6px}
+#page-content .field label{display:block;margin-bottom:6px;color:#c3d0df!important;font-size:10px;font-weight:900;letter-spacing:.07em}
+#page-content .field input,#page-content .field select,#page-content .field textarea,#page-content .control,#page-content input,#page-content select,#page-content textarea{min-height:40px;background:#0b1728!important;border:1px solid #405874!important;border-radius:10px;color:#f5f8fc!important;padding:10px 12px;color-scheme:dark!important}
+#page-content select option{background:#0b1728;color:#f5f8fc}
+#page-content input::placeholder,#page-content textarea::placeholder{color:#7f93ab!important}
+#page-content :is(input,select,textarea,button,a):focus-visible{outline:3px solid #9fe2f2!important;outline-offset:3px!important}
+#page-content .table-wrap{overflow:auto}
+#page-content .table{border-collapse:separate;border-spacing:0;min-width:100%}
+#page-content .table th{background:#20334b!important;color:#c5d2e2!important;font-size:9px;font-weight:950;letter-spacing:.08em}
+#page-content .table td{background:#142238!important;color:#e8eef6!important;border-color:#2b405b!important}
+#page-content .table tbody tr:nth-child(even) td{background:#192941!important}
+#page-content .table tbody tr:hover td{background:#223a55!important}
+#page-content .table td :is(small,span){color:#b9c8d9!important}
+#page-content .player-portrait{border:1px solid #647c96!important;box-shadow:0 5px 14px #0004}
+#page-content .roster-role-head.role-P{background:#594321!important;color:#ffe4ae!important}
+#page-content .roster-role-head.role-D{background:#194b38!important;color:#bff3d5!important}
+#page-content .roster-role-head.role-C{background:#17465a!important;color:#b8edff!important}
+#page-content .roster-role-head.role-A{background:#5b2c3c!important;color:#ffc1cd!important}
+#page-content .roster-player{border-color:#ffffff12!important}
+#page-content .roster-player-main strong,#page-content .roster-price{color:#f1f5fb!important}
+#page-content .roster-player-main small{color:#aebed0!important}
+#page-content .roster-stat span,#page-content .roster-stat small,#page-content .calendar-overview span{color:#b4c4d6!important}
+#page-content .roster-stat strong,#page-content .calendar-overview strong{color:#fff!important}
+#page-content .calendar-round-head{background:linear-gradient(110deg,#223c59,#172941)!important;color:#f5f8fc!important;border-color:#405a76!important}
+#page-content .calendar-round-head :is(h2,strong,span){color:#f5f8fc!important}
+#page-content .calendar-match-grid{background:#0e1a2b!important;border-color:#344b65!important}
+#page-content .calendar-match{background:#17273c!important;border-color:#344b65!important}
+#page-content .team-avatar{box-shadow:0 0 0 2px #ffffff18}
+#page-content .team-brand-info>strong{color:#f6f8fc!important}
+#page-content .team-brand-info .tiny{color:#b7c6d8!important}
+#page-content .fh-game-hero,#page-content .dashboard-hero,#page-content .radar-hero{background:linear-gradient(125deg,#243d58,#17283d 65%,#203d3d)!important;border:1px solid #49637e!important;color:#fff!important}
+#page-content .fh-game-hero :is(h1,h2,h3,h4,strong,b,p,small,span),#page-content .dashboard-hero :is(h1,h2,h3,h4,strong,b,p,small,span),#page-content .radar-hero :is(h1,h2,h3,h4,strong,b,p,small,span){color:#f5f8fc!important}
+#page-content .my-season-panel,#page-content .legends-daily-hub,#page-content .tactics-lab{background:linear-gradient(140deg,#1b3047,#101c2d)!important;border-color:#405773!important;color:#f5f8fc!important}
+#page-content .my-season-panel :is(h2,strong),#page-content .legends-daily-hub :is(h2,strong),#page-content .tactics-lab :is(h2,strong){color:#f7f9fc!important}
+#page-content .my-season-panel p,#page-content .legends-daily-hub p,#page-content .tactics-lab p{color:#b6c5d7!important}
+#page-content .legend-panel,#page-content .legend-podium-card,#page-content .legend-rank-card,#page-content .legend-mission-card{background:#17283e!important;border:1px solid #3b526e!important;color:#f5f8fc!important}
+#page-content .legend-panel :is(h2,h3,strong,b),#page-content .legend-podium-card :is(strong,b),#page-content .legend-rank-card :is(strong,b){color:#f6f8fc!important}
+#page-content .legend-panel :is(p,small,span),#page-content .legend-podium-card :is(small,span),#page-content .legend-rank-card :is(small,span){color:#b6c5d7!important}
+.footer{padding:22px 0;color:#7589a2!important;font-size:9px;letter-spacing:.12em;text-align:center}
+.modal-backdrop{background:#030813d9!important;backdrop-filter:blur(9px)}
+.modal{background:#142238!important;border:1px solid #405773!important;border-radius:20px!important;color:#f4f7fc!important;box-shadow:0 25px 80px #0009!important}
+.modal :is(h2,h3,strong,label){color:#f5f8fc!important}.modal :is(p,small){color:#b7c5d7!important}
+.modal input,.modal select,.modal textarea{background:#0b1728!important;color:#f5f8fc!important;border-color:#405773!important}
+.tabs{border-bottom:1px solid #344b65!important}.tab{color:#b7c5d7!important}.tab.active{color:#d9ff9b!important;border-color:#c7f36b!important}
+.mobile-nav{z-index:110!important;background:#0d192aF7!important;border-top:1px solid #344b65!important;box-shadow:0 -10px 35px #0005}
+.mobile-nav>button{color:#aebed1!important;border:0!important;background:transparent!important}
+.mobile-nav>button.active{color:#d9ff9b!important;background:#c7f36b12!important;border-radius:12px}
+.mobile-more-menu{z-index:115!important;position:fixed!important;left:10px!important;right:10px!important;bottom:calc(76px + env(safe-area-inset-bottom))!important;background:#14243a!important;border:1px solid #405773!important;border-radius:18px!important;box-shadow:0 18px 48px #0009!important;padding:12px!important}
+.mobile-more-menu button{min-height:46px;background:#1b2d45!important;border:1px solid #405773!important;color:#f0f5fb!important;border-radius:11px!important;text-align:left!important;padding:10px 12px!important;font-size:11px;font-weight:850}
+.mobile-more-menu button.active{background:#c7f36b18!important;border-color:#c7f36b70!important;color:#d9ff9b!important}
+@media(max-width:1100px){#page-content .fh-main-grid{grid-template-columns:1fr}#page-content .fh-hero-art{min-height:190px}}
+@media(max-width:900px){.shell{padding:0 18px 34px}.topbar{gap:12px}.nav{gap:2px}.nav button{padding:8px 9px}}
+@media(max-width:700px){.shell{padding:0 12px 95px}.topbar{position:relative;min-height:68px;flex-wrap:wrap;gap:9px;padding:10px 0}.brand{font-size:21px}.brand-mark{width:36px;height:36px}.top-select{order:3;width:100%;margin:0;gap:7px}.top-select label{white-space:nowrap}.top-select select{min-width:0;flex:1;max-width:none}.account{margin-left:auto;padding:8px 11px;font-size:10px}.nav{display:none!important}.layout{margin:0!important;padding-top:16px}.footer{margin:0 0 16px}.page-head{display:block!important;margin:6px 0 18px!important}.page-head h1{font-size:30px!important}.page-head p{font-size:12px}.head-actions{margin-top:12px}.mobile-nav{position:fixed;left:0;right:0;bottom:0}.mobile-nav>button{font-size:9px!important;padding:7px 2px!important}.mobile-nav>button span{display:block;font-size:18px!important;margin-bottom:2px}.mobile-more-menu{grid-template-columns:repeat(2,minmax(0,1fr))!important;max-height:68vh;overflow:auto}.grid.kpis{grid-template-columns:repeat(2,minmax(0,1fr))!important}.grid.two,.grid.three{grid-template-columns:1fr!important}#page-content .fh-command-hero{grid-template-columns:1fr;padding:20px;border-radius:19px}#page-content .fh-hero-art{min-height:165px;grid-row:1}#page-content .fh-hero-ball{width:92px;height:92px;font-size:43px}#page-content .fh-orbit-a{width:170px;height:105px}#page-content .fh-orbit-b{width:200px;height:130px}#page-content .fh-hero-copy h2{font-size:39px}#page-content .fh-hero-foot{font-size:8px;flex-wrap:wrap}#page-content .fh-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}#page-content .fh-section-intro{align-items:flex-start;flex-direction:column;gap:7px}#page-content .fh-section-mark{font-size:8px}#page-content .card{padding:14px;border-radius:15px}#page-content .roster-overview,#page-content .calendar-overview{grid-template-columns:repeat(2,minmax(0,1fr))!important}#page-content .roster-controls{grid-template-columns:1fr!important}#page-content .roster-role-grid{grid-template-columns:1fr!important}#page-content .calendar-toolbar{grid-template-columns:1fr!important}#page-content .calendar-match-grid{grid-template-columns:1fr!important}#page-content .my-season-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}#page-content .my-season-bottom{align-items:flex-start;flex-wrap:wrap}#page-content .my-season-heading{align-items:flex-start}#page-content .tactics-lab{grid-template-columns:1fr!important}#page-content .tactics-orbit{grid-row:1}#page-content .table-wrap{max-width:100%}#page-content table{font-size:10px}#page-content .table th,#page-content .table td{padding:8px 7px}}
+@media(max-width:380px){#page-content .fh-stat-grid{grid-template-columns:1fr 1fr!important}#page-content .fh-hero-copy h2{font-size:34px}#page-content .mobile-more-menu{grid-template-columns:1fr!important}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -1084,11 +904,11 @@ async function renderPage(page){
   const recentForm=personalMatches.slice(-5).map(m=>{const home=m.home_team_id===linkedTeamId,forGoals=Number(home?m.home_score:m.away_score),against=Number(home?m.away_score:m.home_score);return forGoals>against?'V':forGoals===against?'N':'P';});
   const personalWinRate=personalMatches.length?Math.round(personalRecord.w/personalMatches.length*100):0;
   $('#page-content').innerHTML=head('LA TUA CARRIERA','La tua stagione, vista da vicino.','Statistiche personali, forma recente e obiettivi. La lega è il campo, tu sei il protagonista.')+
-   '<section class="fh-command-hero"><div class="fh-hero-noise"></div><div class="fh-hero-copy"><span class="fh-live-pill"><i></i> IL TUO PROFILO È IN CAMPO</span><p class="fh-hero-overline">FANTAHUB · MY SEASON</p><h2>Non guardare<br><em>la classifica.</em> Scrivila.</h2><p class="fh-hero-description">Il tuo rendimento, le tue vittorie, i tuoi progressi. Qui la stagione racconta soprattutto te.</p><div class="fh-hero-actions"><button class="btn primary" data-page="radar">✦ Apri FantaRadar</button><button class="btn secondary" data-page="formation">♟ Prepara la formazione</button></div></div><div class="fh-hero-art" aria-hidden="true"><div class="fh-orbit fh-orbit-a"></div><div class="fh-orbit fh-orbit-b"></div><div class="fh-hero-ball">⚽</div><div class="fh-art-chip chip-top">✦ <span>YOUR LEAGUE</span></div><div class="fh-art-chip chip-bottom"><b>'+progress+'%</b><span>STAGIONE GIOCATA</span></div></div><div class="fh-hero-foot"><span>◈ DATI DELLA TUA LEGA</span><span>'+played.length+' / '+matches.length+' PARTITE DISPUTATE</span></div></section>'+
-   '<div class="fh-section-intro"><div><span class="eyebrow">IL TUO RENDIMENTO</span><h2>La stagione, in numeri.</h2></div><span class="fh-section-mark">01 / OVERVIEW</span></div>'+
+   '<section class="fh-command-hero"><div class="fh-hero-noise"></div><div class="fh-hero-copy"><span class="fh-live-pill"><i></i> IL TUO PROFILO È IN CAMPO</span><p class="fh-hero-overline">FANTAHUB · MY SEASON</p><h2>Non guardare<br><em>la classifica.</em> Scrivila.</h2><p class="fh-hero-description">Il tuo rendimento, le tue vittorie, i tuoi progressi. Qui la stagione racconta soprattutto te.</p><div class="fh-hero-actions"><button class="btn primary" data-page="radar">✦ Apri FantaRadar</button><button class="btn secondary" data-page="formation">♟ Prepara la formazione</button></div></div><div class="fh-hero-art" aria-hidden="true"><div class="fh-orbit fh-orbit-a"></div><div class="fh-orbit fh-orbit-b"></div><div class="fh-hero-ball">⚽</div><div class="fh-art-chip chip-top">✦ <span>LA TUA LEGA</span></div><div class="fh-art-chip chip-bottom"><b>'+progress+'%</b><span>STAGIONE GIOCATA</span></div></div><div class="fh-hero-foot"><span>◈ DATI DELLA TUA LEGA</span><span>'+played.length+' / '+matches.length+' PARTITE DISPUTATE</span></div></section>'+
+   '<div class="fh-section-intro"><div><span class="eyebrow">IL TUO RENDIMENTO</span><h2>La stagione, in numeri.</h2></div><span class="fh-section-mark">I TUOI NUMERI</span></div>'+
    '<div class="fh-stat-grid"><article class="fh-stat-card stat-lime"><span class="fh-stat-icon">♛</span><small>VITTORIE PERSONALI</small><strong>'+personalRecord.w+'</strong><span class="fh-stat-foot">Partite vinte dalla tua squadra</span></article><article class="fh-stat-card stat-blue"><span class="fh-stat-icon">✧</span><small>PERCENTUALE VITTORIE</small><strong>'+personalWinRate+'%</strong><span class="fh-stat-foot">Sul tuo totale di partite</span></article><article class="fh-stat-card stat-violet"><span class="fh-stat-icon">◉</span><small>GOL FATTI</small><strong>'+personalRecord.gf+'</strong><span class="fh-stat-foot">Reti segnate dalla tua squadra</span></article><article class="fh-stat-card stat-orange"><span class="fh-stat-icon">▦</span><small>PARTITE GIOCATE</small><strong>'+personalMatches.length+'<small class="fh-stat-total"> / '+personalFixtures.length+'</small></strong><span class="fh-stat-foot">Solo i tuoi incontri</span></article></div>'+
    '<section class="my-season-panel"><div class="my-season-heading"><div><span class="eyebrow">IL TUO ANDAMENTO REALE</span><h2>Il tuo tabellino</h2><p>Solo le partite della tua squadra, senza mischiare i numeri degli altri.</p></div><div class="my-win-rate"><strong>'+personalWinRate+'%</strong><span>VITTORIE</span></div></div><div class="my-season-grid"><article><small>VITTORIE</small><strong>'+personalRecord.w+'</strong></article><article><small>PAREGGI</small><strong>'+personalRecord.d+'</strong></article><article><small>SCONFITTE</small><strong>'+personalRecord.l+'</strong></article><article><small>GOL FATTI</small><strong>'+personalRecord.gf+'</strong></article><article><small>GOL SUBITI</small><strong>'+personalRecord.ga+'</strong></article><article><small>PUNTI DA RISULTATI</small><strong>'+personalPoints+'</strong></article></div><div class="my-season-bottom"><span>ULTIME '+recentForm.length+' PARTITE</span><div class="my-form-strip">'+(recentForm.map(x=>'<i class="'+(x==='V'?'win':x==='N'?'draw':'loss')+'">'+x+'</i>').join('')||'<small>Ancora nessun risultato registrato</small>')+'</div><span>'+personalMatches.length+' PARTITE GIOCATE</span></div></section>'+
-   '<div class="fh-section-intro fh-section-spaced"><div><span class="eyebrow">IL PROSSIMO CAPITOLO</span><h2>La prossima mossa è tua.</h2></div><span class="fh-section-mark">02 / MATCH CENTER</span></div>'+
+   '<div class="fh-section-intro fh-section-spaced"><div><span class="eyebrow">IL PROSSIMO CAPITOLO</span><h2>La prossima mossa è tua.</h2></div><span class="fh-section-mark">LE PROSSIME SFIDE</span></div>'+
    '<div class="fh-main-grid"><section class="fh-feature-panel"><div class="fh-panel-heading"><div><span class="fh-mini-kicker">◉ MATCH CENTER</span><h3>Le prossime sfide</h3></div><button class="btn ghost small" data-page="calendar">Calendario completo ↗</button></div><div class="fh-fixture-list">'+fixtureRows(next.length?next:upcoming,4)+'</div></section><aside class="fh-side-stack"><section class="fh-leader-panel my-form-panel"><span class="fh-mini-kicker">✦ LA TUA FORMA</span><div class="fh-crown">⚡</div><small>ULTIME PARTITE</small><div class="my-form-strip">'+(recentForm.map(x=>'<i class="'+(x==='V'?'win':x==='N'?'draw':'loss')+'">'+x+'</i>').join('')||'<small>Ancora nessun risultato</small>')+'</div><h3>'+personalRecord.w+' vittorie · '+personalRecord.d+' pareggi</h3><strong>'+personalWinRate+'% <small>WIN RATE</small></strong><button class="btn secondary small" data-page="legends">Vai alle Legends ↗</button></section><section class="fh-quick-panel"><span class="fh-mini-kicker">✦ ACCESSO RAPIDO</span><button data-page="market"><span>⇄</span><div><b>Mercato</b><small>Scambi e movimenti</small></div><i>↗</i></button><button data-page="legends"><span>✧</span><div><b>Legends Manager</b><small>Il tuo club, talenti e sfide</small></div><i>↗</i></button><button data-page="formation"><span>♟</span><div><b>Formazione consigliata</b><small>Gli undici nomi da schierare</small></div><i>↗</i></button><button data-page="opponent"><span>⌁</span><div><b>Studio avversario</b><small>Forma, rose e precedenti</small></div><i>↗</i></button><button data-page="league"><span>⚙</span><div><b>Gestione lega</b><small>Impostazioni e dati</small></div><i>↗</i></button></section></aside></div>'+
    '<div class="fh-bottom-ribbon"><span>✦</span><div><b>Ogni giornata scrive una storia.</b><small>FantaHub tiene traccia di ogni punto, ogni sfida e ogni rivalità.</small></div><button class="btn ghost small" data-page="legends">Entra nelle Legends ↗</button></div>';
  }catch(e){pageError('Dashboard',e);}
@@ -1511,124 +1331,9 @@ $('#files').addEventListener('change',async e=>{
 session().then(handleInvite);
 </script>
 
-<style id="fantahub-readable-theme">
-/* Final contrast layer: neutralize leftover light-theme colors inside every app page. */
-:root{color-scheme:dark!important}
-body{background:#08111f!important;color:#f3f6fb!important}
-#page-content{color:#f3f6fb!important}
-#page-content *{color:#eef4fb!important}
-#page-content .card,#page-content .role-card,#page-content .tool,
-#page-content .standing-row,#page-content .fixture-card,#page-content .podium-card,
-#page-content .calendar-day,#page-content .team-item,#page-content .team-brand-row,
-#page-content .kpi,#page-content .team-brand-row,#page-content .empty,
-#page-content .table-wrap,#page-content .modal,
-#page-content .roster-role-card,#page-content .roster-controls,
-#page-content .roster-stat,#page-content .calendar-overview>div,
-#page-content .calendar-match,#page-content .radar-match-card,
-#page-content .legend-panel,#page-content .legend-stat-card,
-#page-content .legend-podium-card,#page-content .legend-mission,
-#page-content .legend-trophy-card{
- background:linear-gradient(145deg,#172b42,#101b2c)!important;
- color:#f3f6fb!important;border-color:#3a526e!important;
-}
-#page-content .role-body,#page-content .roster-role-body,
-#page-content .match-row,#page-content .roster-player{
- background:#101e30!important;color:#f3f6fb!important;border-color:#30465f!important;
-}
-#page-content h1,#page-content h2,#page-content h3,#page-content h4,
-#page-content p,#page-content span,#page-content strong,#page-content b,
-#page-content small,#page-content label,#page-content td,#page-content th,
-#page-content li,#page-content a,#page-content .player-name,
-#page-content .team-cell b,#page-content .team-cell span,
-#page-content .standing-score strong,#page-content .standing-fantasy strong,
-#page-content .podium-team b,#page-content .match-team,
-#page-content .fixture-side b,#page-content .day-head strong,
-#page-content .tool strong,#page-content .tool p,
-#page-content .roster-player-main strong,#page-content .calendar-team strong,
-#page-content .radar-team-identity strong,#page-content .legend-panel *{
- color:#eef4fb!important;
-}
-#page-content .kpi-label,#page-content .kpi-foot,
-#page-content .player-price,#page-content .standing-meta,
-#page-content .podium-points small,#page-content .highlight-number small,
-#page-content .fixture-topline,#page-content .fixture-status,
-#page-content .day-head span,#page-content .match-number,
-#page-content .team-kit-preview span,#page-content .roster-player-main small,
-#page-content .roster-price,#page-content .roster-stat span,
-#page-content .roster-stat small,#page-content .calendar-overview span,
-#page-content .calendar-team small,#page-content .radar-side>small,
-#page-content .radar-power-team small,#page-content .radar-scout-row small,
-#page-content .legend-section-note,#page-content .legend-profile-form label{
- color:#b8c7d8!important;
-}
-#page-content .role-title.P,#page-content .roster-role-head.role-P{background:#55452a!important;color:#ffe4a8!important}
-#page-content .role-title.D,#page-content .roster-role-head.role-D{background:#204a35!important;color:#c9f4b4!important}
-#page-content .role-title.C,#page-content .roster-role-head.role-C{background:#1d485b!important;color:#bcecff!important}
-#page-content .role-title.A,#page-content .roster-role-head.role-A{background:#572c3a!important;color:#ffc8d1!important}
-#page-content .btn.primary,#page-content .hero-cta{background:linear-gradient(135deg,#bdf27e,#8ed65b)!important;color:#17301c!important}
-#page-content .btn.secondary{background:#244a38!important;color:#fff!important}
-#page-content .btn.danger{background:#5b2932!important;color:#ffe3e6!important}
-#page-content .badge,#page-content .fixture-status,#page-content .notice,
-#page-content .legend-level-chip,#page-content .legend-xp-pill{background:#243a50!important;color:#e5edf6!important;border-color:#48627d!important}
-#page-content .badge.good,#page-content .notice.success{background:#19432f!important;color:#c9f4d7!important}
-#page-content .notice.warn{background:#4b3920!important;color:#ffe4b2!important}
-#page-content .control,#page-content input,#page-content select,
-#page-content textarea,#page-content .field input,#page-content .field select,
-#page-content .field textarea{background:#0b1929!important;color:#f5f8fc!important;border-color:#49617b!important;color-scheme:dark}
-#page-content input::placeholder,#page-content textarea::placeholder{color:#9aadc1!important;opacity:1}
-#page-content .table th{background:#1b3048!important;color:#e1eaf4!important}
-#page-content .table td{background:#101e30!important;color:#eef4fb!important;border-color:#30465f!important}
-#page-content .legend-hero{color:#fff!important}
-#page-content .legend-hero *{color:inherit}
-#page-content .legend-hero-copy h1,#page-content .legend-xp-total strong{color:#fff!important}
-#page-content .legend-level-chip,#page-content .legend-season{color:#eee6ff!important}
-#page-content .legend-podium-card.place-1 strong{color:#fff!important}
-#page-content .progress{background:#30445b!important}
-#page-content .progress>span{background:linear-gradient(90deg,#8b5cf6,#67e8f9)!important}
-</style>
 
-<style id="fantahub-final-polish">
-/* Accessible contrast for custom team palettes, credits and secondary labels. */
-#page-content .team-brand-row{background:linear-gradient(145deg,#172b42,#101b2c)!important;border-color:#3a526e!important}
-#page-content .team-brand-info>strong{color:#f5f8fc!important}
-#page-content .team-brand-info .tiny,#page-content .team-kit-preview span{color:#b2c2d4!important}
-#page-content .team-brand-mark{color:var(--brand-ink,#f8fbff)!important;border-color:var(--kit,#526b84)!important;text-shadow:0 1px 3px #0008}
-#page-content .team-avatar{color:var(--team-ink,#f8fbff)!important;border:2px solid var(--team-secondary,#71869b)!important;box-shadow:0 0 0 2px #07111f,0 3px 10px #0005}
-#page-content .team-kit-preview i{border:1px solid #ffffff55!important;box-shadow:0 0 0 1px #0003}
-#page-content .badge{background:#263f59!important;color:#f2f7fc!important;border-color:#58718b!important}
-#page-content .badge.good{background:#174b36!important;color:#d9ffe9!important;border-color:#3c9b70!important}
-#page-content .badge.warn{background:#60451d!important;color:#fff0c8!important;border-color:#a9823f!important}
-#page-content .roster-price,#page-content .credit-value,#page-content .credits,#page-content .money,#page-content .price-value{display:inline-flex;align-items:center;gap:4px;color:#ffe1a3!important;background:#493719!important;border:1px solid #98723b!important;border-radius:8px;padding:4px 8px;font-weight:850;text-shadow:0 1px 1px #0006}
-#page-content .roster-stat strong,#page-content .kpi-value,#page-content .team-budget{color:#f5f8fc!important;font-variant-numeric:tabular-nums}
-#page-content .muted,#page-content .tiny,#page-content .sub,#page-content .field small{color:#b6c6d8!important}
-#page-content .team-cell b,#page-content .standing-main b,#page-content .calendar-team strong{color:#f5f8fc!important}
-</style>
 
-<style id="fantahub-original-identity">
-:root{--bg:#090b12!important;--surface:#121722!important;--surface2:#191f2c!important;--surface3:#222b3b!important;--line:#313c4f!important;--text:#f7f8fb!important;--muted:#a3adbd!important;--green:#d2ff54!important;--green2:#9fc92d!important;--blue:#8de5e7!important;--purple:#b7a0ff!important;--amber:#ffc66e!important}
-body{background:radial-gradient(ellipse at 82% 0%,#3b2b5b55 0,transparent 28%),radial-gradient(ellipse at 0% 40%,#b4d83b12 0,transparent 32%),#090b12!important;font-family:Inter,ui-sans-serif,system-ui,sans-serif!important}
-.topbar{border-bottom:1px solid #d2ff5426!important;background:#090b12ed!important}
-.topbar{display:grid!important;grid-template-columns:minmax(0,1fr) auto auto;grid-template-areas:'brand select account' 'nav nav nav';row-gap:12px;padding:13px 0 9px!important;align-items:center}.brand{grid-area:brand}.top-select{grid-area:select;margin-left:0!important}.account{grid-area:account}.nav{grid-area:nav;width:100%;border-top:1px solid #ffffff12;padding-top:9px;gap:7px}.nav button{padding:9px 13px;border-radius:10px;background:#11172266}.layout{padding-top:27px!important}.footer{border-top:1px solid #ffffff14;color:#7e8999!important;letter-spacing:.04em}
-@media(max-width:850px){.topbar{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'brand account' 'select select' 'nav nav';row-gap:9px}.top-select{width:100%;justify-content:space-between}.top-select select{max-width:none;flex:1}.nav{padding-top:8px}.layout{padding-top:17px!important}}
-.brand{font-size:21px!important;letter-spacing:-1.1px!important}.brand-mark{background:linear-gradient(145deg,#d2ff54,#8aa52b)!important;color:#111!important;border-radius:12px!important;font-size:12px!important;font-weight:1000!important}.brand-tagline{display:block;font-size:8px;letter-spacing:.2em;color:#aab3c2;font-weight:800;margin-top:-3px}
-.nav button.active,.nav button:hover{background:#d2ff5418!important;border-color:#d2ff5440!important;color:#e3ff9a!important}
-.account{border-color:#d2ff5440!important;background:#151b25!important}
-.card,.tool,.fh-scout-card,.fh-facility-card{background:linear-gradient(145deg,#171e2b,#10151f)!important;border:1px solid #ffffff15!important;border-radius:18px!important;box-shadow:0 16px 40px #0005!important}
-.page-head h1{letter-spacing:-1.8px!important;font-size:clamp(29px,4vw,46px)!important}
-.page-head p{max-width:760px;line-height:1.7!important}
-#page-content{min-width:0}#page-content *{min-width:0;overflow-wrap:anywhere}
-#page-content button,#page-content .btn{white-space:normal;line-height:1.35}
-#page-content .table-wrap{max-width:100%}#page-content .table{white-space:normal}
-#page-content input,#page-content select,#page-content textarea{min-width:0;max-width:100%;color-scheme:dark}
-#page-content option{background:#111824!important;color:#f8fafc!important}
-.brand-tagline{white-space:nowrap}
-.fh-feature-hero,.fh-game-hero{position:relative;overflow:hidden;border:1px solid #d2ff5433;border-radius:25px;padding:clamp(22px,4vw,42px);background:linear-gradient(115deg,#18212c 0%,#151a26 55%,#29203c 100%);margin-bottom:20px}
-.fh-feature-hero{display:flex;align-items:center;justify-content:space-between;gap:24px}.fh-feature-hero h2,.fh-game-title h2{font-size:clamp(29px,5vw,54px);line-height:1.02;letter-spacing:-2px;margin:12px 0}.fh-feature-hero p,.fh-game-title p{color:#b6c1d0;max-width:680px;line-height:1.7}.fh-feature-mark{width:120px;height:120px;flex:0 0 120px;border:1px solid #d2ff5466;border-radius:30px;display:grid;place-items:center;font-size:38px;font-weight:1000;color:#d2ff54;background:#d2ff5410;transform:rotate(6deg)}
-.fh-toolbar{display:flex;align-items:end;gap:12px;flex-wrap:wrap;margin:18px 0}.fh-toolbar .field{min-width:220px;max-width:330px;flex:1}
-.fh-lineup-result{background:#101722;border:1px solid #ffffff17;border-radius:22px;padding:20px}.fh-lineup-top,.fh-section-title{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}.fh-lineup-top h2{font-size:38px;margin:4px 0}.fh-pitch-lineup{margin:18px 0;padding:20px 12px;border:1px solid #9edb7a55;border-radius:18px;background:repeating-linear-gradient(0deg,#172e27 0,#172e27 70px,#19352b 71px,#19352b 140px);display:grid;gap:14px}.fh-pitch-row{display:flex;justify-content:center;gap:9px;flex-wrap:wrap}.fh-player-pick{display:flex;align-items:center;gap:9px;padding:9px 11px;background:#1a2531;border:1px solid #ffffff1a;border-radius:13px;min-width:0;max-width:100%;flex:1 1 190px}.fh-player-pick img,.fh-pick-avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#3a4655;display:grid;place-items:center;color:#d2ff54;font-weight:900;flex:0 0 38px}.fh-pick-number{font-size:10px;color:#d2ff54;font-weight:900}.fh-pick-name{display:grid;min-width:0;flex:1}.fh-pick-name b{font-size:12px}.fh-pick-name small{font-size:10px;color:#aeb9c8}.fh-player-pick>strong{font-size:11px;color:#d2ff54}.fh-section-title{margin:22px 0 12px}.fh-section-title h3{margin:3px 0;font-size:20px}.fh-picks-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.fh-scout-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin:16px 0}.fh-scout-card{padding:20px;border-radius:20px;min-width:0}.fh-scout-card h3{font-size:22px;margin:7px 0 12px}.fh-scout-card p{color:#aab7c8;line-height:1.6}.fh-scout-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:15px 0}.fh-scout-kpis>div{background:#090f18;border:1px solid #ffffff10;border-radius:12px;padding:11px;display:grid;gap:4px}.fh-scout-kpis b{font-size:20px;color:#d2ff54}.fh-scout-kpis small{font-size:9px;color:#aeb9c8}.fh-form-strip,.fh-role-strip{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}.fh-form-dot{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;font-size:10px;font-weight:900}.fh-form-dot.win{background:#285b3c;color:#cfff9c}.fh-form-dot.loss{background:#67313c;color:#ffc2cb}.fh-form-dot.draw{background:#66522d;color:#ffe1a0}.fh-role-strip span{background:#273345;border-radius:9px;padding:6px 9px;font-size:11px}.fh-compare-row{display:grid;grid-template-columns:115px 32px minmax(40px,1fr) 32px;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid #ffffff12;font-size:11px}.fh-compare-track{height:7px;border-radius:20px;background:#263142;overflow:hidden}.fh-compare-track i{height:100%;display:block;background:linear-gradient(90deg,#d2ff54,#9f86ff);border-radius:20px}.fh-scout-verdict{margin-top:14px;padding:13px;border-radius:12px;background:#d2ff5414;border:1px solid #d2ff5433;color:#e4ffab}.fh-rank-compare{display:grid;grid-template-columns:1fr 1fr;gap:12px}.fh-rank-compare>div{padding:16px;background:#0d141e;border-radius:14px;display:grid;gap:5px}.fh-rank-compare b{font-size:32px;color:#d2ff54}.fh-rank-compare span,.fh-rank-compare small{color:#b7c3d1}.fh-recent-matches{display:grid;gap:7px}.fh-recent-matches>div{display:grid;grid-template-columns:1fr 1.2fr auto 30px;gap:8px;align-items:center;padding:9px;background:#0d141e;border-radius:10px;font-size:11px}.fh-recent-matches span{color:#aab7c8}.fh-recent-matches em{font-style:normal;color:#d2ff54;font-weight:900}
-.fh-game-hero{background:linear-gradient(120deg,#1d2731,#1b1b2c 60%,#39234b);border-color:#b7a0ff55}.fh-game-hero-grid{position:absolute;inset:0;opacity:.13;background-image:linear-gradient(#fff 1px,transparent 1px),linear-gradient(90deg,#fff 1px,transparent 1px);background-size:35px 35px;mask-image:linear-gradient(90deg,black,transparent)}.fh-game-brand,.fh-game-title,.fh-game-wallet{position:relative;display:flex;justify-content:space-between;align-items:center;gap:20px}.fh-game-title{margin:22px 0}.fh-game-title h2{font-size:clamp(32px,5vw,58px)}.fh-game-title h2 em{font-style:normal;color:#d2ff54}.fh-game-level{width:116px;height:116px;flex:0 0 116px;border-radius:50%;border:2px solid #d2ff54;display:grid;place-content:center;text-align:center;background:#d2ff5414}.fh-game-level strong{font-size:48px;line-height:1;color:#d2ff54}.fh-game-level span,.fh-game-wallet small{font-size:9px;letter-spacing:.12em;color:#c1cada}.fh-game-wallet{justify-content:flex-start;flex-wrap:wrap;border-top:1px solid #ffffff22;padding-top:16px}.fh-game-wallet>div{display:grid;gap:5px;min-width:120px}.fh-game-wallet b{font-size:21px;color:#fff}.fh-game-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px 0}.fh-game-action{display:grid;text-align:left;gap:6px;padding:18px;background:#161d2a;border:1px solid #b7a0ff44;border-radius:16px;color:#fff}.fh-game-action>span{font-size:25px}.fh-game-action b{font-size:14px}.fh-game-action small{color:#b7c2d0;line-height:1.5}.fh-facility-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.fh-facility-card{display:flex;align-items:center;gap:12px;padding:16px;flex-wrap:wrap}.fh-facility-icon{font-size:29px}.fh-facility-card>div:nth-child(2){flex:1;min-width:130px}.fh-facility-card h3{margin:4px 0}.fh-facility-card p{margin:0;color:#aeb9c8;font-size:11px;line-height:1.5}.fh-upgrade-cost{width:100%;font-size:10px;color:#d2ff54;padding-left:42px}.fh-scouted-list,.fh-game-feed{display:grid;gap:8px}.fh-scouted-player,.fh-game-log{display:flex;align-items:center;gap:10px;padding:10px;background:#0d141e;border-radius:11px;min-width:0}.fh-scouted-player>div{display:grid;flex:1;min-width:0}.fh-scouted-player small,.fh-game-log small{color:#aab7c8;font-size:10px}.fh-game-log{justify-content:space-between;flex-wrap:wrap;font-size:11px}.fh-manager-ranks{display:grid;gap:7px}.fh-manager-rank{display:grid;grid-template-columns:32px minmax(0,1fr) 48px 65px;gap:8px;align-items:center;padding:10px;background:#0d141e;border-radius:10px;font-size:11px}.fh-manager-rank>b,.fh-manager-rank>strong{color:#d2ff54}.fh-manager-rank>small{color:#aab7c8;text-align:right}.fh-game-log span{flex:1 1 150px}.fh-game-log b{color:#d2ff54}.fh-game-rules{margin-top:17px;padding:18px;border:1px solid #b7a0ff40;border-radius:16px;background:#171a29}.fh-game-rules p,.fh-game-rules small{color:#b7c2d0;line-height:1.7}.fh-report-section{padding:17px 0;border-bottom:1px solid #ffffff16}.fh-report-section p{line-height:1.8;color:#d2d9e4;margin:8px 0 0}.fh-report-section:last-child{border-bottom:0}
-@media(max-width:850px){.topbar{flex-wrap:wrap;gap:10px}.nav{order:4;width:100%;max-width:100%;padding-bottom:3px}.top-select{margin-left:auto}.fh-scout-grid,.fh-facility-grid{grid-template-columns:1fr}.fh-picks-list{grid-template-columns:1fr}.fh-game-title{align-items:flex-start}.fh-game-level{width:88px;height:88px;flex-basis:88px}.fh-game-level strong{font-size:35px}}
-@media(max-width:560px){.shell{padding:0 13px 110px}.topbar{gap:8px}.brand{font-size:19px}.top-select{min-width:0}.top-select select{max-width:145px}.account{font-size:10px;padding:8px}.page-head{align-items:flex-start;flex-direction:column}.fh-feature-hero{padding:20px}.fh-feature-mark{width:70px;height:70px;flex-basis:70px;font-size:24px;border-radius:20px}.fh-scout-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fh-compare-row{grid-template-columns:85px 25px minmax(20px,1fr) 25px}.fh-game-actions{grid-template-columns:1fr}.fh-game-title{flex-direction:column}.fh-game-wallet>div{min-width:42%}.fh-recent-matches>div{grid-template-columns:1fr auto auto}.fh-recent-matches span{display:none}.fh-lineup-result{padding:12px}.fh-pitch-lineup{padding:12px 6px}.fh-player-pick{flex-basis:100%}}
-</style>
+
+
+
 </body></html>
