@@ -1766,6 +1766,117 @@ async function route(req, res) {
     const squadDetails=id=>{const rows=rs.rows.filter(r=>r.team_id===id),total=rows.reduce((n,r)=>n+Number(r.count),0),credits=rows.reduce((n,r)=>n+Number(r.credits||0),0),roles=squad(id);return{total,credits:Number(credits.toFixed(2)),roles,roleShares:Object.fromEntries(['P','D','C','A'].map(role=>[role,total?Number((roles[role]/total*100).toFixed(1)):0]))};};
     return send(res,200,{team:ts.rows.find(t=>t.id===teamId),opponent:ts.rows.find(t=>t.id===opponentId),teamStats:metrics(teamId),opponentStats:metrics(opponentId),teamSquad:squad(teamId),opponentSquad:squad(opponentId),teamSquadDetails:squadDetails(teamId),opponentSquadDetails:squadDetails(opponentId),teamPlayers:players.rows.filter(x=>x.team_id===teamId),opponentPlayers:players.rows.filter(x=>x.team_id===opponentId),headToHead,standings:ss.rows});
   }
+  // Legends Manager is a separate game world: it never reads or writes real fantasy rosters.
+  if(url.pathname==='/api/legends/world'){
+    const client=await pool.connect();
+    try{
+      if(req.method==='GET'){
+        await client.query('BEGIN');
+        await client.query("INSERT INTO fantahub.legends_world_clubs(user_id,club_name) VALUES($1,$2) ON CONFLICT(user_id) DO NOTHING",[user.id,'Nuovo Club']);
+        const seed=[
+          ['P','Elio Varek'],['P','Tomas Aster'],['P','Nilo Arven'],['P','Kian Solari'],['P','Ruben Vey'],['P','Aldo Neran'],['P','Miro Kael'],['P','Sven Orlan'],['P','Eron Dast'],['P','Loris Venn'],['P','Tarek Iven'],['P','Dario Kel'],
+          ['D','Aren Voss'],['D','Milo Radian'],['D','Tarek Soren'],['D','Ilan Veyra'],['D','Neris Kael'],['D','Oren Valis'],['D','Kiro Daven'],['D','Silan Meros'],['D','Aven Tor'],['D','Rian Solvek'],['D','Eris Vanto'],['D','Nolan Vey'],
+          ['C','Lio Ardent'],['C','Soren Vail'],['C','Marek Solen'],['C','Ivo Nareth'],['C','Daren Voss'],['C','Eron Vale'],['C','Nilo Sareth'],['C','Kalen Oris'],['C','Timo Auren'],['C','Arel Dovan'],['C','Vito Neran'],['C','Ruben Kael'],
+          ['A','Kael Veyron'],['A','Dario Solari'],['A','Milo Varek'],['A','Aren Nox'],['A','Taren Voss'],['A','Loris Aven'],['A','Nico Soren'],['A','Eli Dast'],['A','Rayan Meros'],['A','Tomas Vey'],['A','Ilan Riven'],['A','Sven Aster']
+        ];
+        for(let i=0;i<seed.length;i++){
+          const [role,name]=seed[i],n=i%12,overall=54+(n%7)*3,potential=Math.min(94,overall+7+(n%4)*4),age=18+(n*3%16);
+          await client.query("INSERT INTO fantahub.legends_world_players(player_name,role,age,overall,potential,market_value,weekly_wage) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(player_name) DO NOTHING",
+            [name,role,age,overall,potential,250+(overall-50)*28,5+Math.floor((overall-50)*1.5)]);
+        }
+        const owned=await client.query('SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id=$1',[user.id]);
+        if(!Number(owned.rows[0].n)){
+          for(const [role,count] of [['P',3],['D',5],['C',6],['A',4]]){
+            const available=await client.query("SELECT id FROM fantahub.legends_world_players WHERE owner_user_id IS NULL AND role=$1 ORDER BY overall ASC,potential ASC LIMIT $2 FOR UPDATE SKIP LOCKED",[role,count]);
+            if(available.rowCount<count)throw new Error('Il mercato virtuale non ha abbastanza calciatori per creare la rosa iniziale.');
+            for(const player of available.rows)await client.query('UPDATE fantahub.legends_world_players SET owner_user_id=$2 WHERE id=$1',[player.id,user.id]);
+          }
+        }
+        await client.query('COMMIT');
+        const [profile,players,market,matches,actions,leaderboard]=await Promise.all([
+          pool.query('SELECT * FROM fantahub.legends_world_clubs WHERE user_id=$1',[user.id]),
+          pool.query("SELECT id,player_name,role,age,overall,potential,market_value,weekly_wage,fitness,injury_days FROM fantahub.legends_world_players WHERE owner_user_id=$1 ORDER BY CASE role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 ELSE 4 END,overall DESC",[user.id]),
+          pool.query('SELECT id,player_name,role,age,overall,potential,market_value,weekly_wage FROM fantahub.legends_world_players WHERE owner_user_id IS NULL ORDER BY overall DESC,potential DESC LIMIT 20'),
+          pool.query('SELECT * FROM fantahub.legends_world_matches WHERE user_id=$1 ORDER BY played_at DESC LIMIT 8',[user.id]),
+          pool.query('SELECT detail,coins_delta,reputation_delta,created_at FROM fantahub.legends_world_actions WHERE user_id=$1 ORDER BY created_at DESC LIMIT 10',[user.id]),
+          pool.query('SELECT c.user_id,c.club_name,c.level,c.reputation,c.division,u.display_name FROM fantahub.legends_world_clubs c JOIN fantahub.users u ON u.id=c.user_id ORDER BY c.reputation DESC,c.level DESC LIMIT 10')
+        ]);
+        const p=profile.rows[0],squad=players.rows,counts={P:0,D:0,C:0,A:0};
+        for(const x of squad)if(counts[x.role]!==undefined)counts[x.role]++;
+        const power=squad.length?Math.round(squad.reduce((n,x)=>n+Number(x.overall)*Number(x.fitness)/100,0)/squad.length+Number(p.stadium_level)*1.5+Number(p.training_level)):0;
+        const playedToday=await pool.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='match' AND action_day=CURRENT_DATE",[user.id]);
+        const trainedToday=await pool.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='train' AND action_day=CURRENT_DATE",[user.id]);
+        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,counts,power,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,universe:'fictional-independent'});
+      }
+      if(req.method==='POST'){
+        await client.query('BEGIN');
+        await client.query("INSERT INTO fantahub.legends_world_clubs(user_id,club_name) VALUES($1,$2) ON CONFLICT(user_id) DO NOTHING",[user.id,'Nuovo Club']);
+        const q=await client.query('SELECT * FROM fantahub.legends_world_clubs WHERE user_id=$1 FOR UPDATE',[user.id]),p=q.rows[0];
+        const action=String(body.action||''),rep=Number(p.reputation);
+        let coinsDelta=0,repDelta=0,detail='',actionCode=action;
+        if(action==='rename'){
+          const name=String(body.clubName||'').trim();
+          if(name.length<2||name.length>40){await client.query('ROLLBACK');return send(res,400,{error:'Il nome del club deve contenere da 2 a 40 caratteri.'});}
+          await client.query('UPDATE fantahub.legends_world_clubs SET club_name=$2,updated_at=now() WHERE user_id=$1',[user.id,name]);
+          detail='Il club ora si chiama '+name+'.';actionCode='rename';
+        }else if(action==='train'){
+          const done=await client.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='train' AND action_day=CURRENT_DATE",[user.id]);
+          if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già svolto l’allenamento quotidiano.'});}
+          if(Number(p.coins)<25){await client.query('ROLLBACK');return send(res,409,{error:'Servono 25 monete per allenare la squadra.'});}
+          const target=await client.query('SELECT id,player_name FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0 ORDER BY fitness ASC,overall ASC LIMIT 1 FOR UPDATE',[user.id]);
+          if(!target.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Non hai calciatori disponibili per allenarsi.'});}
+          await client.query('UPDATE fantahub.legends_world_players SET fitness=LEAST(100,fitness+15),overall=LEAST(99,overall+CASE WHEN fitness>=90 THEN 1 ELSE 0 END) WHERE id=$1',[target.rows[0].id]);
+          coinsDelta=-25;repDelta=5;detail='Seduta completata: '+target.rows[0].player_name+' ha guidato l’allenamento. Fitness recuperata e +5 reputazione.';
+          actionCode='train';
+        }else if(action==='upgrade'){
+          const facility=String(body.facility||''),columns={stadium:'stadium_level',academy:'academy_level',training:'training_level',medical:'medical_level',scouting:'scouting_level'},column=columns[facility];
+          if(!column){await client.query('ROLLBACK');return send(res,400,{error:'Struttura non riconosciuta.'});}
+          const level=Number(p[column]),cost=250+level*250;
+          if(level>=20){await client.query('ROLLBACK');return send(res,409,{error:'Questa struttura è già al livello massimo.'});}
+          if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Monete insufficienti. Servono '+cost+' monete.'});}
+          await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins-$2,'+column+'='+column+'+1,updated_at=now() WHERE user_id=$1',[user.id,cost]);
+          coinsDelta=-cost;repDelta=8;detail='Struttura '+facility+' potenziata al livello '+(level+1)+'.';actionCode='upgrade_'+facility;
+        }else if(action==='buy'){
+          const id=String(body.playerId||''),player=await client.query('SELECT * FROM fantahub.legends_world_players WHERE id=$1 AND owner_user_id IS NULL FOR UPDATE',[id]);
+          if(!player.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Questo talento non è più disponibile sul mercato.'});}
+          const size=await client.query('SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id=$1',[user.id]);
+          if(Number(size.rows[0].n)>=25){await client.query('ROLLBACK');return send(res,409,{error:'Rosa completa: massimo 25 calciatori.'});}
+          const x=player.rows[0],cost=Number(x.market_value);
+          if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Monete insufficienti: servono '+cost+'.'});}
+          await client.query('UPDATE fantahub.legends_world_players SET owner_user_id=$2 WHERE id=$1',[id,user.id]);
+          coinsDelta=-cost;repDelta=2;detail='Acquistato '+x.player_name+' ('+x.role+') per '+cost+' monete.';actionCode='buy_'+id;
+        }else if(action==='sell'){
+          const id=String(body.playerId||''),player=await client.query('SELECT * FROM fantahub.legends_world_players WHERE id=$1 AND owner_user_id=$2 FOR UPDATE',[id,user.id]);
+          if(!player.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Calciatore non trovato nella tua rosa.'});}
+          const x=player.rows[0],earn=Math.floor(Number(x.market_value)*0.7);
+          await client.query('UPDATE fantahub.legends_world_players SET owner_user_id=NULL,fitness=100,injury_days=0 WHERE id=$1',[id]);
+          coinsDelta=earn;repDelta=-1;detail='Ceduto '+x.player_name+' al mercato per '+earn+' monete.';actionCode='sell_'+id;
+        }else if(action==='match'){
+          const done=await client.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='match' AND action_day=CURRENT_DATE",[user.id]);
+          if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già giocato la partita di campionato di oggi.'});}
+          const squad=await client.query('SELECT count(*)::int AS n,COALESCE(avg(overall*fitness/100.0),0)::numeric AS avg_power FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0',[user.id]);
+          if(Number(squad.rows[0].n)<11){await client.query('ROLLBACK');return send(res,409,{error:'Servono almeno 11 calciatori disponibili per giocare.'});}
+          const ownPower=Math.round(Number(squad.rows[0].avg_power)+Number(p.stadium_level)*1.5+Number(p.training_level)),opponents=['Atletico Nebula','Sporting Aurora','Dynamo Solaris','Real Vesper','FC Orion','Union Aether'],opponentName=opponents[Math.floor(Math.random()*opponents.length)],opponentPower=56+Math.floor(Math.random()*22);
+          const ownScore=Math.max(0,Math.min(5,Math.round(1.25+(ownPower-opponentPower)/13+Math.random()*1.6))),awayScore=Math.max(0,Math.min(5,Math.round(1.2+(opponentPower-ownPower)/13+Math.random()*1.6)));
+          const outcome=ownScore>awayScore?'W':ownScore===awayScore?'D':'L';
+          coinsDelta=(outcome==='W'?180:outcome==='D'?110:60)+Number(p.stadium_level)*5;
+          repDelta=outcome==='W'?28:outcome==='D'?15:7;
+          const previous=await client.query('SELECT count(*)::int AS n FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2',[user.id,p.season]);
+          const matchday=Number(previous.rows[0].n)+1;
+          await client.query('INSERT INTO fantahub.legends_world_matches(user_id,season,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',[user.id,p.season,matchday,opponentName,ownPower,opponentPower,ownScore,awayScore,outcome,coinsDelta,repDelta]);
+          await client.query('UPDATE fantahub.legends_world_players SET fitness=GREATEST(45,fitness-7),injury_days=GREATEST(0,injury_days-1) WHERE owner_user_id=$1',[user.id]);
+          detail='Giornata '+matchday+': '+p.club_name+' '+ownScore+'-'+awayScore+' '+opponentName+'. '+(outcome==='W'?'Vittoria':outcome==='D'?'Pareggio':'Sconfitta')+'. +'+coinsDelta+' monete e +'+repDelta+' reputazione.';
+          actionCode='match';
+        }else{await client.query('ROLLBACK');return send(res,400,{error:'Azione Legends non riconosciuta.'});}
+        const nextCoins=Number(p.coins)+coinsDelta,nextRep=Math.max(0,rep+repDelta),nextLevel=Math.floor(nextRep/100)+1,division=nextRep>=5000?'Elite':nextRep>=2500?'Gold':nextRep>=1000?'Silver':'Bronze';
+        await client.query('UPDATE fantahub.legends_world_clubs SET coins=$2,reputation=$3,level=$4,division=$5,updated_at=now() WHERE user_id=$1',[user.id,nextCoins,nextRep,nextLevel,division]);
+        await client.query('INSERT INTO fantahub.legends_world_actions(user_id,action_code,detail,coins_delta,reputation_delta) VALUES($1,$2,$3,$4,$5)',[user.id,actionCode,detail,coinsDelta,repDelta]);
+        await client.query('COMMIT');
+        return send(res,200,{ok:true,detail,coins:nextCoins,reputation:nextRep,level:nextLevel});
+      }
+      return send(res,405,{error:'Metodo non supportato.'});
+    }catch(error){try{await client.query('ROLLBACK');}catch{}throw error;}finally{client.release();}
+  }
   const legendsGameMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/legends\/game$/i);
   if(legendsGameMatch){
     const leagueId=legendsGameMatch[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
