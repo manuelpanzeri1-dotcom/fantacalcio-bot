@@ -467,10 +467,26 @@ body{background:#08111f!important;color:#f5f8fc!important}
 </style>
 
 <style id="fantahub-product-polish">
+/* Final product-wide layer: hierarchy, keyboard focus, readable surfaces and tactile feedback. */
 #page-content .legend-podium-avatar.legend-face,#page-content .legend-rank-avatar.legend-face{color:#111827!important;text-shadow:none!important}
-#page-content .legend-rank-avatar.legend-face{border-color:#ffffff75!important}
-#page-content .legend-podium-avatar.legend-face{border-color:#ffffff75!important}
+#page-content .legend-rank-avatar.legend-face,#page-content .legend-podium-avatar.legend-face{border-color:#ffffff75!important}
 #page-content .legend-mission-state{font-weight:950;letter-spacing:.08em}
+#page-content .card,#page-content .legend-panel,#page-content .roster-role-card,#page-content .calendar-match,#page-content .radar-match-card{box-shadow:0 12px 30px #00000020;transition:border-color .2s ease,box-shadow .2s ease,transform .2s ease}
+#page-content .card:hover,#page-content .roster-role-card:hover,#page-content .calendar-match:hover,#page-content .radar-match-card:hover{border-color:#8faecb55;box-shadow:0 16px 36px #00000035}
+#page-content .btn{font-weight:850;letter-spacing:.005em;transition:transform .16s ease,filter .16s ease,box-shadow .16s ease}
+#page-content .btn:hover:not(:disabled){transform:translateY(-2px);filter:brightness(1.09);box-shadow:0 8px 20px #0003}
+#page-content .btn:active:not(:disabled){transform:translateY(0) scale(.985)}
+#page-content button:focus-visible,#page-content a:focus-visible,#page-content input:focus-visible,#page-content select:focus-visible,#page-content textarea:focus-visible{outline:3px solid #8bdcf5!important;outline-offset:3px!important}
+#page-content .table-wrap{border-radius:15px;box-shadow:0 8px 22px #0002}
+#page-content .table tbody tr:nth-child(even) td{background:#ffffff04}
+#page-content .table tbody tr:hover td{background:#b7f27e0b}
+#page-content .notice{border-radius:13px;line-height:1.65}
+#page-content .empty{border:1px dashed #58718c;border-radius:16px;background:#ffffff04}
+#page-content .field label{letter-spacing:.09em}
+#page-content .control,#page-content input,#page-content select,#page-content textarea{transition:border-color .16s ease,box-shadow .16s ease}
+#page-content .badge{font-variant-numeric:tabular-nums}
+@media(prefers-reduced-motion:reduce){#page-content *,#page-content *:before,#page-content *:after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
+@media(max-width:700px){#page-content .page-head h1{font-size:clamp(27px,8vw,36px)}#page-content .card{padding:14px}#page-content .table-wrap{border-radius:12px}}
 </style>
 </head>
 <body>
