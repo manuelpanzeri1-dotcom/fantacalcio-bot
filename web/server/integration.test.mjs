@@ -38,7 +38,7 @@ try{
   await db.query('ALTER TABLE fantahub.transactions DROP COLUMN IF EXISTS purchase_price_at_sale, DROP COLUMN IF EXISTS profit');
   server=spawn(process.execPath,['web/server/index.js'],{
     cwd:process.cwd(),
-    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin,FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_ADMIN_EMAILS:'promo-admin@example.test',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',MAILJET_API_KEY:'',MAILJET_SECRET_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:''},
+    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin,FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_ADMIN_EMAILS:'promo-admin@example.test',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',MAILJET_API_KEY:'',MAILJET_SECRET_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:'',API_FOOTBALL_KEY:''},
     stdio:['ignore','pipe','pipe']
   });
   let ready=false,lastError='';
@@ -66,7 +66,7 @@ try{
   assert.ok(serverSource.includes('a-z0-9.-')&&!serverSource.includes('!/^https:\\\\/\\\\/\\\\//i.test(info.thumburl)'),'Wikimedia portrait URLs must accept normal HTTPS hosts rather than requiring a malformed triple slash');
   assert.ok(serverSource.includes('if(tokens.length<1)return null;')&&serverSource.includes('commons_photo_retry_v2'),'Single-name players must be eligible for portrait lookup and old failed attempts must be retried after the fix');
   assert.ok(pageHtml.includes('Listone della stagione corrente aggiornato')&&pageHtml.includes('Gli stati di disponibilità')&&pageHtml.includes('fmt(p.score)'),'The lineup must disclose data freshness and explain how player availability is verified');
-  assert.ok(pageHtml.includes('player-availability')&&pageHtml.includes('availability-form')&&pageHtml.includes('NON SCHIERABILI'),'Lineup must provide an availability editor and clearly separate unavailable players');
+  assert.ok(pageHtml.includes('player-availability')&&pageHtml.includes('availability-form')&&pageHtml.includes('NON SCHIERABILI')&&pageHtml.includes('availability-sync'),'Lineup must provide an availability editor and clearly separate unavailable players');
   assert.ok(pageHtml.includes('Listone calciatori (CSV standard)')&&pageHtml.includes('readImportWorkbook')&&pageHtml.includes('csvDelimiter'),'Frontend must import standard CSV listone files with delimiter detection');
   assert.ok(pageHtml.includes('data-page=\"listone\"')&&pageHtml.includes('player-catalog'),'Frontend must expose the seasonal player catalog page');
   assert.ok(pageHtml.includes('data-page=\"formation\"')&&pageHtml.includes('loadRecommendedLineupPage'),'Frontend must expose named-player lineup builder');
@@ -153,6 +153,8 @@ try{
 
   const league=(await ok('/api/leagues',{method:'POST',body:{name:'Integration League',season:'2026/27'}})).league;
   const unsafePhoto=await fetch(origin+'/api/player-photo?url='+encodeURIComponent('https://example.com/not-a-player-photo.jpg'),{headers:{cookie}});
+  const noProviderKey=await request('/api/leagues/'+league.id+'/player-availability/sync',{method:'POST',body:{}});
+  assert.equal(noProviderKey.status,503,'Automatic injury sync must fail closed when no licensed provider key is configured');
   assert.equal(unsafePhoto.status,400,'The image proxy must reject non-Wikimedia hosts even for authenticated users');
   const teamA=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Alpha'}})).team;
   const teamB=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Beta'}})).team;
