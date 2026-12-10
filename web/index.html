@@ -650,9 +650,9 @@ function detectImportKind(file,workbook,override){
   for(let r=0;r<Math.min(matrix.length,20);r++){
    const header=(matrix[r]||[]).map(importNorm);
    const hasRole=header.some(x=>['r','ruolo','role','posizione'].includes(x));
-   const hasPlayer=header.some(x=>['nome','giocatore','calciatore','player','nomegiocatore'].includes(x));
+   const hasPlayer=header.some(x=>['nome','player','nomegiocatore'].includes(x));
    const hasClub=header.some(x=>['squadra','club','team','squadraattuale'].includes(x));
-   const hasQuote=header.some(x=>['qta','qti','quotazione','quotazioneattuale','prezzo','fvm','fvmm','fvmp'].includes(x));
+   const hasQuote=header.some(x=>['qta','qti','fvm','fvmm','fvmp'].includes(x));
    if(hasRole&&hasPlayer&&hasClub&&hasQuote)return'listone';
    if(header.some(x=>/^\d+giornatalega$/.test(x)))return'calendar';
    if(header.some(x=>['posizione','pos','rank'].includes(x))&&header.some(x=>['squadra','nomesquadra','team'].includes(x)))return'standings';
