@@ -98,8 +98,9 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
         photoSyncButton.disabled=true;photoSyncButton.textContent="Ricerca in corso…";status.textContent="Controllo le fonti e le licenze delle immagini. Può richiedere qualche secondo.";
         try{
           const result=await api("/api/leagues/"+selectedLeague+"/player-images/sync",methodBody("POST",{limit:40}));
-          status.textContent="Controllati "+result.checked+": "+result.updated+" foto abbinate, "+result.notFound+" senza corrispondenza, "+result.failed+" errori. Restanti da controllare: "+result.remaining+".";
+          const summary="Controllati "+result.checked+": "+result.updated+" foto abbinate, "+result.notFound+" senza corrispondenza, "+result.failed+" errori. Restanti da controllare: "+result.remaining+".";
           await loadRoster();
+          const refreshedStatus=q("#roster-photo-status");if(refreshedStatus)refreshedStatus.textContent=summary;
         }catch(error){status.textContent=error.message;photoSyncButton.disabled=false;photoSyncButton.textContent="✦ Riprova ricerca foto";}
       };
       const applyFilters = () => {
