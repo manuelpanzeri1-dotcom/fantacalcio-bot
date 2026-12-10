@@ -196,8 +196,11 @@ try{
       {team:'Team Beta',position:2,points:0,fantasyPoints:180,gamesPlayed:3,wins:0,draws:0,losses:3,goalsFor:0,goalsAgainst:3,goalDifference:-3}
     ]},
     {kind:'calendar',rows:[1,2,3].map(matchday=>({matchday,home:'Team Alpha',away:'Team Beta',homeScore:null,awayScore:null}))},
-    {kind:'results',rows:[1,2,3].map(matchday=>({matchday,home:'Team Alpha',away:'Team Beta',homeScore:75,awayScore:65}))}
+    {kind:'results',rows:[1,2,3].map(matchday=>({matchday,home:'Team Alpha',away:'Team Beta',homeScore:75,awayScore:65}))},
+    {kind:'listone',rows:[{player:'Catalog Test Forward',role:'A',club:'Inter',quotation:31,fvm:28}]}
   ]}});
+  const catalogResult=await ok('/api/leagues/'+league.id+'/player-catalog');
+  assert.equal(catalogResult.rows.length,1,'Listone import must populate the player catalog');
   assert.equal(imported.atomic,true);
   assert.equal(imported.totalSaved,12);
   assert.ok(pageHtml.includes("knownRoleOverrides={skorupski:'P',terracciano:'P',fazzini:'C',alajbegovic:'C'"),'Fantafulcho Classic known roles must override missing or wrong source role labels');
