@@ -1773,6 +1773,7 @@ async function route(req, res) {
       if(req.method==='GET'){
         await client.query('BEGIN');
         await client.query("INSERT INTO fantahub.legends_world_clubs(user_id,club_name) VALUES($1,$2) ON CONFLICT(user_id) DO NOTHING",[user.id,'Nuovo Club']);
+        await client.query('SELECT user_id FROM fantahub.legends_world_clubs WHERE user_id=$1 FOR UPDATE',[user.id]);
         const firstNames={
           P:['Elio','Tomas','Nilo','Kian','Ruben','Aldo','Miro','Sven','Eron','Loris','Tarek','Dario','Ivo','Naren','Vito','Silan','Arel','Kiro','Oren','Marek'],
           D:['Aren','Milo','Tarek','Ilan','Neris','Oren','Kiro','Silan','Aven','Rian','Eris','Nolan','Daren','Lio','Soren','Marek','Timo','Arel','Vey','Kalen'],
@@ -1780,10 +1781,13 @@ async function route(req, res) {
           A:['Kael','Dario','Milo','Aren','Taren','Loris','Nico','Eli','Rayan','Tomas','Ilan','Sven','Varek','Nilo','Aster','Kian','Aldo','Miro','Eron','Tarek']
         };
         const surnames={P:['Varek','Aster','Arven','Solari','Vey'],D:['Voss','Radian','Soren','Veyra','Meros'],C:['Valis','Daven','Nareth','Orlan','Dast'],A:['Venn','Iven','Kel','Kael','Neran']};
-        const seed=Object.entries(firstNames).flatMap(([role,names])=>names.flatMap((first,index)=>surnames[role].map((last,j)=>[role,first+' '+last,index*5+j])));        for(let i=0;i<seed.length;i++){
-          const [role,name,n]=seed[i],overall=54+(n%15)*2,potential=Math.min(96,overall+7+(n%5)*3),age=18+(n*3%16);
-          await client.query("INSERT INTO fantahub.legends_world_players(player_name,role,age,overall,potential,market_value,weekly_wage) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(player_name) DO NOTHING",
-            [name,role,age,overall,potential,250+(overall-50)*28,5+Math.floor((overall-50)*1.5)]);
+        const seed=Object.entries(firstNames).flatMap(([role,names])=>names.flatMap((first,index)=>surnames[role].map((last,j)=>[role,first+' '+last,index*5+j])));        const marketSize=await client.query('SELECT count(*)::int AS n FROM fantahub.legends_world_players');
+        if(Number(marketSize.rows[0].n)<100){
+          for(let i=0;i<seed.length;i++){
+            const [role,name,n]=seed[i],overall=54+(n%15)*2,potential=Math.min(96,overall+7+(n%5)*3),age=18+(n*3%16);
+            await client.query("INSERT INTO fantahub.legends_world_players(player_name,role,age,overall,potential,market_value,weekly_wage) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(player_name) DO NOTHING",
+              [name,role,age,overall,potential,250+(overall-50)*28,5+Math.floor((overall-50)*1.5)]);
+          }
         }
         const owned=await client.query('SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id=$1',[user.id]);
         if(!Number(owned.rows[0].n)){
