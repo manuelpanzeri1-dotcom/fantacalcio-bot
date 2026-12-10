@@ -49,12 +49,14 @@ try{
     await sleep(250);
   }
   assert.ok(ready,'Server did not become healthy: '+lastError);
-  const portraitColumns=await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='roster_entries' AND column_name=ANY($1::text[])",[['photo_url','photo_credit','photo_license','photo_source_url','photo_checked_at']]);
-  assert.equal(portraitColumns.rowCount,5,'Roster entries must store licensed portrait URL, author, license, source, and lookup status');
+  const portraitColumns=await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='roster_entries' AND column_name=ANY($1::text[])",[['photo_url','photo_credit','photo_license','photo_source_url','photo_checked_at','photo_attempts']]);
+  assert.equal(portraitColumns.rowCount,6,'Roster entries must store licensed portrait URL, author, license, source, and lookup status');
   const pageResponse=await fetch(origin+'/');
   assert.equal(pageResponse.status,200,'Frontend must load');
   const pageHtml=await pageResponse.text();
   assert.ok(pageHtml.includes('/command-center.js')&&pageHtml.includes('/command-center.css'),'Frontend must include the Command Center assets');
+  assert.ok(pageHtml.includes('Listone calciatori (CSV standard)')&&pageHtml.includes('readImportWorkbook')&&pageHtml.includes('csvDelimiter'),'Frontend must import standard CSV listone files with delimiter detection');
+  assert.ok(pageHtml.includes('data-page=\"listone\"')&&pageHtml.includes('player-catalog'),'Frontend must expose the seasonal player catalog page');
   assert.ok(pageHtml.includes('id="fantahub-contrast-fix"'),'Frontend must load the final high-contrast theme overrides');
   assert.ok(pageHtml.includes('id="fantahub-final-polish"'),'Frontend must load the final custom-team and credit contrast layer');
   assert.ok(pageHtml.includes('contrastInk=hex=>'),'Custom team badge text must calculate a readable foreground color');
