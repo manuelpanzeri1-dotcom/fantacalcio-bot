@@ -121,6 +121,7 @@ try{
   assert.ok(pageHtml.includes('lm-facility-grid')&&pageHtml.includes('lm-activity'),'Legends must include upgradeable facilities and a persistent activity feed');
   assert.ok(pageHtml.includes('id="lm-recover"')&&pageHtml.includes('id="lm-academy"')&&pageHtml.includes('ACCADEMIA')&&pageHtml.includes('CENTRO MEDICO')&&pageHtml.includes('lm-injury'),'Legends must show injury status and a working medical recovery action');
   assert.ok(pageHtml.includes('Sfide tra manager')&&pageHtml.includes('data-lm-challenge')&&pageHtml.includes('data-lm-accept'),'Legends must expose the multiplayer challenge inbox and leaderboard actions');
+  assert.ok(pageHtml.includes('STAFF TECNICO')&&pageHtml.includes('data-lm-hire'),'Legends must expose recruitable staff with gameplay effects');
   assert.ok(pageHtml.includes('fantahub-design-system-v3')&&pageHtml.includes('select option'),'Native dropdown options must use the unified readable dark contrast');
   assert.ok(pageHtml.includes('/api/legends/world')&&pageHtml.includes('lm-wallet')&&pageHtml.includes('lm-activity'),'Legends must render saved independent manager resources and its activity feed');
   assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
@@ -221,6 +222,12 @@ try{
   const repeatedAcademy=await request('/api/legends/world',{method:'POST',body:{action:'academy'}});
   assert.equal(repeatedAcademy.status,409,'Youth promotion must be limited to one per day');
 
+  const staffHire=await ok('/api/legends/world',{method:'POST',body:{action:'hire_staff',role:'coach'}});
+  assert.ok(staffHire.detail.includes('Allenatore tattico'),'The manager must be able to hire a tactical coach');
+  const staffState=await ok('/api/legends/world');
+  assert.ok(staffState.staff.some(member=>member.staff_role==='coach'),'Hired staff must persist on the club');
+  const repeatedStaffHire=await request('/api/legends/world',{method:'POST',body:{action:'hire_staff',role:'coach'}});
+  assert.equal(repeatedStaffHire.status,409,'A club cannot hire the same staff role twice');
   const marketTarget=worldAfterMatch.market[0];
   await ok('/api/legends/world',{method:'POST',body:{action:'buy',playerId:marketTarget.id}});
   const worldAfterBuy=await ok('/api/legends/world');
