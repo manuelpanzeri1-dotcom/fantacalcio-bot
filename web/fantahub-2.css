@@ -226,3 +226,7 @@ html[data-theme="light"] .lm-role>header{background:#fff0e4;color:#9c4a13}
 html[data-theme="light"] .lm-player,html[data-theme="light"] .lm-market-player,html[data-theme="light"] .lm-match,html[data-theme="light"] .lm-rank-row,html[data-theme="light"] .lm-feed-row{border-top-color:#e8edf3}
 html[data-theme="light"] .lm-player-role{background:#edf1f6}
 html[data-theme="light"] .lm-future-note,html[data-theme="light"] .lm-separation{background:#fff;border-color:#d6deea;color:#59677a}
+
+.lm-tactic-label{display:block;margin-top:8px;font-size:8px!important;letter-spacing:.13em;color:#ffb477!important;font-weight:900}
+.lm-tactic{margin-top:4px;min-height:34px!important;padding:6px 9px!important;font-size:11px!important;background:#101823!important;border-color:#48566a!important;color:#f5f6f8!important}
+html[data-theme="light"] .lm-tactic{background:#fff!important;color:#172233!important;border-color:#cfd8e4!important}
