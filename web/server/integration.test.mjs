@@ -296,8 +296,8 @@ try{
   assert.equal(imported.atomic,true);
   assert.equal(imported.totalSaved,12);
   assert.ok(pageHtml.includes("knownRoleOverrides={skorupski:'P',terracciano:'P',fazzini:'C',alajbegovic:'C'"),'Fantafulcho Classic known roles must override missing or wrong source role labels');
-  assert.ok(pageHtml.includes('button.title=label;'),'Section navigation must preserve full labels for accessibility');
-  assert.ok(!pageHtml.includes("if(label.length>25)label=label.slice(0,23)+'…'"),'Section navigation must not truncate labels');
+  assert.ok(pageHtml.includes('function organizePageSections(){')&&!pageHtml.includes('fh-page-tabs'),'Page content must remain in a natural flow without invented section tabs');
+  assert.ok(!pageHtml.includes("'Sezione '+(index+1)")&&!pageHtml.includes('01 / OVERVIEW'),'The interface must not invent numbered section labels');
 
   const launchReport=await ok('/api/leagues/'+league.id+'/report?matchday=1');
   assert.ok(launchReport.report.includes('REPORT GIORNATA 1'),'Launch users must access shared league reports without a subscription');
