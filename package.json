@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node index.js",
     "check": "for f in index.js src/fantafulcho-v2.js src/formation.js src/transfers.js src/xlsx-reader.js src/league-import.js; do echo CHECK:$f; node --check \"$f\" || exit 1; done",
-    "check:web": "node --check web/server/index.js && node --check web/prototype/prototype.js"
+    "check:web": "node --check web/server/index.js && node web/scripts/check-frontend.mjs"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "^6.7.18",
