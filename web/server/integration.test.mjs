@@ -60,6 +60,10 @@ try{
   assert.ok(pageHtml.includes('.roster-player-main strong')&&pageHtml.includes('.calendar-team strong'),'Theme must explicitly style roster and calendar player/team names');
   assert.ok(pageHtml.includes('id="fantahub-theme-final"'),'Final dark palette overrides must load after legacy inline styles');
   assert.ok(pageHtml.includes('id="fantahub-legends-portraits"')&&pageHtml.includes('legend-face'),'Legends must use distinct, readable participant portraits and responsive card polish');
+  assert.ok(pageHtml.includes('id="fantahub-legends-daily"')&&pageHtml.includes('daily-checkin')&&pageHtml.includes('tactic-build'),'Legends must expose daily rewards and a tactical mini-mode');
+  assert.ok(pageHtml.includes('id="fantahub-my-season"')&&pageHtml.includes('my-season-grid'),'Dashboard must prioritize personal match statistics');
+  assert.ok(pageHtml.includes('id="fantahub-native-select-fix"'),'Native dropdown contrast override must load');
+
   assert.ok(pageHtml.includes('id="fantahub-product-polish"')&&pageHtml.includes(':focus-visible'),'The final product layer must include accessible focus states and consistent interactions');
   assert.ok(pageHtml.includes('id="fantahub-my-season"')&&pageHtml.includes('my-season-grid'),'Dashboard must foreground the signed-in manager personal season statistics');
   assert.ok(pageHtml.includes('id="fantahub-legends-daily"')&&pageHtml.includes('tactic-build')&&pageHtml.includes('daily-checkin'),'Legends must include a daily reward and an interactive tactics activity');
