@@ -275,6 +275,16 @@ async function ensureLegendsTables(){
   await pool.query('ALTER TABLE fantahub.legends_world_matches DROP CONSTRAINT IF EXISTS legends_world_matches_user_id_season_matchday_key');
   await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS legends_world_matches_type_day_idx ON fantahub.legends_world_matches(user_id,season,match_type,matchday)');
   await pool.query('CREATE INDEX IF NOT EXISTS legends_world_matches_user_idx ON fantahub.legends_world_matches(user_id,played_at DESC)');
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_fixtures(
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    season integer NOT NULL,
+    matchday integer NOT NULL CHECK(matchday BETWEEN 1 AND 36),
+    opponent_name text NOT NULL,
+    opponent_power integer NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE(user_id,season,matchday)
+  )`);
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_season_summaries(
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
