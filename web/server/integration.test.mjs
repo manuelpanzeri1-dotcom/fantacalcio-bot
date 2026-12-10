@@ -59,6 +59,7 @@ try{
   assert.ok(pageHtml.includes('#team-cell b')||pageHtml.includes('.team-cell b'),'Theme must explicitly style team names for contrast');
   assert.ok(pageHtml.includes('.roster-player-main strong')&&pageHtml.includes('.calendar-team strong'),'Theme must explicitly style roster and calendar player/team names');
   assert.ok(pageHtml.includes('id="fantahub-theme-final"'),'Final dark palette overrides must load after legacy inline styles');
+  assert.ok(pageHtml.includes('id="fantahub-legends-portraits"')&&pageHtml.includes('legend-face'),'Legends must use distinct, readable participant portraits and responsive card polish');
   assert.ok(pageHtml.includes('Hall of Legends')&&pageHtml.includes('data-legend-filter')&&pageHtml.includes('legend-podium-card'),'Legends must render the competitive career, podium, and working mission filters');
   assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
   assert.ok(pageHtml.includes('autoLoansCount')&&pageHtml.includes('borrowers.length===1'),'Excel import must reconstruct unambiguous duplicate zero-cost loan copies');
@@ -67,6 +68,7 @@ try{
   assert.equal(commandResponse.status,200,'Command Center JavaScript asset must be served');
   const commandSource=await commandResponse.text();
   assert.ok(commandSource.includes('loadRadarPage')&&commandSource.includes('loadRoster'),'Command Center must expose the new pages');
+  assert.ok(commandSource.includes('function playerPortrait(player)')&&commandSource.includes('player-portrait'),'Every roster player must receive a role-coded illustrated portrait');
   assert.doesNotThrow(()=>new vm.Script(commandSource),'Command Center JavaScript must be syntactically valid');
   const styleResponse=await fetch(origin+'/command-center.css');
   assert.equal(styleResponse.status,200,'Command Center stylesheet must be served');
@@ -247,6 +249,7 @@ try{
 
   const legends=await ok('/api/leagues/'+league.id+'/legends');
   assert.equal(typeof legends.individualPremium,'boolean','Legends must expose individual premium access accurately');
+  for(const mission of ['comeback_win','home_wall','winning_run_5','unbeaten_five','trader_3','market_master'])assert.ok(legends.missions.some(item=>item.code===mission),'Legends catalogue must include '+mission);
   const me=legends.leaderboard.find(x=>x.user_id===account.user.id);
   assert.ok(Number(me.xp)>=120,'Expected at least the original first-win, win-streak and first-profit XP');
   assert.ok(Number(me.trophies)>=3);
