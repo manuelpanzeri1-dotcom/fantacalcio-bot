@@ -264,7 +264,7 @@ try{
   assert.equal(memberCompleteAccess.league,true,'A redeemed global gift code grants Premium across the recipient account leagues');
   cookie=ownerCookie;
   const leagueReport=await ok('/api/leagues/'+league.id+'/report?matchday=1');
-  assert.ok(leagueReport.report.includes('REPORT GIORNATA 1'));
+  assert.ok(leagueReport.report.includes('REPORT GIORNATA 1'));assert.ok(leagueReport.sections.length>=12,'Premium report must contain an extended multi-chapter dossier');assert.ok(leagueReport.sections.some(x=>x.title==='IL TABELLINO COMPLETO DELLA GIORNATA'));assert.equal(leagueReport.metrics.sections,leagueReport.sections.length);
   const aiNotConfigured=await request('/api/leagues/'+league.id+'/coach',{method:'POST',body:{question:'Analizza la mia squadra'}});
   assert.equal(aiNotConfigured.status,503,'Premium Coach must clearly report when the AI provider is not configured');
 
