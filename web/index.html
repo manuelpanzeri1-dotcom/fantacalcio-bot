@@ -557,6 +557,26 @@ select option,select optgroup{background:#171523!important;color:#f7f4fb!importa
 input,textarea,.field input,.field select,.field textarea{background:#171523!important;color:#f7f4fb!important;border-color:#4b425c!important}
 input::placeholder,textarea::placeholder{color:#a89bb8!important}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style><style id="fantahub-navigation-redesign">
+@media(min-width:701px){
+ .shell{max-width:1800px}
+ .topbar{position:sticky;top:0;z-index:90;min-height:82px;padding-left:0;padding-right:0;display:flex;align-items:center}
+ .top-select{margin-left:auto}
+ .nav{position:fixed;z-index:85;top:82px;left:0;bottom:0;width:238px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:5px;overflow-y:auto;overflow-x:hidden;padding:18px 12px 26px;background:#091423;border-right:1px solid #b9d4f01c}
+ .nav-group-label{margin:15px 9px 5px;color:#8196ae;font-size:9px;font-weight:950;letter-spacing:.15em}
+ .nav button{width:100%;text-align:left;white-space:normal;padding:11px 13px;border-radius:11px;font-size:12px}
+ .layout{margin-left:238px;padding-top:24px}
+ .footer{margin-left:238px}
+}
+@media(max-width:700px){
+ .mobile-nav{display:flex;align-items:stretch;justify-content:space-around;gap:3px;padding:7px 7px calc(7px + env(safe-area-inset-bottom))}
+ .mobile-nav>button{flex:1;min-width:0;font-size:10px;padding:7px 3px}
+ .mobile-nav>button span{font-size:17px}
+ .mobile-more-menu{display:none;position:absolute;left:10px;right:10px;bottom:calc(100% + 8px);grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:10px;border:1px solid #49617a;border-radius:16px;background:#101f32;box-shadow:0 16px 42px #0009}
+ .mobile-more-menu.open{display:grid}
+ .mobile-more-menu button{min-height:42px;border:1px solid #ffffff14;border-radius:10px;background:#172b42;color:#dce7f3;text-align:left;padding:9px 11px;font-size:11px;font-weight:800}
+ .mobile-more-menu button.active{border-color:#b7f27e66;color:#d4f9b0;background:#b7f27e16}
+}
 </style></head>
 <body>
 <div class="shell">
@@ -580,7 +600,17 @@ input::placeholder,textarea::placeholder{color:#a89bb8!important}
 <footer class="footer">FANTAHUB MATCHDAY CLUB · La tua lega. Il tuo gioco. La tua identità.</footer>
 </div>
 <nav class="mobile-nav" aria-label="Navigazione mobile">
-<button class="active" data-page="dashboard"><span>⌂</span>Io</button><button data-page="rose"><span>♟</span>Rose</button><button data-page="listone"><span>📋</span>Listone</button><button data-page="standings"><span>🏆</span>Classifica</button><button data-page="calendar"><span>▦</span>Calendario</button><button data-page="market"><span>⇄</span>Mercato</button><button data-page="radar"><span>✦</span>Radar</button><button data-page="formation"><span>♟</span>Formazione</button><button data-page="opponent"><span>⌁</span>Avversario</button><button data-page="legends"><span>✧</span>Manager</button><button data-page="premium"><span>✦</span>Premium</button><button data-page="league"><span>⚙</span>Lega</button>
+<button class="active" data-page="dashboard"><span>⌂</span>Home</button>
+<button data-page="rose"><span>♟</span>Rose</button>
+<button data-page="formation"><span>⚽</span>Formazione</button>
+<button data-page="market"><span>⇄</span>Mercato</button>
+<button id="mobile-more-toggle" type="button" aria-expanded="false"><span>•••</span>Altro</button>
+<div class="mobile-more-menu" id="mobile-more-menu">
+<button data-page="listone">📋 Listone</button><button data-page="standings">🏆 Classifica</button>
+<button data-page="calendar">▦ Calendario</button><button data-page="radar">✦ FantaRadar</button>
+<button data-page="opponent">⌁ Avversario</button><button data-page="legends">✧ Legends Manager</button>
+<button data-page="premium">✦ Premium</button><button data-page="league">⚙ Impostazioni</button>
+</div>
 </nav>
 <div class="modal-backdrop" id="auth-modal"><section class="modal">
 <div class="modal-head"><h2 id="auth-title">Accedi a FantaHub</h2><button class="btn ghost small" id="auth-close">✕</button></div>
@@ -874,7 +904,7 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const api=async(path,options={})=>{const r=await fetch(path,{credentials:'same-origin',headers:{'content-type':'application/json'},...options});const d=await r.json().catch(()=>({error:'Risposta del server non valida.'}));if(!r.ok){const error=new Error(d.error||'Errore del server.');error.status=r.status;throw error;}return d;};
 const safeText=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const money=v=>Number(v||0).toLocaleString('it-IT',{maximumFractionDigits:0});
-const fmt=v=>Number(v||0).toLocaleString('it-IT',{maximumFractionDigits:1});
+const fmt=v=>Number(v||0).toLocaleString('it-IT',{maximumFractionDigits:0});
 const contrastInk=hex=>{const value=String(hex||'#173528').replace('#','');if(!/^[0-9a-f]{6}$/i.test(value))return'#f8fbff';const rgb=[0,2,4].map(i=>parseInt(value.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4));return .2126*rgb[0]+.7152*rgb[1]+.0722*rgb[2]>.42?'#07111f':'#f8fbff';};
 let currentUser=null,authMode='login',selectedLeague='',currentRole='member',linkedTeamId='',teams=[],leagueInfo=null,activePage='dashboard',activeInviteId='',lastData={standings:[],matches:[],transactions:[]},standingsEditing=false;
 const isAdmin=()=>['owner','admin'].includes(currentRole);
@@ -1015,7 +1045,7 @@ async function loadOpponentStudyPage(){
 const pages={dashboard:loadDashboard,rose:commandPages.loadRoster,listone:loadPlayerCatalog,standings:loadStandings,calendar:commandPages.loadCalendar,radar:commandPages.loadRadarPage,formation:loadRecommendedLineupPage,opponent:loadOpponentStudyPage,market:loadMarket,analysis:loadAnalysis,league:loadLeaguePage,legends:loadLegendsPage,premium:loadPremiumPage};
  await (pages[page]||loadDashboard)();
 }
-document.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b){e.preventDefault();showPage(b.dataset.page);}});
+document.addEventListener('click',e=>{const more=e.target.closest('#mobile-more-toggle');if(more){const menu=$('#mobile-more-menu'),open=!menu.classList.contains('open');menu.classList.toggle('open',open);more.setAttribute('aria-expanded',String(open));return;}const b=e.target.closest('[data-page]');if(b){e.preventDefault();$('#mobile-more-menu')?.classList.remove('open');$('#mobile-more-toggle')?.setAttribute('aria-expanded','false');showPage(b.dataset.page);}});
 function computeStats(standings,matches,teamList=[]){
  const map=new Map();
  const make=(id,name)=>({team_id:id,team_name:name,position:999,points:0,fantasy:0,officialPlayed:0,officialWins:0,officialDraws:0,officialLosses:0,officialGF:0,officialGA:0,officialGD:0,derivedPlayed:0,derivedWins:0,derivedDraws:0,derivedLosses:0,derivedGF:0,derivedGA:0,form:[]});
