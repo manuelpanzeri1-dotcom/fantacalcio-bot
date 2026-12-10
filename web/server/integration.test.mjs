@@ -62,6 +62,7 @@ try{
   assert.ok(pageHtml.includes('id="fantahub-legends-portraits"')&&pageHtml.includes('legend-face'),'Legends must use distinct, readable participant portraits and responsive card polish');
   assert.ok(pageHtml.includes('id="fantahub-legends-daily"')&&pageHtml.includes('daily-checkin')&&pageHtml.includes('tactic-build'),'Legends must expose daily rewards and a tactical mini-mode');
   assert.ok(pageHtml.includes('id="fantahub-my-season"')&&pageHtml.includes('my-season-grid'),'Dashboard must prioritize personal match statistics');
+  assert.ok(pageHtml.includes('VITTORIE PERSONALI')&&pageHtml.includes('PERCENTUALE VITTORIE')&&pageHtml.includes('GOL FATTI'),'Dashboard KPI cards must show the signed-in team performance, not league totals');
   assert.ok(pageHtml.includes('id="fantahub-native-select-fix"'),'Native dropdown contrast override must load');
 
   assert.ok(pageHtml.includes('id="fantahub-product-polish"')&&pageHtml.includes(':focus-visible'),'The final product layer must include accessible focus states and consistent interactions');
