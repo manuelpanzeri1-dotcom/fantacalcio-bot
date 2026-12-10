@@ -59,6 +59,10 @@ try{
   assert.ok(pageHtml.includes('data-page=\"listone\"')&&pageHtml.includes('player-catalog'),'Frontend must expose the seasonal player catalog page');
   assert.ok(pageHtml.includes('data-page=\"formation\"')&&pageHtml.includes('loadRecommendedLineupPage'),'Frontend must expose named-player lineup builder');
   assert.ok(pageHtml.includes('data-page=\"opponent\"')&&pageHtml.includes('loadOpponentStudyPage'),'Frontend must expose opponent scouting');
+  assert.ok(pageHtml.includes('XI TITOLARE · NOMI ESATTI')&&pageHtml.includes('Questi sono gli undici da schierare'),'Lineup page must show an explicit list of the exact starters');
+  assert.ok(pageHtml.includes('Piano partita')&&pageHtml.includes('Dominio centrocampo')&&pageHtml.includes('fh-game-roster'),'Legends must expose selectable tactical plans and a scouted player roster');
+  assert.ok(pageHtml.includes('IL TUO SPOGLIATOIO')&&pageHtml.includes('CAMPIONATO')&&pageHtml.includes('INTELLIGENCE'),'Desktop navigation must have the original Matchday Club sections');
+  assert.ok(pageHtml.includes('Studio avversario')&&pageHtml.includes('Rosa avversaria'),'Opponent study must show the opponent player roster');
   assert.ok(pageHtml.includes('Legends Manager')&&pageHtml.includes('legends/game')&&pageHtml.includes('fh-facility-grid'),'Legends must be a persistent manager game');
   assert.ok(pageHtml.includes('fh-report-section')&&pageHtml.includes('result.sections'),'Premium reports must render detailed sections');
   assert.ok(pageHtml.includes('id="fantahub-contrast-fix"'),'Frontend must load the final high-contrast theme overrides');
