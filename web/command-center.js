@@ -1,11 +1,12 @@
 window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
   const q = selector => document.querySelector(selector);
   const qa = selector => [...document.querySelectorAll(selector)];
+  function playerPhotoSrc(url) { try { const parsed = new URL(url, window.location.origin); return parsed.protocol === 'https:' && parsed.hostname === 'upload.wikimedia.org' ? '/api/player-photo?url=' + encodeURIComponent(parsed.href) : parsed.href; } catch { return ''; } }
   function playerPortrait(player) {
     const role = ["P","D","C","A"].includes(player.role) ? player.role : "C";
     const initials = String(player.player_name || "?").trim().split(/\s+/).slice(0,2).map(part => part[0] || "").join("").toUpperCase() || "?";
     const kit = {P:"🧤",D:"🛡️",C:"⚡",A:"🎯"}[role];
-    return player.photo_url ? '<div class="player-portrait role-' + role + ' has-photo"><img src="' + safeText(player.photo_url) + '" alt="Foto di ' + safeText(player.player_name) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove(\'has-photo\');this.remove()"><span>' + kit + '</span><b>' + safeText(initials) + '</b></div>' : '<div class="player-portrait role-' + role + '" role="img" aria-label="Avatar di ' + safeText(player.player_name) + ', ' + ({P:"portiere",D:"difensore",C:"centrocampista",A:"attaccante"}[role]) + '"><span>' + kit + '</span><b>' + safeText(initials) + '</b></div>';
+    return player.photo_url ? '<div class="player-portrait role-' + role + ' has-photo"><img src="' + safeText(playerPhotoSrc(player.photo_url)) + '" alt="Foto di ' + safeText(player.player_name) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove(\'has-photo\');this.remove()"><span>' + kit + '</span><b>' + safeText(initials) + '</b></div>' : '<div class="player-portrait role-' + role + '" role="img" aria-label="Avatar di ' + safeText(player.player_name) + ', ' + ({P:"portiere",D:"difensore",C:"centrocampista",A:"attaccante"}[role]) + '"><span>' + kit + '</span><b>' + safeText(initials) + '</b></div>';
   }
   function playerPhotoCredit(player) {
     if (!player.photo_url || !player.photo_source_url) return "";
