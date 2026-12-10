@@ -1821,13 +1821,15 @@ async function route(req, res) {
           pool.query('SELECT detail,coins_delta,reputation_delta,created_at FROM fantahub.legends_world_actions WHERE user_id=$1 ORDER BY created_at DESC LIMIT 10',[user.id]),
           pool.query('SELECT c.user_id,c.club_name,c.level,c.reputation,c.division,u.display_name FROM fantahub.legends_world_clubs c JOIN fantahub.users u ON u.id=c.user_id ORDER BY c.reputation DESC,c.level DESC LIMIT 10')
         ]);
+        const incomingChallenges=await pool.query("SELECT ch.id,ch.created_at,c.club_name,u.display_name FROM fantahub.legends_world_challenges ch JOIN fantahub.legends_world_clubs c ON c.user_id=ch.challenger_id JOIN fantahub.users u ON u.id=ch.challenger_id WHERE ch.opponent_id=$1 AND ch.status='pending' ORDER BY ch.created_at DESC LIMIT 10",[user.id]);
+        const sentChallenges=await pool.query("SELECT ch.id,ch.created_at,c.club_name,u.display_name FROM fantahub.legends_world_challenges ch JOIN fantahub.legends_world_clubs c ON c.user_id=ch.opponent_id JOIN fantahub.users u ON u.id=ch.opponent_id WHERE ch.challenger_id=$1 AND ch.status='pending' ORDER BY ch.created_at DESC LIMIT 10",[user.id]);
         const p=profile.rows[0],squad=players.rows,counts={P:0,D:0,C:0,A:0};
         for(const x of squad)if(counts[x.role]!==undefined)counts[x.role]++;
         const power=squad.length?Math.round(squad.reduce((n,x)=>n+Number(x.overall)*Number(x.fitness)/100,0)/squad.length+Number(p.stadium_level)*1.5+Number(p.training_level)):0;
         const playedToday=await pool.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='match' AND action_day=CURRENT_DATE",[user.id]);
         const trainedToday=await pool.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='train' AND action_day=CURRENT_DATE",[user.id]);
         const injuredCount=squad.filter(x=>Number(x.injury_days)>0).length;
-        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,counts,power,injuredCount,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,universe:'fictional-independent'});
+        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,counts,power,injuredCount,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,challenges:{incoming:incomingChallenges.rows,sent:sentChallenges.rows},universe:'fictional-independent'});
       }
       if(req.method==='POST'){
         await client.query('BEGIN');
