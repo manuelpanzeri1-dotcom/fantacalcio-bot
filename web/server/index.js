@@ -1466,7 +1466,7 @@ async function route(req, res) {
       const [p,scouts,actions,leaderboard]=await Promise.all([pool.query('SELECT * FROM fantahub.legends_game_profiles WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]),pool.query('SELECT player_name,role,club,fvm,discovered_at FROM fantahub.legends_game_scouts WHERE league_id=$1 AND user_id=$2 ORDER BY discovered_at DESC',[leagueId,user.id]),pool.query('SELECT action_code,coins_delta,reputation_delta,detail,created_at FROM fantahub.legends_game_actions WHERE league_id=$1 AND user_id=$2 ORDER BY created_at DESC LIMIT 12',[leagueId,user.id]),pool.query('SELECT p.user_id,u.display_name,p.level,p.reputation,p.stadium_level,p.academy_level,p.scouting_level,p.training_level FROM fantahub.legends_game_profiles p JOIN fantahub.users u ON u.id=p.user_id WHERE p.league_id=$1 ORDER BY p.level DESC,p.reputation DESC LIMIT 20',[leagueId])]);return send(res,200,{profile:p.rows[0],scouts:scouts.rows,actions:actions.rows,leaderboard:leaderboard.rows});
     }
     if(req.method==='POST'){
-      const action=String(body.action||''),client=await pool.connect();
+      const action=String(body.action||''),difficulty=String(body.difficulty||'normal'),client=await pool.connect();
       try{await client.query('BEGIN');await client.query('INSERT INTO fantahub.legends_game_profiles(league_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[leagueId,user.id]);const q=await client.query('SELECT * FROM fantahub.legends_game_profiles WHERE league_id=$1 AND user_id=$2 FOR UPDATE',[leagueId,user.id]),p=q.rows[0];let cost=0,cd=0,rd=0,detail='',code=action;
         if(action==='train'){const done=await client.query("SELECT 1 FROM fantahub.legends_game_actions WHERE league_id=$1 AND user_id=$2 AND action_code='train' AND action_day=CURRENT_DATE",[leagueId,user.id]);if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Allenamento giornaliero già completato.'});}cd=10+Number(p.stadium_level)*5;rd=8+Number(p.training_level)*2;detail='Allenamento completato: +'+cd+' monete e '+rd+' reputazione.';}
         else if(['stadium','academy','scouting','training'].includes(action)){const col=({stadium:'stadium_level',academy:'academy_level',scouting:'scouting_level',training:'training_level'})[action],level=Number(p[col]);if(level>=20){await client.query('ROLLBACK');return send(res,409,{error:'Struttura già al livello massimo.'});}cost=100+level*75;if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Monete insufficienti. Completa un allenamento.'});}await client.query('UPDATE fantahub.legends_game_profiles SET coins=coins-$3,'+col+'='+col+'+1,updated_at=now() WHERE league_id=$1 AND user_id=$2',[leagueId,user.id,cost]);cd=-cost;rd=10*level;detail='Struttura '+action+' potenziata al livello '+(level+1)+'.';code='upgrade_'+action+'_'+(level+1);}
@@ -1476,10 +1476,12 @@ async function route(req, res) {
           if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già giocato la sfida di oggi.'});}
           const squad=await client.query('SELECT count(*)::int AS count,COALESCE(sum(COALESCE(fvm,10)),0)::numeric AS power FROM fantahub.legends_game_scouts WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
           if(Number(squad.rows[0].count)<1){await client.query('ROLLBACK');return send(res,409,{error:'Prima invia un osservatore e costruisci la tua squadra di talenti.'});}
+          if(!['easy','normal','hard'].includes(difficulty)){await client.query('ROLLBACK');return send(res,400,{error:'Difficoltà della sfida non valida.'});}
           const power=Number(squad.rows[0].power)+Number(p.stadium_level)*2+Number(p.academy_level)*3+Number(p.scouting_level)*2+Number(p.training_level)*2;
-          const rivalPower=20+Number(p.level)*20,won=power>=rivalPower;
-          cd=won?45+Number(p.stadium_level)*10:10;rd=won?35:12;
-          detail='Sfida manageriale '+(won?'vinta':'persa')+': forza club '+power+' contro '+rivalPower+'. Ricompensa '+cd+' monete.';
+          const rivalBase={easy:15,normal:30,hard:50}[difficulty],rivalScale={easy:10,normal:15,hard:20}[difficulty],rivalPower=rivalBase+Number(p.level)*rivalScale,won=power>=rivalPower;
+          const winCoins={easy:25,normal:50,hard:90}[difficulty],lossCoins={easy:8,normal:15,hard:25}[difficulty],winRep={easy:18,normal:38,hard:75}[difficulty],lossRep={easy:5,normal:10,hard:18}[difficulty];
+          cd=won?winCoins+Number(p.stadium_level)*5:lossCoins;rd=won?winRep:lossRep;
+          detail='Sfida manageriale '+(won?'vinta':'persa')+' · difficoltà '+difficulty+': forza club '+power+' contro '+rivalPower+'. Ricompensa '+cd+' monete e '+rd+' reputazione.';
           code='challenge';
         }
         else{await client.query('ROLLBACK');return send(res,400,{error:'Azione Legends non riconosciuta.'});}
