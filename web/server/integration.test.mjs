@@ -78,6 +78,8 @@ try{
   const commandResponse=await fetch(origin+'/command-center.js');
   assert.equal(commandResponse.status,200,'Command Center JavaScript asset must be served');
   const commandSource=await commandResponse.text();
+  assert.ok(commandSource.includes('roster-photo-sync')&&commandSource.includes('/player-images/sync'),'Admin photo lookup UI must be present');
+  assert.ok(commandSource.includes('playerPhotoCredit'),'Portrait source credits must be rendered');
   assert.ok(commandSource.includes('loadRadarPage')&&commandSource.includes('loadRoster'),'Command Center must expose the new pages');
   assert.ok(commandSource.includes('function playerPortrait(player)')&&commandSource.includes('player-portrait'),'Every roster player must receive a role-coded illustrated portrait');
   assert.ok(commandSource.includes('photo_url')&&commandSource.includes('photoUrl'),'Roster cards and editor must support real player image URLs with a fallback');
