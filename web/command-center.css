@@ -191,3 +191,12 @@ select,.control select,select.control{color:#f3f7fc!important;background-color:#
 select option,select optgroup{color:#f3f7fc!important;background:#102236!important}
 select:disabled,select option:disabled{color:#8193a6!important}
 input::placeholder,textarea::placeholder{color:#8ea4ba!important;opacity:1}
+
+
+/* Wikimedia portrait attribution and batch image lookup controls. */
+.player-photo-credit{display:block;margin-top:4px;max-width:100%;font-size:8px;line-height:1.35;color:#9eb3c9;overflow-wrap:anywhere}
+.player-photo-credit a{color:#a9c5d9;text-decoration:underline;text-decoration-color:#6f91aa66;text-underline-offset:2px}
+.player-photo-credit a:hover{color:#d8f1ff}
+.roster-photo-tools{grid-column:1/-1;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:5px}
+.roster-photo-tools small{color:#9fb3c8;font-size:10px;line-height:1.5;flex:1;min-width:180px}
+.roster-photo-tools button:disabled{opacity:.65;cursor:wait;transform:none}
