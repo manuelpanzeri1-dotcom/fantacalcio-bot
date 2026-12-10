@@ -295,11 +295,11 @@ try{
   const sharedManagerMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'possession'}});
   assert.ok(sharedManagerMatch.detail.includes('avversario manageriale'),'Managers in the same division and matchday must be paired automatically');
   const ownerSharedWorld=await ok('/api/legends/world');
-  assert.ok(ownerSharedWorld.matches.some(match=>match.opponent_user_id===outsider.id),'The active manager must store the other manager as their scheduled opponent');
+  assert.ok(ownerSharedWorld.matches.some(match=>match.match_type==='league'&&match.opponent_user_id===outsider.id),'The active manager must store the other manager as their scheduled opponent');
   cookie=outsiderCookie;
   const outsiderAfterChallenge=await ok('/api/legends/world');
   assert.ok(outsiderAfterChallenge.matches.some(match=>match.opponent_name==='Nebula United'),'The receiving club must store the direct challenge result');
-  assert.ok(outsiderAfterChallenge.matches.some(match=>match.opponent_user_id===account.user.id),'The offline manager must also store the automatically simulated shared fixture');
+  assert.ok(outsiderAfterChallenge.matches.some(match=>match.match_type==='league'&&match.opponent_user_id===account.user.id),'The offline manager must also store the automatically simulated shared fixture');
   cookie=ownerCookie;
   const ownerAfterChallenge=await ok('/api/legends/world');
   assert.ok(ownerAfterChallenge.matches.some(match=>match.opponent_name==='Nuovo Club'),'The challenging club must store the direct challenge result');
