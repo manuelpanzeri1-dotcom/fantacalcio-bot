@@ -1222,6 +1222,63 @@ async function route(req, res) {
       return res.end(bytes);
     }catch(error){return send(res,502,{error:'Immagine temporaneamente non disponibile.'});}
   }
+  const availabilitySync=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/player-availability\/sync$/i);
+  if(availabilitySync&&req.method==='POST'){
+    const leagueId=availabilitySync[1],member=await pool.query("SELECT role,season FROM fantahub.league_members lm JOIN fantahub.leagues l ON l.id=lm.league_id WHERE lm.league_id=$1 AND lm.user_id=$2",[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    if(!['owner','admin'].includes(member.rows[0].role))return send(res,403,{error:'Solo il proprietario o un amministratore può sincronizzare le disponibilità.'});
+    const apiKey=String(process.env.API_FOOTBALL_KEY||'').trim();
+    if(!apiKey)return send(res,503,{error:'Feed automatico non configurato. Per attivarlo serve API_FOOTBALL_KEY con copertura della stagione 2026/27. Puoi continuare a registrare gli stati verificati manualmente.'});
+    const seasonMatch=String(member.rows[0].season||'').match(/^(20\d{2})/);
+    if(!seasonMatch)return send(res,400,{error:'La stagione della lega non è riconosciuta.'});
+    const season=Number(seasonMatch[1]),headers={'x-apisports-key':apiKey,'Accept':'application/json'};
+    try{
+      const leagueResponse=await fetch('https://v3.football.api-sports.io/leagues?id=135&season='+season,{headers,signal:AbortSignal.timeout(15000)});
+      if(!leagueResponse.ok)return send(res,502,{error:'Il provider non ha risposto alla verifica della copertura.'});
+      const leagueData=await leagueResponse.json(),leagueItem=leagueData.response?.[0],seasonInfo=leagueItem?.seasons?.find(item=>Number(item.year)===season);
+      if(seasonInfo?.coverage?.injuries!==true)return send(res,409,{error:'Il piano API non copre gli indisponibili della Serie A '+season+'/'+String(season+1).slice(-2)+'. Nessun dato è stato modificato. Verifica la copertura della stagione nel provider.'});
+      const injuryResponse=await fetch('https://v3.football.api-sports.io/injuries?league=135&season='+season+'&timezone=Europe%2FRome',{headers,signal:AbortSignal.timeout(20000)});
+      if(!injuryResponse.ok)return send(res,502,{error:'Il provider non ha restituito il report indisponibili.'});
+      const injuryData=await injuryResponse.json();
+      if(injuryData.errors&&Object.keys(injuryData.errors).length)return send(res,502,{error:'Il provider ha rifiutato la richiesta. Controlla piano, chiave e copertura.'});
+      const injuries=Array.isArray(injuryData.response)?injuryData.response:[];
+      const normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('it').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+      const roster=await pool.query(`SELECT DISTINCT re.player_name FROM fantahub.roster_entries re
+        JOIN fantahub.teams t ON t.id=re.team_id WHERE t.league_id=$1`,[leagueId]);
+      const byName=new Map();
+      for(const item of injuries){
+        const name=String(item.player?.name||'').trim();
+        if(!name)continue;
+        const reason=String(item.player?.reason||item.player?.type||'Indisponibile per la prossima gara').slice(0,240);
+        const type=String(item.player?.type||'').toLowerCase(),why=reason.toLowerCase();
+        const status=/suspend|squalific/i.test(type+' '+why)?'suspended':/red.?card|espuls/i.test(type+' '+why)?'red_card':/questionable|doubt/i.test(type+' '+why)?'doubtful':'injured';
+        byName.set(normalize(name),{status,reason,team:String(item.team?.name||'')});
+      }
+      const checkedAt=new Date(),expiresAt=new Date(checkedAt.getTime()+24*60*60*1000),source='API-Football · Serie A '+season+'/'+String(season+1).slice(-2);
+      const client=await pool.connect();let saved=0,unmatched=0;
+      try{
+        await client.query('BEGIN');
+        for(const row of roster.rows){
+          const matched=byName.get(normalize(row.player_name));
+          const status=matched?.status||'available',reason=matched?.reason||'Nessuna indisponibilità segnalata dal provider';
+          if(matched)byName.delete(normalize(row.player_name));
+          await client.query(`INSERT INTO fantahub.player_availability(league_id,player_name,status,reason,source,checked_at,expires_at,updated_by)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8)
+            ON CONFLICT(league_id,player_name) DO UPDATE SET status=EXCLUDED.status,reason=EXCLUDED.reason,source=EXCLUDED.source,checked_at=EXCLUDED.checked_at,expires_at=EXCLUDED.expires_at,updated_by=EXCLUDED.updated_by`,
+            [leagueId,row.player_name,status,reason,source,checkedAt,expiresAt,user.id]);
+          saved++;
+        }
+        unmatched=byName.size;
+        await client.query('COMMIT');
+      }catch(error){await client.query('ROLLBACK');throw error;}
+      finally{client.release();}
+      const blocked=await pool.query("SELECT count(*)::int AS count FROM fantahub.player_availability WHERE league_id=$1 AND status IN ('injured','suspended','red_card') AND expires_at>now()",[leagueId]);
+      return send(res,200,{ok:true,saved,injuryRecords:injuries.length,blocked:Number(blocked.rows[0].count),unmatched,checkedAt:checkedAt.toISOString(),expiresAt:expiresAt.toISOString(),source});
+    }catch(error){
+      console.warn('API-Football availability sync failed:',error.message);
+      return send(res,502,{error:'Sincronizzazione non riuscita. Nessun aggiornamento parziale è stato salvato.'});
+    }
+  }
   const playerAvailability=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/player-availability$/i);
   if(playerAvailability&&req.method==='GET'){
     const leagueId=playerAvailability[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
