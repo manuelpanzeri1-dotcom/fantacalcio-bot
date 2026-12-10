@@ -22,7 +22,7 @@ function normalizePlayerText(value){
 }
 async function findLicensedCommonsPortrait(playerName){
   const tokens=normalizePlayerText(playerName).split(' ').filter(token=>token.length>1);
-  if(tokens.length<2)return null;
+  if(tokens.length<1)return null;
   const api='https://commons.wikimedia.org/w/api.php';
   const headers={'User-Agent':'FantaHub/1.1 (licensed football portrait lookup)','Accept':'application/json'};
   const queries=[playerName,tokens.join(' '),tokens.slice().reverse().join(' ')],candidates=new Map();
