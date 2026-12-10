@@ -80,7 +80,7 @@ try{
   assert.ok(pageHtml.includes('mobile-more-menu')&&pageHtml.includes('mobile-more-toggle'),'Mobile navigation must stay compact and expose secondary pages through More');
   assert.ok(pageHtml.includes('aria-controls="mobile-more-menu"')&&pageHtml.includes('id="fantahub-design-system-v3"'),'The mobile More menu must use an independent overlay and the unified design system must load');
   assert.ok(pageHtml.includes('runNewsCheck(true)')&&pageHtml.includes('availabilityRowsHtml')&&pageHtml.includes('Ultimo controllo:'),'Player news must refresh automatically on the lineup page and show source-backed availability records');
-  assert.ok(pageHtml.includes('fh-game-start')&&pageHtml.includes('Ricompense delle sfide')&&pageHtml.includes('Non modifica le rose reali'),'Legends must explain its onboarding, rewards and separation from the real league');
+  assert.ok(pageHtml.includes('lm-hero')&&pageHtml.includes('mercato virtuale')&&pageHtml.includes('Non legge né modifica rose'),'Legends must explain the independent virtual universe and its manager loop');
   assert.ok(pageHtml.includes('maximumFractionDigits:0'),'User-facing numeric formatting must not show unnecessary decimal digits');
   const serverSource=await readFile(new URL('./index.js',import.meta.url),'utf8');
   assert.ok(serverSource.includes('a-z0-9.-')&&!serverSource.includes('!/^https:\\\\/\\\\/\\\\//i.test(info.thumburl)'),'Wikimedia portrait URLs must accept normal HTTPS hosts rather than requiring a malformed triple slash');
@@ -96,7 +96,7 @@ try{
   assert.ok(pageHtml.includes('data-page=\"formation\"')&&pageHtml.includes('loadRecommendedLineupPage'),'Frontend must expose named-player lineup builder');
   assert.ok(pageHtml.includes('data-page=\"opponent\"')&&pageHtml.includes('loadOpponentStudyPage'),'Frontend must expose opponent scouting');
   assert.ok(pageHtml.includes('XI TITOLARE · NOMI ESATTI')&&pageHtml.includes('Undici selezionati per valore'),'Lineup page must show an explicit list of the exact starters');
-  assert.ok(pageHtml.includes('Piano partita')&&pageHtml.includes('Dominio centrocampo')&&pageHtml.includes('fh-game-roster'),'Legends must expose selectable tactical plans and a scouted player roster');
+  assert.ok(pageHtml.includes('lm-roster-grid')&&pageHtml.includes('lm-market-grid')&&pageHtml.includes('data-lm-buy'),'Legends must expose its own virtual squad and transfer market');
   assert.ok(pageHtml.includes('CAMPIONATO')&&pageHtml.includes('INTELLIGENCE'),'Desktop navigation must have the original Matchday Club sections');
   assert.ok(pageHtml.includes('Studio avversario')&&pageHtml.includes('Rosa avversaria'),'Opponent study must show the opponent player roster');
   assert.ok(pageHtml.includes('Legends Manager')&&pageHtml.includes('legends/game')&&pageHtml.includes('fh-facility-grid'),'Legends must be a persistent manager game');
