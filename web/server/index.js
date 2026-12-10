@@ -948,12 +948,17 @@ async function route(req, res) {
           }
           if(!clean.length)throw new Error('Il CSV del listone non contiene giocatori riconoscibili.');
           const season=String(league.rows[0].season||'');
+          await client.query('DELETE FROM fantahub.player_catalog WHERE league_id=$1 AND season=$2',[leagueId,season]);
           for(const row of clean){
             await client.query(`INSERT INTO fantahub.player_catalog(league_id,season,player_name,role,club,quotation,fvm)
               VALUES($1,$2,$3,$4,$5,$6,$7)
               ON CONFLICT(league_id,season,player_name) DO UPDATE SET role=EXCLUDED.role,club=EXCLUDED.club,quotation=EXCLUDED.quotation,fvm=EXCLUDED.fvm,updated_at=now()`,
               [leagueId,season,row.player,row.role,row.club,row.quotation,row.fvm]);saved++;
           }
+          await client.query(`UPDATE fantahub.roster_entries re SET role=pc.role FROM fantahub.teams t
+            JOIN fantahub.player_catalog pc ON pc.league_id=t.league_id AND pc.season=$2
+              AND lower(trim(pc.player_name))=lower(trim(re.player_name))
+            WHERE re.team_id=t.id AND t.league_id=$1`,[leagueId,season]);
         }else if(kind==='rosters'){
           const clean=[],seen=new Set();
           for(let i=0;i<rows.length;i++){
