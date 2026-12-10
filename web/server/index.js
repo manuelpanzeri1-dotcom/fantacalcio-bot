@@ -798,7 +798,7 @@ async function route(req, res) {
         for(const row of clean){
           const teamId=await ensureTeamId(row.team),loanToTeamId=row.loanTo?await ensureTeamId(row.loanTo):null;
           if(loanToTeamId===teamId)throw new Error(row.player+' non può essere in prestito alla stessa squadra proprietaria.');
-          const inserted=await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price,loan_to_team_id,photo_url) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,player_name,role,purchase_price,loan_to_team_id,photo_url',[teamId,row.player,row.role,row.price,loanToTeamId]);
+          const inserted=await client.query('INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price,loan_to_team_id) VALUES($1,$2,$3,$4,$5) RETURNING id,player_name,role,purchase_price,loan_to_team_id',[teamId,row.player,row.role,row.price,loanToTeamId]);
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,teamId,inserted.rows[0].id,row.player,JSON.stringify(inserted.rows[0]),user.id]);
           saved++;
         }
@@ -935,7 +935,7 @@ async function route(req, res) {
         await client.query('BEGIN');
         let r;
         if(req.method==='POST'){
-          r=await client.query("INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price,loan_to_team_id) VALUES($1,$2,$3,$4,$5) RETURNING id,player_name,role,purchase_price,loan_to_team_id",[teamId,player,role,price,loanToTeamId,photoUrl||null]);
+          r=await client.query("INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price,loan_to_team_id,photo_url) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,player_name,role,purchase_price,loan_to_team_id,photo_url",[teamId,player,role,price,loanToTeamId,photoUrl||null]);
           await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'add',NULL,$5::jsonb,$6)",[leagueId,teamId,r.rows[0].id,player,JSON.stringify(r.rows[0]),user.id]);
           await client.query('COMMIT');return send(res,201,{player:r.rows[0]});
         }
