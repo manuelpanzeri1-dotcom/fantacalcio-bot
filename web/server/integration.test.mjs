@@ -269,6 +269,7 @@ try{
   assert.equal(ownerAfterChallenge.challenges.sent.length,0,'Completed challenges must leave the pending outbox');
 
   await db.query('UPDATE fantahub.users SET launch_access_until=NULL WHERE id=$1',[outsider.id]);
+  cookie=outsiderCookie;
   const isolation=await request('/api/leagues/'+league.id+'/rosters');
   assert.equal(isolation.status,404,'Users outside a league must not read its rosters');
   cookie=ownerCookie;
