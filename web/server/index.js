@@ -24,7 +24,7 @@ async function findLicensedCommonsPortrait(playerName){
   const name=normalizePlayerText(playerName);
   if(name.length<5)return null;
   const api='https://commons.wikimedia.org/w/api.php';
-  const headers={'User-Agent':'FantaHub/1.0 (player portrait lookup; contact: support@fantahub.app)','Accept':'application/json'};
+  const headers={'User-Agent':'FantaHub/1.0 (licensed player portrait lookup)','Accept':'application/json'};
   const searchUrl=api+'?action=query&list=search&srnamespace=6&srlimit=6&srsearch='+encodeURIComponent('"'+playerName+'"')+'&format=json&origin=*';
   const searchResponse=await fetch(searchUrl,{headers,signal:AbortSignal.timeout(10000)});
   if(!searchResponse.ok)throw new Error('Wikimedia search HTTP '+searchResponse.status);
@@ -998,12 +998,12 @@ async function route(req, res) {
           const duplicate=await client.query("SELECT id,team_id,player_name,role,purchase_price,loan_to_team_id FROM fantahub.roster_entries WHERE team_id=$1 AND lower(player_name)=lower($2) AND id<>$3 FOR UPDATE",[effectiveOwner,player,entryId]);
           if(duplicate.rowCount){
             const canonical=duplicate.rows[0];
-            r=await client.query("UPDATE fantahub.roster_entries SET player_name=$1,role=$2,purchase_price=$3,loan_to_team_id=$4,photo_url=COALESCE($6,photo_url) WHERE id=$5 RETURNING id,team_id,player_name,role,purchase_price,loan_to_team_id,photo_url",[player,role,price,effectiveLoanTo,canonical.id,photoUrl]);
+            r=await client.query("UPDATE fantahub.roster_entries SET player_name=$1,role=$2,purchase_price=$3,loan_to_team_id=$4,photo_url=COALESCE($6,photo_url),photo_credit=CASE WHEN $6 IS NOT NULL THEN NULL ELSE photo_credit END,photo_license=CASE WHEN $6 IS NOT NULL THEN NULL ELSE photo_license END,photo_source_url=CASE WHEN $6 IS NOT NULL THEN NULL ELSE photo_source_url END,photo_checked_at=CASE WHEN $6 IS NOT NULL THEN NULL ELSE photo_checked_at END WHERE id=$5 RETURNING id,team_id,player_name,role,purchase_price,loan_to_team_id,photo_url",[player,role,price,effectiveLoanTo,canonical.id,photoUrl]);
             await client.query("DELETE FROM fantahub.roster_entries WHERE id=$1 AND team_id=$2",[entryId,teamId]);
             await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'update',$5::jsonb,$6::jsonb,$7)",[leagueId,effectiveOwner,canonical.id,player,JSON.stringify(canonical),JSON.stringify(r.rows[0]),user.id]);
             await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'delete',$5::jsonb,NULL,$6)",[leagueId,teamId,entryId,old.rows[0].player_name,JSON.stringify(old.rows[0]),user.id]);
           }else{
-            r=await client.query("UPDATE fantahub.roster_entries SET team_id=$1,player_name=$2,role=$3,purchase_price=$4,loan_to_team_id=$5,photo_url=COALESCE($8,photo_url) WHERE id=$6 AND team_id=$7 RETURNING id,team_id,player_name,role,purchase_price,loan_to_team_id,photo_url",[effectiveOwner,player,role,price,effectiveLoanTo,entryId,teamId,photoUrl]);
+            r=await client.query("UPDATE fantahub.roster_entries SET team_id=$1,player_name=$2,role=$3,purchase_price=$4,loan_to_team_id=$5,photo_url=COALESCE($8,photo_url),photo_credit=CASE WHEN $8 IS NOT NULL THEN NULL ELSE photo_credit END,photo_license=CASE WHEN $8 IS NOT NULL THEN NULL ELSE photo_license END,photo_source_url=CASE WHEN $8 IS NOT NULL THEN NULL ELSE photo_source_url END,photo_checked_at=CASE WHEN $8 IS NOT NULL THEN NULL ELSE photo_checked_at END WHERE id=$6 AND team_id=$7 RETURNING id,team_id,player_name,role,purchase_price,loan_to_team_id,photo_url",[effectiveOwner,player,role,price,effectiveLoanTo,entryId,teamId,photoUrl]);
             await client.query("INSERT INTO fantahub.roster_changes(league_id,team_id,roster_entry_id,player_name,action,before_data,after_data,changed_by) VALUES($1,$2,$3,$4,'update',$5::jsonb,$6::jsonb,$7)",[leagueId,teamId,entryId,player,JSON.stringify(old.rows[0]),JSON.stringify(r.rows[0]),user.id]);
           }
           await client.query('COMMIT');return send(res,200,{player:r.rows[0],mergedDuplicate:duplicate.rowCount>0});
