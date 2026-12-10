@@ -296,3 +296,59 @@ input::placeholder,textarea::placeholder{color:#8ea4ba!important;opacity:1}
 .fh-availability-manager .status{grid-column:1/-1}
 .fh-player-pick small{display:block;overflow-wrap:anywhere}
 @media(max-width:620px){.fh-availability-manager .form-grid{grid-template-columns:1fr}.fh-availability-row{padding:9px}}
+
+
+/* FantaHub Matchday Club v2: a genuinely new application shell and editorial hierarchy. */
+@media(min-width:701px){
+ body{background:radial-gradient(ellipse at 82% -18%,#1d4560 0,transparent 31%),linear-gradient(180deg,#07111e,#081321 58%,#070f1b)}
+ .shell{width:100%;max-width:none;margin:0;padding:0 30px 48px 274px}
+ .topbar{position:sticky;top:0;z-index:90;width:calc(100% + 274px);margin-left:-274px;padding:12px 30px 12px 274px;min-height:78px;background:#081321ed;border-bottom:1px solid #b7d4ee18;backdrop-filter:blur(20px)}
+ .brand{display:none}
+ .nav{position:fixed;z-index:100;left:0;top:0;bottom:0;width:248px;height:100vh;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:5px;overflow-x:hidden;overflow-y:auto;padding:105px 13px 28px;background:linear-gradient(180deg,#0b1929,#081321 75%);border-right:1px solid #9db9d31d;box-shadow:14px 0 42px #0002}
+ .nav:before{content:"FANTAHUB";position:absolute;top:24px;left:22px;color:#f5f8fc;font-size:23px;font-weight:1000;letter-spacing:-1.1px}
+ .nav:after{content:"MATCHDAY CLUB  /  2026–27";position:absolute;top:54px;left:23px;color:#9eb3c9;font-size:8px;font-weight:900;letter-spacing:.16em}
+ .nav-group-label{margin:18px 10px 6px;color:#6f879f;font-size:9px;font-weight:950;letter-spacing:.16em}
+ .nav button{width:100%;min-height:42px;text-align:left;white-space:normal;padding:11px 13px;border:1px solid transparent;border-radius:12px;color:#b1c2d4;font-size:12px;font-weight:800;transition:background .16s,border-color .16s,color .16s}
+ .nav button:hover{background:#ffffff08;border-color:#ffffff12;color:#fff}
+ .nav button.active{background:linear-gradient(90deg,#a6e66e22,#6bc9e90b);border-color:#a6e66e44;color:#d4f7b3;box-shadow:inset 3px 0 #a6e66e}
+ .layout{display:block;margin:0;padding:28px 0 0}
+ .main{width:100%;max-width:1500px;margin:0 auto}
+ .footer{margin:0}
+ .page-head{position:relative;min-height:154px;align-items:center;margin:0 0 22px;padding:25px 28px;border:1px solid #9fc2e127;border-radius:22px;background:radial-gradient(circle at 90% 15%,#a6e66e13,transparent 28%),linear-gradient(110deg,#142b40,#0e1b2b 70%);box-shadow:0 18px 46px #0002;overflow:hidden}
+ .page-head:after{content:"";position:absolute;right:36px;top:50%;width:108px;height:108px;transform:translateY(-50%);border:1px solid #a6e66e27;border-radius:34px;box-shadow:0 0 0 14px #a6e66e08,0 0 0 30px #a6e66e05;pointer-events:none}
+ .page-head h1{font-size:clamp(34px,3.8vw,48px);letter-spacing:-1.8px}
+ .page-head p{max-width:650px;font-size:13px;line-height:1.7}
+ .card{border-radius:19px;border-color:#a7c7e21c;background:linear-gradient(150deg,#14283d,#0c1929 80%);box-shadow:0 12px 34px #0002}
+ .card-head{margin-bottom:18px}
+ .grid.kpis{gap:12px;margin-bottom:18px}
+ .kpi{min-height:126px;border-radius:17px;background:linear-gradient(145deg,#182f46,#102033);border-color:#b7d6ef20}
+ .kpi-value{font-size:34px;color:#f4f8fc}
+ .kpi-label{letter-spacing:.04em}
+ .table-wrap{border-radius:15px;border-color:#a7c7e226}
+ .table th{background:#1b3047}
+ .btn{border-radius:12px}
+ .fh-page-tabs{position:sticky;top:78px;z-index:30;padding:10px 0 13px;background:#081321ed;backdrop-filter:blur(12px)}
+}
+@media(max-width:700px){
+ body{background:radial-gradient(ellipse at 80% -12%,#1d4058 0,transparent 34%),#08111f}
+ .shell{width:100%;max-width:none;padding:0 13px calc(92px + env(safe-area-inset-bottom))}
+ .topbar{position:sticky;top:0;z-index:80;min-height:62px;padding:9px 0;background:#081321f2;gap:9px}
+ .brand{font-size:20px;gap:7px}
+ .brand-mark{width:33px;height:33px;border-radius:11px;font-size:18px}
+ .top-select{min-width:0;max-width:42%;gap:5px}
+ .top-select label{display:none}
+ .top-select select{max-width:100%;min-height:36px;padding:7px 8px;font-size:10px}
+ .account{padding:7px 10px;font-size:10px}
+ .layout{padding-top:15px}
+ .page-head{display:block;margin:0 0 14px;padding:18px 16px;min-height:0;border:1px solid #9fc2e127;border-radius:17px;background:linear-gradient(130deg,#142b40,#0d1a2a)}
+ .page-head:after{display:none}
+ .page-head h1{font-size:30px;letter-spacing:-1.2px}
+ .page-head p{font-size:11px;line-height:1.6}
+ .head-actions{margin-top:12px}
+ .card{padding:15px;border-radius:15px}
+ .grid.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .kpi{min-height:106px;padding:13px;border-radius:14px}
+ .kpi-value{font-size:27px}
+ .fh-page-tabs{position:sticky;top:62px;z-index:30;background:#081321f2;backdrop-filter:blur(12px);padding:8px 0 10px}
+ .mobile-nav{z-index:110;border-top:1px solid #a6e66e25;background:#091523f5;backdrop-filter:blur(18px);box-shadow:0 -10px 35px #0004}
+}
