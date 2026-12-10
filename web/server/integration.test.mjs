@@ -73,6 +73,8 @@ try{
   const styleResponse=await fetch(origin+'/command-center.css');
   assert.equal(styleResponse.status,200,'Command Center stylesheet must be served');
   assert.ok((await styleResponse.text()).includes('.radar-hero'),'Command Center stylesheet must include FantaRadar styles');
+  const styleSource=await styleResponse.text();
+  assert.ok(styleSource.includes('.player-portrait')&&styleSource.includes('.legend-mission-state'),'Styles must include player portrait and Legends challenge polish');
   const health=await ok('/api/health');
   assert.equal(health.database,'connected');
   const marketColumns=await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='transactions' AND column_name IN ('purchase_price_at_sale','profit')");
