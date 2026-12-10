@@ -335,6 +335,18 @@ async function ensureSubscriptionTables(){
     ON CONFLICT(plan_code,feature_code) DO NOTHING`);
   // One-time repair of confirmed Fantafulcho roles and roster ownership.
   await pool.query('CREATE TABLE IF NOT EXISTS fantahub.app_migrations(name text PRIMARY KEY,applied_at timestamptz NOT NULL DEFAULT now())');
+  const photoRetryMigration=await pool.connect();
+  try{
+    await photoRetryMigration.query('BEGIN');
+    await photoRetryMigration.query("SELECT pg_advisory_xact_lock(hashtext('fantahub_commons_photo_retry_v2'))");
+    const applied=await photoRetryMigration.query("SELECT 1 FROM fantahub.app_migrations WHERE name='commons_photo_retry_v2'");
+    if(!applied.rowCount){
+      await photoRetryMigration.query('UPDATE fantahub.roster_entries SET photo_attempts=0 WHERE photo_url IS NULL');
+      await photoRetryMigration.query("INSERT INTO fantahub.app_migrations(name) VALUES('commons_photo_retry_v2')");
+    }
+    await photoRetryMigration.query('COMMIT');
+  }catch(error){await photoRetryMigration.query('ROLLBACK');throw error;}
+  finally{photoRetryMigration.release();}
   const rosterMigration=await pool.connect();
   try{
     await rosterMigration.query('BEGIN');
