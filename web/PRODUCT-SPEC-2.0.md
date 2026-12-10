@@ -59,13 +59,13 @@ Una funzione è completa solo quando esiste UI, API autorizzata, persistenza cor
 - Nuovo modulo Legends Manager separato dal fantacalcio reale: non legge né modifica rose, crediti, risultati o classifiche Leghe.it.
 - Mondo Legends persistente con club, valuta virtuale, 400 calciatori originali, rosa iniziale, mercato condiviso, acquisti e cessioni.
 - Ciclo manageriale giocabile: allenamento quotidiano, tattiche, partite, infortuni, cure, accademia giovani, staff con bonus, potenziamento strutture.
-- Multiplayer asincrono: sfide tra account, accettazione/rifiuto, risultati registrati per entrambi i manager e classifica.
+- Multiplayer asincrono: sfide dirette tra account e accoppiamento automatico dei manager nella stessa divisione e giornata; il risultato viene registrato per entrambi anche se uno è offline.
 - Carriera con stagioni da 36 partite, riepilogo storico e promozione/retrocessione basata sui punti stagionali.
 - Test di integrazione per creazione mondo senza lega fantacalcio, mercato, allenamento, partite, tattiche, infortuni, accademia, staff, sfide tra due account e chiusura stagione.
 - Controllo sintattico del frontend e verifica che CSS e script siano effettivamente serviti dal backend.
 
 ### Ancora da completare prima della pubblicazione
-- Legends: calendario condiviso completo, generazione automatica delle giornate tra manager, coppe e supercoppe, classifiche di divisione condivise, simulazione delle partite degli utenti offline, scouting progressivo e sviluppo avanzato dei giovani.
+- Legends: calendario round-robin condiviso con finestre/recuperi, coppe e supercoppe, scouting progressivo e sviluppo avanzato dei giovani. L'accoppiamento automatico attuale copre i manager della stessa divisione che arrivano alla stessa giornata, non ancora un tabellone completo di stagione.
 - Legends: contratti e costi ricorrenti dello staff, livelli/effetti completi di tutte le strutture, bilanciamento economico e test multiplayer su più account nel tempo.
 - FantaHub: revisione visuale e funzionale di tutte le schermate su Android e desktop; verifica di ogni pulsante e di tutti gli stati vuoti/errore/caricamento.
 - FantaHub: collaudo con esportazioni reali di più leghe Leghe.it e verifica delle fonti/aggiornamenti mostrati nelle singole schermate.
