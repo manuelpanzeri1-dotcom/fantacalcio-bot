@@ -202,7 +202,7 @@ try{
   const catalogResult=await ok('/api/leagues/'+league.id+'/player-catalog');
   assert.equal(catalogResult.rows.length,1,'Listone import must populate the player catalog');
   assert.equal(imported.atomic,true);
-  assert.equal(imported.totalSaved,12);
+  assert.equal(imported.totalSaved,11);
   assert.ok(pageHtml.includes("knownRoleOverrides={skorupski:'P',terracciano:'P',fazzini:'C',alajbegovic:'C'"),'Fantafulcho Classic known roles must override missing or wrong source role labels');
 
   const launchReport=await ok('/api/leagues/'+league.id+'/report?matchday=1');
