@@ -99,7 +99,7 @@ try{
   assert.ok(pageHtml.includes('lm-roster-grid')&&pageHtml.includes('lm-market-grid')&&pageHtml.includes('data-lm-buy'),'Legends must expose its own virtual squad and transfer market');
   assert.ok(pageHtml.includes('CAMPIONATO')&&pageHtml.includes('INTELLIGENCE'),'Desktop navigation must have the original Matchday Club sections');
   assert.ok(pageHtml.includes('Studio avversario')&&pageHtml.includes('Rosa avversaria'),'Opponent study must show the opponent player roster');
-  assert.ok(pageHtml.includes('Legends Manager')&&pageHtml.includes('legends/game')&&pageHtml.includes('fh-facility-grid'),'Legends must be a persistent manager game');
+  assert.ok(pageHtml.includes('Legends Manager')&&pageHtml.includes('/api/legends/world')&&pageHtml.includes('lm-facility-grid'),'Legends must be a persistent independent manager game');
   assert.ok(pageHtml.includes('Scontri tra manager')&&pageHtml.includes('EVENTO IN ARRIVO')&&pageHtml.includes('non è ancora attiva'),'User-versus-user manager matches must be advertised as a future event, not an active feature');
   assert.ok(pageHtml.includes('fh-report-section')&&pageHtml.includes('result.sections'),'Premium reports must render detailed sections');
   assert.ok(pageHtml.includes('id="fantahub-design-system-v3"')&&pageHtml.includes('--fh-ink:#f4f7fc'),'Frontend must load one unified high-contrast design system');
@@ -108,8 +108,8 @@ try{
   assert.ok(pageHtml.includes('#page-content .team-brand-info>strong'),'Team identity labels must have explicit high-contrast styling');
   assert.ok(pageHtml.includes('.roster-player-main strong')&&pageHtml.includes('.calendar-round-head :is(h2,strong,span)'),'Roster and match-center labels must have explicit high-contrast styling');
   assert.ok(pageHtml.includes('id="fantahub-design-system-v3"'),'The single final palette must load after the retained component styles');
-  assert.ok(pageHtml.includes('id="fantahub-legends-portraits"')&&pageHtml.includes('legend-face'),'Legends must use distinct, readable participant portraits and responsive card polish');
-  assert.ok(pageHtml.includes('data-game-action="train"')&&pageHtml.includes('data-game-action="scout"')&&pageHtml.includes('fh-facility-grid'),'Legends must expose manager actions, scouting and club upgrades');
+  assert.ok(pageHtml.includes('lm-player-role')&&pageHtml.includes('lm-player-rating'),'Legends must render clear role and player ratings in its virtual roster');
+  assert.ok(pageHtml.includes('id="lm-train"')&&pageHtml.includes('id="lm-match"')&&pageHtml.includes('data-lm-upgrade'),'Legends must expose training, matches and club upgrades');
   assert.ok(pageHtml.includes('id="fantahub-my-season"')&&pageHtml.includes('my-season-grid'),'Dashboard must prioritize personal match statistics');
   assert.ok(pageHtml.includes('VITTORIE PERSONALI')&&pageHtml.includes('PERCENTUALE VITTORIE')&&pageHtml.includes('GOL FATTI'),'Dashboard KPI cards must show the signed-in team performance, not league totals');
   assert.ok(pageHtml.includes('#page-content select option'),'Native dropdown options must use readable dark contrast');
