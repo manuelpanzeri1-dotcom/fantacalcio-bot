@@ -112,6 +112,18 @@ async function ensureDataSchema(){
     club text NOT NULL DEFAULT '', quotation numeric(10,2), fvm numeric(10,2), updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE(league_id,season,player_name)
   )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.player_availability (
+    league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
+    player_name text NOT NULL,
+    status text NOT NULL CHECK(status IN ('available','injured','suspended','red_card','doubtful')),
+    reason text NOT NULL DEFAULT '',
+    source text NOT NULL DEFAULT '',
+    checked_at timestamptz NOT NULL DEFAULT now(),
+    expires_at timestamptz,
+    updated_by uuid REFERENCES fantahub.users(id) ON DELETE SET NULL,
+    PRIMARY KEY(league_id,player_name)
+  )`);
+  await pool.query('CREATE INDEX IF NOT EXISTS player_availability_expiry_idx ON fantahub.player_availability(league_id,expires_at)');
   await pool.query('ALTER TABLE fantahub.imports DROP CONSTRAINT IF EXISTS imports_kind_check');
   await pool.query(`ALTER TABLE fantahub.imports ADD CONSTRAINT imports_kind_check CHECK(kind IN ('rosters','standings','calendar','results','mixed','listone'))`);
 
@@ -1183,11 +1195,37 @@ async function route(req, res) {
     return send(res,200,{ok:true,checked:selected.rowCount,updated,notFound,failed,remaining:remaining.rows[0].count,
       message:'Ricerca completata. I giocatori senza foto possono essere riprovati fino a tre volte; le immagini vengono salvate solo con licenza libera verificata.'});
   }
+  const playerAvailability=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/player-availability$/i);
+  if(playerAvailability&&req.method==='GET'){
+    const leagueId=playerAvailability[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    const result=await pool.query(`SELECT player_name,status,reason,source,checked_at,expires_at,
+      (expires_at IS NOT NULL AND expires_at<=now()) AS expired
+      FROM fantahub.player_availability WHERE league_id=$1 ORDER BY player_name`,[leagueId]);
+    return send(res,200,{rows:result.rows});
+  }
+  if(playerAvailability&&req.method==='PUT'){
+    const leagueId=playerAvailability[1],member=await pool.query("SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2",[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    if(!['owner','admin'].includes(member.rows[0].role))return send(res,403,{error:'Solo il proprietario o un amministratore può aggiornare le disponibilità.'});
+    const playerName=String(body.playerName||'').trim(),status=String(body.status||''),reason=String(body.reason||'').trim().slice(0,240),source=String(body.source||'').trim().slice(0,240),expiresAt=body.expiresAt?new Date(body.expiresAt):null;
+    if(!playerName||playerName.length>100||!['available','injured','suspended','red_card','doubtful'].includes(status))return send(res,400,{error:'Calciatore o stato non valido.'});
+    if(expiresAt&&Number.isNaN(expiresAt.getTime()))return send(res,400,{error:'Data di fine non valida.'});
+    if(status!=='available'&&!source)return send(res,400,{error:'Indica la fonte della verifica prima di segnare un calciatore come indisponibile.'});
+    const roster=await pool.query(`SELECT 1 FROM fantahub.roster_entries re JOIN fantahub.teams t ON t.id=re.team_id
+      WHERE t.league_id=$1 AND lower(trim(re.player_name))=lower(trim($2)) LIMIT 1`,[leagueId,playerName]);
+    if(!roster.rowCount)return send(res,400,{error:'Il calciatore non risulta in nessuna rosa della lega.'});
+    const saved=await pool.query(`INSERT INTO fantahub.player_availability(league_id,player_name,status,reason,source,checked_at,expires_at,updated_by)
+      VALUES($1,$2,$3,$4,$5,now(),$6,$7)
+      ON CONFLICT(league_id,player_name) DO UPDATE SET status=EXCLUDED.status,reason=EXCLUDED.reason,source=EXCLUDED.source,checked_at=now(),expires_at=EXCLUDED.expires_at,updated_by=EXCLUDED.updated_by
+      RETURNING player_name,status,reason,source,checked_at,expires_at`,[leagueId,playerName,status,reason,source,expiresAt,user.id]);
+    return send(res,200,{ok:true,availability:saved.rows[0]});
+  }
   const playerCatalog=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/player-catalog$/i);
   if(playerCatalog&&req.method==='GET'){
     const leagueId=playerCatalog[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
-    const result=await pool.query('SELECT player_name,role,club,quotation,fvm,season,updated_at FROM fantahub.player_catalog WHERE league_id=$1 ORDER BY role,player_name',[leagueId]);
+    const result=await pool.query('SELECT pc.player_name,pc.role,pc.club,pc.quotation,pc.fvm,pc.season,pc.updated_at FROM fantahub.player_catalog pc JOIN fantahub.leagues l ON l.id=pc.league_id AND l.season=pc.season WHERE pc.league_id=$1 ORDER BY pc.role,pc.player_name',[leagueId]);
     return send(res,200,{rows:result.rows});
   }
   const allRosters=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/rosters$/i);
@@ -1443,12 +1481,12 @@ async function route(req, res) {
     if(!team.rowCount)return send(res,400,{error:'Seleziona una squadra valida.'});
     const allowed=['3-4-3','3-5-2','4-3-3','4-4-2','4-5-1','5-3-2','5-4-1'],requested=String(url.searchParams.get('formation')||'auto');
     if(requested!=='auto'&&!allowed.includes(requested))return send(res,400,{error:'Modulo non valido.'});
-    const rr=await pool.query(`SELECT re.id,re.player_name,re.role,re.purchase_price,re.photo_url,pc.quotation,pc.fvm FROM fantahub.roster_entries re JOIN fantahub.teams owner ON owner.id=re.team_id LEFT JOIN fantahub.teams loan ON loan.id=re.loan_to_team_id AND loan.league_id=$1 LEFT JOIN fantahub.player_catalog pc ON pc.league_id=$1 AND lower(pc.player_name)=lower(re.player_name) WHERE owner.league_id=$1 AND (owner.id=$2 OR loan.id=$2) AND NOT(owner.id<>$2 AND EXISTS(SELECT 1 FROM fantahub.roster_entries d WHERE d.team_id=$2 AND lower(d.player_name)=lower(re.player_name))) ORDER BY re.player_name`,[leagueId,teamId]);
-    const players=rr.rows.map(p=>({...p,score:p.fvm!=null?Number(p.fvm)*100:p.quotation!=null?Number(p.quotation)*10:Number(p.purchase_price||0),score_source:p.fvm!=null?'FVM listone':p.quotation!=null?'Quotazione listone':'Prezzo d’asta'}));
-    const forms=requested==='auto'?allowed:[requested],chosen=forms.map(formation=>{const [d,c,a]=formation.split('-').map(Number),n={P:0,D:0,C:0,A:0};players.forEach(p=>n[p.role]++);const missing=Math.max(0,1-n.P)+Math.max(0,d-n.D)+Math.max(0,c-n.C)+Math.max(0,a-n.A),slots=[['P',1],['D',d],['C',c],['A',a]],bestScore=slots.reduce((sum,[role,count])=>sum+players.filter(p=>p.role===role).sort((x,y)=>y.score-x.score||x.player_name.localeCompare(y.player_name)).slice(0,count).reduce((n,p)=>n+Number(p.score||0),0),0);return{formation,score:missing*100000-bestScore};}).sort((a,b)=>a.score-b.score||allowed.indexOf(a.formation)-allowed.indexOf(b.formation))[0];
+    const rr=await pool.query(`SELECT re.id,re.player_name,re.role,re.purchase_price,re.photo_url,pc.quotation,pc.fvm,pa.status AS availability_status,pa.reason AS availability_reason,pa.source AS availability_source,pa.checked_at AS availability_checked_at FROM fantahub.roster_entries re JOIN fantahub.teams owner ON owner.id=re.team_id LEFT JOIN fantahub.teams loan ON loan.id=re.loan_to_team_id AND loan.league_id=$1 LEFT JOIN fantahub.player_catalog pc ON pc.league_id=$1 AND pc.season=(SELECT season FROM fantahub.leagues WHERE id=$1) AND lower(trim(pc.player_name))=lower(trim(re.player_name)) LEFT JOIN fantahub.player_availability pa ON pa.league_id=$1 AND lower(trim(pa.player_name))=lower(trim(re.player_name)) AND (pa.expires_at IS NULL OR pa.expires_at>now()) WHERE owner.league_id=$1 AND (owner.id=$2 OR loan.id=$2) AND NOT(owner.id<>$2 AND EXISTS(SELECT 1 FROM fantahub.roster_entries d WHERE d.team_id=$2 AND lower(d.player_name)=lower(re.player_name))) ORDER BY re.player_name`,[leagueId,teamId]);
+    const players=rr.rows.map(p=>({...p,score:p.fvm!=null?Number(p.fvm)*100:p.quotation!=null?Number(p.quotation)*10:Number(p.purchase_price||0),score_source:p.fvm!=null?'FVM listone':p.quotation!=null?'Quotazione listone':'Prezzo d’asta'})),unavailable=players.filter(p=>['injured','suspended','red_card'].includes(p.availability_status)),doubtful=players.filter(p=>p.availability_status==='doubtful'),eligible=players.filter(p=>!['injured','suspended','red_card','doubtful'].includes(p.availability_status));
+    const forms=requested==='auto'?allowed:[requested],chosen=forms.map(formation=>{const [d,c,a]=formation.split('-').map(Number),n={P:0,D:0,C:0,A:0};eligible.forEach(p=>n[p.role]++);const missing=Math.max(0,1-n.P)+Math.max(0,d-n.D)+Math.max(0,c-n.C)+Math.max(0,a-n.A),slots=[['P',1],['D',d],['C',c],['A',a]],bestScore=slots.reduce((sum,[role,count])=>sum+eligible.filter(p=>p.role===role).sort((x,y)=>y.score-x.score||x.player_name.localeCompare(y.player_name)).slice(0,count).reduce((n,p)=>n+Number(p.score||0),0),0);return{formation,score:missing*100000-bestScore};}).sort((a,b)=>a.score-b.score||allowed.indexOf(a.formation)-allowed.indexOf(b.formation))[0];
     const [d,c,a]=chosen.formation.split('-').map(Number),starters=[],bench=[];
-    for(const [role,count] of [['P',1],['D',d],['C',c],['A',a]]){const g=players.filter(p=>p.role===role).sort((x,y)=>y.score-x.score||x.player_name.localeCompare(y.player_name));starters.push(...g.slice(0,count));bench.push(...g.slice(count));}
-    return send(res,200,{team:team.rows[0],formation:chosen.formation,complete:starters.length===11,starters,bench:bench.sort((a,b)=>b.score-a.score),available:players.length,method:'FVM listone, poi quotazione, poi prezzo d’asta. Non sono disponibili voti recenti, titolarità o infortuni individuali: non vengono inventati.'});
+    for(const [role,count] of [['P',1],['D',d],['C',c],['A',a]]){const g=eligible.filter(p=>p.role===role).sort((x,y)=>y.score-x.score||x.player_name.localeCompare(y.player_name));starters.push(...g.slice(0,count));bench.push(...g.slice(count));}
+    return send(res,200,{team:team.rows[0],formation:chosen.formation,complete:starters.length===11,starters,bench:[...bench,...doubtful].sort((a,b)=>b.score-a.score),unavailable:unavailable.map(p=>({player_name:p.player_name,status:p.availability_status,reason:p.availability_reason,source:p.availability_source,checked_at:p.availability_checked_at})),doubtful:doubtful.map(p=>({player_name:p.player_name,status:p.availability_status,reason:p.availability_reason})),available:eligible.length,method:'FVM listone della stagione attiva, poi quotazione e prezzo d’asta. I calciatori registrati come infortunati, squalificati o espulsi sono esclusi dagli undici; i dubbi restano solo in panchina. Gli stati vanno verificati e aggiornati dall’amministratore.'});
   }
   const opponentMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/opponent-study$/i);
   if(req.method==='GET'&&opponentMatch){
