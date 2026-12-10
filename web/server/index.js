@@ -1853,7 +1853,9 @@ async function route(req, res) {
         const sentChallenges=await pool.query("SELECT ch.id,ch.created_at,c.club_name,u.display_name FROM fantahub.legends_world_challenges ch JOIN fantahub.legends_world_clubs c ON c.user_id=ch.opponent_id JOIN fantahub.users u ON u.id=ch.opponent_id WHERE ch.challenger_id=$1 AND ch.status='pending' ORDER BY ch.created_at DESC LIMIT 10",[user.id]);
         const staff=await pool.query('SELECT staff_role,staff_name,level,weekly_wage,hired_at FROM fantahub.legends_world_staff WHERE user_id=$1 ORDER BY staff_role',[user.id]);
         const seasonHistory=await pool.query('SELECT season,division_before,division_after,points,wins,draws,losses,reward_coins,ended_at FROM fantahub.legends_world_season_summaries WHERE user_id=$1 ORDER BY season DESC LIMIT 5',[user.id]);
-        const p=profile.rows[0],squad=players.rows,counts={P:0,D:0,C:0,A:0};
+        const p=profile.rows[0];
+        const divisionTable=await pool.query("SELECT c.user_id,c.club_name,c.level,c.reputation,c.division,COALESCE(count(m.id),0)::int AS played,count(m.id) FILTER(WHERE m.outcome='W')::int AS wins,count(m.id) FILTER(WHERE m.outcome='D')::int AS draws,count(m.id) FILTER(WHERE m.outcome='L')::int AS losses,COALESCE(sum(CASE WHEN m.outcome='W' THEN 3 WHEN m.outcome='D' THEN 1 ELSE 0 END),0)::int AS points FROM fantahub.legends_world_clubs c JOIN fantahub.users u ON u.id=c.user_id LEFT JOIN fantahub.legends_world_matches m ON m.user_id=c.user_id AND m.season=c.season AND m.match_type='league' WHERE c.division=$1 GROUP BY c.user_id,c.club_name,c.level,c.reputation,c.division ORDER BY points DESC,wins DESC,c.reputation DESC LIMIT 20",[p.division]);
+        const squad=players.rows,counts={P:0,D:0,C:0,A:0};
         for(const x of squad)if(counts[x.role]!==undefined)counts[x.role]++;
         const power=squad.length?Math.round(squad.reduce((n,x)=>n+Number(x.overall)*Number(x.fitness)/100,0)/squad.length+Number(p.stadium_level)*1.5+Number(p.training_level)):0;
         const playedToday=await pool.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='match' AND action_day=CURRENT_DATE",[user.id]);
@@ -1861,7 +1863,7 @@ async function route(req, res) {
         const academyDoneToday=await pool.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='academy' AND action_day=CURRENT_DATE",[user.id]);
         const academyPotential=await pool.query("SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id IS NULL AND age<=21 AND potential-overall>=10");
         const injuredCount=squad.filter(x=>Number(x.injury_days)>0).length;
-        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,staff:staff.rows,seasonHistory:seasonHistory.rows,counts,power,injuredCount,academyAvailable:Number(academyPotential.rows[0].n)>0,academyDoneToday:!!academyDoneToday.rowCount,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,challenges:{incoming:incomingChallenges.rows,sent:sentChallenges.rows},universe:'fictional-independent'});
+        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,divisionTable:divisionTable.rows,staff:staff.rows,seasonHistory:seasonHistory.rows,counts,power,injuredCount,academyAvailable:Number(academyPotential.rows[0].n)>0,academyDoneToday:!!academyDoneToday.rowCount,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,challenges:{incoming:incomingChallenges.rows,sent:sentChallenges.rows},universe:'fictional-independent'});
       }
       if(req.method==='POST'){
         await client.query('BEGIN');
