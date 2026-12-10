@@ -119,7 +119,7 @@ try{
   assert.ok(pageHtml.includes('id="fantahub-my-season"')&&pageHtml.includes('my-season-grid'),'Dashboard must foreground the signed-in manager personal season statistics');
   assert.ok(pageHtml.includes('data-lm-sell')&&pageHtml.includes('data-lm-buy')&&pageHtml.includes('id="lm-match"'),'Legends must support transfers and daily match actions');
   assert.ok(pageHtml.includes('lm-facility-grid')&&pageHtml.includes('lm-activity'),'Legends must include upgradeable facilities and a persistent activity feed');
-  assert.ok(pageHtml.includes('id="lm-recover"')&&pageHtml.includes('CENTRO MEDICO')&&pageHtml.includes('lm-injury'),'Legends must show injury status and a working medical recovery action');
+  assert.ok(pageHtml.includes('id="lm-recover"')&&pageHtml.includes('id="lm-academy"')&&pageHtml.includes('ACCADEMIA')&&pageHtml.includes('CENTRO MEDICO')&&pageHtml.includes('lm-injury'),'Legends must show injury status and a working medical recovery action');
   assert.ok(pageHtml.includes('Sfide tra manager')&&pageHtml.includes('data-lm-challenge')&&pageHtml.includes('data-lm-accept'),'Legends must expose the multiplayer challenge inbox and leaderboard actions');
   assert.ok(pageHtml.includes('fantahub-design-system-v3')&&pageHtml.includes('select option'),'Native dropdown options must use the unified readable dark contrast');
   assert.ok(pageHtml.includes('/api/legends/world')&&pageHtml.includes('lm-wallet')&&pageHtml.includes('lm-activity'),'Legends must render saved independent manager resources and its activity feed');
@@ -211,6 +211,16 @@ try{
   assert.equal(Number(afterMedical.players.find(x=>x.id===injuredPlayer.id).injury_days),3,'The medical treatment must reduce the selected injury prognosis');
   const repeatedMedical=await request('/api/legends/world',{method:'POST',body:{action:'recover'}});
   assert.equal(repeatedMedical.status,409,'Medical recovery must be limited to one treatment per day');
+  const academyBefore=await ok('/api/legends/world');
+  assert.equal(academyBefore.academyAvailable,true,'The independent market must supply youth prospects');
+  const youthPromotion=await ok('/api/legends/world',{method:'POST',body:{action:'academy'}});
+  assert.ok(youthPromotion.detail.includes('Accademia'),'The youth academy must promote a virtual prospect');
+  const academyAfter=await ok('/api/legends/world');
+  assert.equal(academyAfter.players.length,19,'Promoting a youth must add a player to the club');
+  assert.ok(academyAfter.players.some(player=>Number(player.age)<=21&&Number(player.potential)-Number(player.overall)>=10),'Academy prospects must be young players with high potential');
+  const repeatedAcademy=await request('/api/legends/world',{method:'POST',body:{action:'academy'}});
+  assert.equal(repeatedAcademy.status,409,'Youth promotion must be limited to one per day');
+
   const marketTarget=worldAfterMatch.market[0];
   await ok('/api/legends/world',{method:'POST',body:{action:'buy',playerId:marketTarget.id}});
   const worldAfterBuy=await ok('/api/legends/world');
