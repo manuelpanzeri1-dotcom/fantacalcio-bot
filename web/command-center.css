@@ -271,3 +271,11 @@ input::placeholder,textarea::placeholder{color:#8ea4ba!important;opacity:1}
 #page-content .fh-feature-hero{border-radius:24px}
 #page-content .fh-game-hero{border-radius:26px}
 @media(max-width:700px){#page-content .fh-exact-starters{grid-template-columns:minmax(0,1fr)}}
+
+.fh-opponent-player-list{display:grid;gap:6px;margin-top:12px}
+.fh-opponent-player{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:5px 9px;padding:9px 10px;border:1px solid #ffffff12;border-radius:10px;background:#0b1929}
+.fh-opponent-player>span{grid-row:1/3;display:grid;place-items:center;width:26px;height:26px;border-radius:8px;background:#233d55;color:#c7ff83;font-size:10px;font-weight:950}
+.fh-opponent-player>b{min-width:0;font-size:11px;overflow-wrap:anywhere}
+.fh-opponent-player>small{font-size:9px;color:#aabed0;overflow-wrap:anywhere}
+.fh-opponent-player>strong{grid-column:3;grid-row:1/3;color:#c7ff83;font-size:10px;white-space:nowrap}
+@media(max-width:620px){.fh-opponent-player{grid-template-columns:26px minmax(0,1fr) auto;padding:8px}.fh-opponent-player>b{font-size:10px}}
