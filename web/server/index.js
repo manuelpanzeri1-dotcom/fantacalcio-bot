@@ -1783,11 +1783,9 @@ async function route(req, res) {
         const surnames={P:['Varek','Aster','Arven','Solari','Vey'],D:['Voss','Radian','Soren','Veyra','Meros'],C:['Valis','Daven','Nareth','Orlan','Dast'],A:['Venn','Iven','Kel','Kael','Neran']};
         const seed=Object.entries(firstNames).flatMap(([role,names])=>names.flatMap((first,index)=>surnames[role].map((last,j)=>[role,first+' '+last,index*5+j])));        const marketSize=await client.query('SELECT count(*)::int AS n FROM fantahub.legends_world_players');
         if(Number(marketSize.rows[0].n)<100){
-          for(let i=0;i<seed.length;i++){
-            const [role,name,n]=seed[i],overall=54+(n%15)*2,potential=Math.min(96,overall+7+(n%5)*3),age=18+(n*3%16);
-            await client.query("INSERT INTO fantahub.legends_world_players(player_name,role,age,overall,potential,market_value,weekly_wage) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(player_name) DO NOTHING",
-              [name,role,age,overall,potential,250+(overall-50)*28,5+Math.floor((overall-50)*1.5)]);
-          }
+          const marketRows=seed.map(([role,name,n])=>{const overall=54+(n%15)*2;return{name,role,age:18+(n*3%16),overall,potential:Math.min(96,overall+7+(n%5)*3),value:250+(overall-50)*28,wage:5+Math.floor((overall-50)*1.5)};});
+          await client.query("INSERT INTO fantahub.legends_world_players(player_name,role,age,overall,potential,market_value,weekly_wage) SELECT * FROM unnest($1::text[],$2::text[],$3::int[],$4::int[],$5::int[],$6::int[],$7::int[]) ON CONFLICT(player_name) DO NOTHING",
+            [marketRows.map(x=>x.name),marketRows.map(x=>x.role),marketRows.map(x=>x.age),marketRows.map(x=>x.overall),marketRows.map(x=>x.potential),marketRows.map(x=>x.value),marketRows.map(x=>x.wage)]);
         }
         const owned=await client.query('SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id=$1',[user.id]);
         if(!Number(owned.rows[0].n)){
