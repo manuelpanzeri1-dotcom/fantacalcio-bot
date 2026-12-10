@@ -122,6 +122,7 @@ try{
   assert.ok(pageHtml.includes('id="lm-recover"')&&pageHtml.includes('id="lm-academy"')&&pageHtml.includes('ACCADEMIA')&&pageHtml.includes('CENTRO MEDICO')&&pageHtml.includes('lm-injury'),'Legends must show injury status and a working medical recovery action');
   assert.ok(pageHtml.includes('Sfide tra manager')&&pageHtml.includes('data-lm-challenge')&&pageHtml.includes('data-lm-accept'),'Legends must expose the multiplayer challenge inbox and leaderboard actions');
   assert.ok(pageHtml.includes('STAFF TECNICO')&&pageHtml.includes('data-lm-hire'),'Legends must expose recruitable staff with gameplay effects');
+  assert.ok(pageHtml.includes('Stagioni concluse')&&pageHtml.includes('seasonRows')&&pageHtml.includes('match_type===\'challenge\''),'Legends must show season history and distinguish PvP matches from league fixtures');
   assert.ok(pageHtml.includes('fantahub-design-system-v3')&&pageHtml.includes('select option'),'Native dropdown options must use the unified readable dark contrast');
   assert.ok(pageHtml.includes('/api/legends/world')&&pageHtml.includes('lm-wallet')&&pageHtml.includes('lm-activity'),'Legends must render saved independent manager resources and its activity feed');
   assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
