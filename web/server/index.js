@@ -66,8 +66,13 @@ function parseNewsRss(xml){
 }
 function classifyPlayerNews(title){
   const value=normalizePlayerText(title);
-  if(/squalificat|squalifica|turno di stop|stop disciplinare/.test(value))return 'suspended';
+  // Headlines that explicitly deny a problem must never create a negative status.
+  if(/non (e|risulta|sembra) (infortunat|squalificat|indisponibil)|nessun (infortunio|problema fisico)|allarme rientrato|falso allarme|non salta la gara|non salta il match|non sara assente|non e in dubbio/.test(value))return null;
+  if(/squalificat|squalifica|giudice sportivo|turno di stop|stop disciplinare|salta la prossima per squalifica/.test(value))return 'suspended';
   if(/espuls|cartellino rosso|red card/.test(value))return 'red_card';
+  // A verified call-up or return to full training is positive evidence, not proof from silence.
+  if(/non convocat|fuori dai convocati|non sara convocat|non figura tra i convocat/.test(value))return null;
+  if(/convocat|lista dei convocati|lista convocati|recuperat|rientra in gruppo|torna in gruppo|regolarmente in gruppo|a disposizione|pronto al rientro|rientro in campo/.test(value))return 'available';
   if(/infortun|lesione|rottura|stiramento|distorsione|operat|indisponibil|salta la gara|salta il match|out per|fuori per/.test(value))return 'injured';
   if(/in dubbio|a rischio|da valutare|lavoro differenziato|non si allena|affaticamento|problema muscolare/.test(value))return 'doubtful';
   return null;
@@ -1275,15 +1280,17 @@ async function route(req, res) {
       FROM fantahub.roster_entries re JOIN fantahub.teams t ON t.id=re.team_id
       LEFT JOIN fantahub.player_catalog pc ON pc.league_id=$1 AND pc.season=(SELECT season FROM fantahub.leagues WHERE id=$1)
         AND lower(trim(pc.player_name))=lower(trim(re.player_name))
-      WHERE t.id=$2 AND re.player_name IS NOT NULL AND trim(re.player_name)<>'' ORDER BY re.player_name LIMIT 30`,[leagueId,teamId]);
+      WHERE t.id=$2 AND re.player_name IS NOT NULL AND trim(re.player_name)<>'' ORDER BY re.player_name LIMIT 100`,[leagueId,teamId]);
     const checkedAt=new Date(),expiresAt=new Date(checkedAt.getTime()+36*60*60*1000);
     let cursor=0,signals=0;
     const worker=async()=>{
       while(cursor<roster.rows.length){
         const row=roster.rows[cursor++],name=String(row.player_name||'').trim(),tokens=normalizePlayerText(name).split(' ').filter(Boolean);
         if(!name||!tokens.length)continue;
-        const query='"'+name.replace(/"/g,'')+'" (infortunio OR infortunato OR convocati OR squalifica OR espulso OR indisponibile OR recuperato OR dubbio)';
-        const feedUrl='https://news.google.com/rss/search?q='+encodeURIComponent(query+' when:7d')+'&hl=it&gl=IT&ceid=IT:it';
+        const club=String(row.club||'').trim();
+        const playerQuery='"'+name.replace(/"/g,'')+'"'+(club?' "'+club.replace(/"/g,'')+'"':'');
+        const terms='(infortunio OR infortunato OR convocati OR convocazione OR squalifica OR espulso OR indisponibile OR recuperato OR dubbio OR rientra OR "torna in gruppo")';
+        const feedUrl='https://news.google.com/rss/search?q='+encodeURIComponent(playerQuery+' '+terms+' when:10d')+'&hl=it&gl=IT&ceid=IT:it';
         try{
           const response=await fetch(feedUrl,{headers:{'User-Agent':'Mozilla/5.0 (compatible; FantaHubNews/1.0)','Accept':'application/rss+xml, application/xml, text/xml'},signal:AbortSignal.timeout(6500)});
           if(!response.ok)continue;
@@ -1296,10 +1303,13 @@ async function route(req, res) {
             return recent&&playerMention;
           }).map(item=>({...item,status:classifyPlayerNews(item.title)})).filter(item=>item.status);
           if(!candidates.length)continue;
-          const priority={suspended:4,red_card:4,injured:3,doubtful:2};
-          candidates.sort((a,b)=>(priority[b.status]||0)-(priority[a.status]||0)||new Date(b.pubDate)-new Date(a.pubDate));
+          const priority={suspended:5,red_card:5,injured:4,doubtful:3,available:2};
+          // The newest clear report wins. Severity is only a tie-breaker, so an old injury
+          // headline cannot override a more recent official call-up or recovery report.
+          candidates.sort((a,b)=>(new Date(b.pubDate).getTime()||0)-(new Date(a.pubDate).getTime()||0)||(priority[b.status]||0)-(priority[a.status]||0));
           const evidence=candidates[0],domain=(()=>{try{return new URL(evidence.link).hostname.replace(/^www\./,'');}catch{return 'Google News';}})();
-          const source=('FantaHub News · '+domain+' · '+evidence.link).slice(0,240);
+          const publisher=String(evidence.source||domain).replace(/[<>]/g,'').slice(0,70);
+          const source=('FantaHub News · '+publisher+' · '+evidence.link).slice(0,240);
           const reason=('Segnale rilevato in una notizia recente: '+evidence.title).slice(0,240);
           const saved=await pool.query(`INSERT INTO fantahub.player_availability(league_id,player_name,status,reason,source,checked_at,expires_at,updated_by)
             VALUES($1,$2,$3,$4,$5,$6,$7,NULL)
