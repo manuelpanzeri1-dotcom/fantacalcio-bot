@@ -157,7 +157,7 @@ html[data-theme="light"] #theme-toggle{background:#fff;color:#243247;border-colo
 .lm-wallet article{display:grid;gap:7px;padding:15px 16px;border:1px solid #ffffff16;border-radius:14px;background:linear-gradient(145deg,#1c2635,#131b27)}
 .lm-wallet small{font-size:9px;font-weight:900;letter-spacing:.12em;color:#aab3c0}
 .lm-wallet strong{font-size:clamp(17px,2vw,24px);color:#fff;font-weight:950}
-.lm-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:12px 0}
+.lm-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:12px 0}
 .lm-action-card{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px;padding:16px;border:1px solid #ffffff18;border-radius:15px;background:linear-gradient(145deg,#202b39,#151d29)}
 .lm-action-card>span{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:#ff8a321c;font-size:20px}
 .lm-action-card b,.lm-action-card small{display:block}
