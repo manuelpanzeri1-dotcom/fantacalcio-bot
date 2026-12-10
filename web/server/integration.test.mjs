@@ -51,6 +51,10 @@ try{
   assert.ok(ready,'Server did not become healthy: '+lastError);
   const portraitColumns=await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='roster_entries' AND column_name=ANY($1::text[])",[['photo_url','photo_credit','photo_license','photo_source_url','photo_checked_at','photo_attempts']]);
   assert.equal(portraitColumns.rowCount,6,'Roster entries must store licensed portrait URL, author, license, source, and lookup status');
+  const availabilityTable=await db.query("SELECT 1 FROM information_schema.tables WHERE table_schema='fantahub' AND table_name='player_availability'");
+  assert.equal(availabilityTable.rowCount,1,'Player availability must be stored per league with an expiry');
+  const unsafePhoto=await fetch(origin+'/api/player-photo?url='+encodeURIComponent('https://example.com/not-a-player-photo.jpg'),{headers:{cookie}});
+  assert.equal(unsafePhoto.status,400,'The image proxy must reject non-Wikimedia hosts');
   const pageResponse=await fetch(origin+'/');
   assert.equal(pageResponse.status,200,'Frontend must load');
   const pageHtml=await pageResponse.text();
@@ -62,6 +66,7 @@ try{
   assert.ok(serverSource.includes('a-z0-9.-')&&!serverSource.includes('!/^https:\\\\/\\\\/\\\\//i.test(info.thumburl)'),'Wikimedia portrait URLs must accept normal HTTPS hosts rather than requiring a malformed triple slash');
   assert.ok(serverSource.includes('if(tokens.length<1)return null;')&&serverSource.includes('commons_photo_retry_v2'),'Single-name players must be eligible for portrait lookup and old failed attempts must be retried after the fix');
   assert.ok(pageHtml.includes('feed live affidabile')&&pageHtml.includes('Controllo obbligatorio prima della consegna')&&pageHtml.includes('fmt(p.score)'),'The lineup must disclose missing live injury/suspension data and display rounded values');
+  assert.ok(pageHtml.includes('player-availability')&&pageHtml.includes('availability-form')&&pageHtml.includes('NON SCHIERABILI'),'Lineup must provide an availability editor and clearly separate unavailable players');
   assert.ok(pageHtml.includes('Listone calciatori (CSV standard)')&&pageHtml.includes('readImportWorkbook')&&pageHtml.includes('csvDelimiter'),'Frontend must import standard CSV listone files with delimiter detection');
   assert.ok(pageHtml.includes('data-page=\"listone\"')&&pageHtml.includes('player-catalog'),'Frontend must expose the seasonal player catalog page');
   assert.ok(pageHtml.includes('data-page=\"formation\"')&&pageHtml.includes('loadRecommendedLineupPage'),'Frontend must expose named-player lineup builder');
@@ -212,13 +217,42 @@ try{
     ]},
     {kind:'calendar',rows:[1,2,3].map(matchday=>({matchday,home:'Team Alpha',away:'Team Beta',homeScore:null,awayScore:null}))},
     {kind:'results',rows:[1,2,3].map(matchday=>({matchday,home:'Team Alpha',away:'Team Beta',homeScore:75,awayScore:65}))},
-    {kind:'listone',rows:[{player:'Catalog Test Forward',role:'A',club:'Inter',quotation:31,fvm:28}]}
+    {kind:'listone',rows:[{player:'Catalog Test Forward',role:'A',club:'Inter',quotation:31,fvm:28},{player:'Obsolete Player',role:'D',club:'Roma',quotation:5,fvm:4}]}
   ]}});
   const catalogResult=await ok('/api/leagues/'+league.id+'/player-catalog');
-  assert.equal(catalogResult.rows.length,1,'Listone import must populate the player catalog');
+  assert.equal(catalogResult.rows.length,2,'Listone import must populate the current-season player catalog');
   const suggestedLineup=await ok('/api/leagues/'+league.id+'/recommended-lineup?teamId='+teamA.id);
   assert.equal(suggestedLineup.starters[0].player_name,'Player One');
   assert.equal(suggestedLineup.complete,false);
+  await db.query("INSERT INTO fantahub.player_catalog(league_id,season,player_name,role,club,quotation,fvm) VALUES($1,'2025/26','Old Season Player','A','Juventus',20,18)",[league.id]);
+  const currentSeasonCatalog=await ok('/api/leagues/'+league.id+'/player-catalog');
+  assert.equal(currentSeasonCatalog.rows.length,2,'Player catalog must never mix previous-season players into the active season');
+  await ok('/api/leagues/'+league.id+'/import/batch',{method:'POST',body:{imports:[{kind:'listone',rows:[
+    {player:'Catalog Test Forward',role:'A',club:'Inter',quotation:32,fvm:29},
+    {player:'Player One',role:'P',club:'Juventus',quotation:10,fvm:9}
+  ]}]}});
+  const refreshedCatalog=await ok('/api/leagues/'+league.id+'/player-catalog');
+  assert.equal(refreshedCatalog.rows.length,2,'A new listone must replace stale entries rather than append obsolete players');
+  assert.ok(!refreshedCatalog.rows.some(x=>x.player_name==='Obsolete Player'));
+  const refreshedRoster=await ok('/api/leagues/'+league.id+'/rosters');
+  assert.equal(refreshedRoster.rows.find(x=>x.player_name==='Player One').role,'P','The current listone role must synchronize existing roster entries');
+  const suspended=await ok('/api/leagues/'+league.id+'/player-availability',{method:'PUT',body:{playerName:'Player One',status:'suspended',reason:'Squalifica disciplinare',source:'Verifica manuale ufficiale'}});
+  assert.equal(suspended.availability.status,'suspended');
+  const blockedLineup=await ok('/api/leagues/'+league.id+'/recommended-lineup?teamId='+teamA.id);
+  assert.ok(!blockedLineup.starters.some(x=>x.player_name==='Player One'),'Suspended players must never appear in the recommended starting XI');
+  assert.equal(blockedLineup.unavailable[0].player_name,'Player One');
+  const missingSource=await request('/api/leagues/'+league.id+'/player-availability',{method:'PUT',body:{playerName:'Player One',status:'injured',reason:'Test'}}); 
+  assert.equal(missingSource.status,400,'An unavailable status must include its verification source');
+  cookie=outsiderCookie;
+  const nonAdminAvailability=await request('/api/leagues/'+league.id+'/player-availability',{method:'PUT',body:{playerName:'Player One',status:'injured',source:'Unverified'}}); 
+  assert.equal(nonAdminAvailability.status,403,'Ordinary league members cannot edit availability records');
+  cookie=ownerCookie;
+  await ok('/api/leagues/'+league.id+'/player-availability',{method:'PUT',body:{playerName:'Player One',status:'available',source:'Verifica formazione'}});
+  const clearedLineup=await ok('/api/leagues/'+league.id+'/recommended-lineup?teamId='+teamA.id);
+  assert.ok(clearedLineup.starters.some(x=>x.player_name==='Player One'),'Clearing a suspension must return the player to lineup eligibility');
+  await ok('/api/leagues/'+league.id+'/player-availability',{method:'PUT',body:{playerName:'Player One',status:'red_card',reason:'Scadenza test',source:'Test',expiresAt:'2000-01-01T00:00:00.000Z'}});
+  const expiredLineup=await ok('/api/leagues/'+league.id+'/recommended-lineup?teamId='+teamA.id);
+  assert.ok(expiredLineup.starters.some(x=>x.player_name==='Player One'),'Expired unavailability must not block a player forever');
   const opponentStudy=await ok('/api/leagues/'+league.id+'/opponent-study?teamId='+teamA.id+'&opponentId='+teamB.id);
   assert.equal(opponentStudy.opponent.name,'Team Beta');
   assert.equal(opponentStudy.teamStats.played,3);assert.equal(opponentStudy.headToHead.length,3,'Opponent study must include all direct encounters');assert.equal(opponentStudy.teamSquadDetails.total,1);assert.equal(opponentStudy.teamPlayers[0].player_name,'Player One');assert.equal(opponentStudy.opponentPlayers[0].player_name,'Player Two');
