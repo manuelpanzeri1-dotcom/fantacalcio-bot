@@ -132,12 +132,26 @@ CREATE TABLE IF NOT EXISTS fantahub.imports (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
   user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE RESTRICT,
-  kind text NOT NULL CHECK(kind IN ('rosters','standings','calendar','results','mixed')),
+  kind text NOT NULL CHECK(kind IN ('rosters','standings','calendar','results','mixed','listone')),
   checksum text,
   status text NOT NULL DEFAULT 'completed',
   row_count integer NOT NULL DEFAULT 0,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS fantahub.player_catalog (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
+  season text NOT NULL,
+  player_name text NOT NULL,
+  role text NOT NULL CHECK(role IN ('P','D','C','A')),
+  club text NOT NULL DEFAULT '',
+  quotation numeric(10,2),
+  fvm numeric(10,2),
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE(league_id,season,player_name)
+);
+
 CREATE TABLE IF NOT EXISTS fantahub.transactions (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
