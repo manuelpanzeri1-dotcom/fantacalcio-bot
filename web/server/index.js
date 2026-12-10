@@ -119,8 +119,8 @@ async function refreshLegendsForLeague(leagueId){
     const add=(teamId,result)=>{if(!resultsByTeam.has(teamId))resultsByTeam.set(teamId,[]);resultsByTeam.get(teamId).push(result);};
     for(const m of matches.rows){
       const hs=Number(m.home_score),as=Number(m.away_score);
-      add(m.home_team_id,{id:m.id,matchday:Number(m.matchday),won:hs>as,lost:hs<as,awayWin:false,opponent:m.away_team});
-      add(m.away_team_id,{id:m.id,matchday:Number(m.matchday),won:as>hs,lost:as<hs,awayWin:as>hs,opponent:m.home_team});
+      add(m.home_team_id,{id:m.id,matchday:Number(m.matchday),won:hs>as,lost:hs<as,awayWin:false,homeWin:hs>as,opponent:m.away_team});
+      add(m.away_team_id,{id:m.id,matchday:Number(m.matchday),won:as>hs,lost:as<hs,awayWin:as>hs,homeWin:false,opponent:m.home_team});
     }
     const premiumResult=await client.query("SELECT 1 FROM fantahub.subscriptions WHERE scope='league' AND league_id=$1 AND plan_code IN ('league_premium','complete_premium') AND status='active' AND (ends_at IS NULL OR ends_at>now()) LIMIT 1",[leagueId]);
     const leaguePremium=premiumResult.rowCount>0;
@@ -141,12 +141,28 @@ async function refreshLegendsForLeague(leagueId){
       const first=ordered.find(x=>x.won);
       if(first)await award(teamId,'first_win','first_win:'+teamId,40,'Prima vittoria','Prima vittoria registrata per la squadra '+(memberships.rows.find(x=>x.team_id===teamId)?.team_name||'')+'.');
       let streak=0,lastDay=null;
-      for(const result of ordered){
+      for(let index=0;index<ordered.length;index++){
+        const result=ordered[index];
         if(result.won&&lastDay!==null&&result.matchday===lastDay+1)streak++;
         else streak=result.won?1:0;
         lastDay=result.matchday;
         if(streak===3){await award(teamId,'win_streak_3','win_streak_3:'+teamId+':'+result.id,60,'Tre vittorie consecutive','Tre vittorie consecutive completate alla giornata '+result.matchday+'.');streak=0;}
+        if(result.won&&index>0&&ordered[index-1].lost&&result.matchday===ordered[index-1].matchday+1){
+          await award(teamId,'comeback_win','comeback_win:'+teamId+':'+result.id,25,'Riscatto immediato','Vittoria dopo una sconfitta nella giornata precedente. Giornata '+result.matchday+'.');
+        }
       }
+      for(let i=0;i<=ordered.length-5;i++){
+        const run=ordered.slice(i,i+5);
+        if(run[4].matchday===run[0].matchday+4&&run.every(x=>x.won)){
+          await award(teamId,'winning_run_5','winning_run_5:'+teamId,90,'Cinquina perfetta','Cinque vittorie consecutive: una striscia da leggenda.',true);
+          break;
+        }
+        if(run[4].matchday===run[0].matchday+4&&run.every(x=>!x.lost)){
+          await award(teamId,'unbeaten_five','unbeaten_five:'+teamId,50,'Muro invalicabile','Cinque giornate consecutive senza sconfitte.',true);
+          break;
+        }
+      }
+      if(ordered.filter(x=>x.homeWin).length>=3)await award(teamId,'home_wall','home_wall:'+teamId,35,'Fortezza casalinga','Tre vittorie ottenute tra le mura amiche.',true);
       if(leaguePremium||launchUsers.size){
       if(ordered.filter(x=>x.won).length>=5)await award(teamId,'five_wins','five_wins:'+teamId,30,'Cinque vittorie','Hai raggiunto cinque vittorie nella stagione.',true);
       if(ordered.some(x=>x.awayWin))await award(teamId,'away_win','away_win:'+teamId,20,'Colpo in trasferta','Hai vinto almeno una partita fuori casa.',true);
@@ -168,7 +184,17 @@ async function refreshLegendsForLeague(leagueId){
     }
     const trades=await client.query(`SELECT id,team_from_id,team_to_id,player_name FROM fantahub.transactions
       WHERE league_id=$1 AND kind='scambio' AND team_from_id IS NOT NULL AND team_to_id IS NOT NULL ORDER BY created_at,id`,[leagueId]);
-    for(const trade of trades.rows){await award(trade.team_from_id,'first_trade','first_trade:'+trade.team_from_id,15,'Primo scambio','Hai concluso uno scambio registrato con '+trade.player_name+'.',true);await award(trade.team_to_id,'first_trade','first_trade:'+trade.team_to_id,15,'Primo scambio','Hai concluso uno scambio registrato con '+trade.player_name+'.',true);}
+    const tradeCounts=new Map();
+    for(const trade of trades.rows){
+      await award(trade.team_from_id,'first_trade','first_trade:'+trade.team_from_id,15,'Primo scambio','Hai concluso uno scambio registrato con '+trade.player_name+'.',true);
+      await award(trade.team_to_id,'first_trade','first_trade:'+trade.team_to_id,15,'Primo scambio','Hai concluso uno scambio registrato con '+trade.player_name+'.',true);
+      for(const teamId of [trade.team_from_id,trade.team_to_id])tradeCounts.set(teamId,(tradeCounts.get(teamId)||0)+1);
+    }
+    for(const [teamId,count] of tradeCounts)if(count>=3)await award(teamId,'trader_3','trader_3:'+teamId,35,'Mercato sempre aperto','Hai partecipato ad almeno tre scambi registrati.',true);
+    const profits=await client.query(`SELECT team_from_id,sum(profit)::numeric AS total_profit
+      FROM fantahub.transactions WHERE league_id=$1 AND kind='plusvalenza' AND profit>0 AND team_from_id IS NOT NULL
+      GROUP BY team_from_id HAVING sum(profit)>=25`,[leagueId]);
+    for(const row of profits.rows)await award(row.team_from_id,'market_master','market_master:'+row.team_from_id,45,'Re del mercato','Hai accumulato almeno 25 crediti di plusvalenza netta positiva.',true);
     }
 
     const profits=await client.query(`SELECT DISTINCT ON (team_from_id) team_from_id,player_name,profit,id
@@ -1218,14 +1244,20 @@ async function route(req, res) {
       return send(res,200,{leaguePremium:planAccess.league,individualPremium:planAccess.individual,leaderboard:leaderboard.rows,events:events.rows,trophies:trophies.rows,profile:profile.rows[0]||null,missions:[
         {code:'first_win',title:'Prima vittoria',description:'Vinci la tua prima partita registrata.',points:40},
         {code:'win_streak_3',title:'Tre vittorie consecutive',description:'Vinci tre giornate consecutive.',points:60},
+        {code:'comeback_win',title:'Riscatto immediato',description:'Vinci dopo una sconfitta nella giornata precedente.',points:25},
         {code:'unbeaten_three',title:'Tre giornate senza sconfitte',description:'Resta imbattuto per tre giornate consecutive.',points:35,premium:true},
         {code:'five_wins',title:'Cinque vittorie',description:'Raggiungi cinque vittorie nella stagione.',points:30,premium:true},
         {code:'away_win',title:'Colpo in trasferta',description:'Vinci almeno una partita fuori casa.',points:20,premium:true},
+        {code:'home_wall',title:'Fortezza casalinga',description:'Ottieni tre vittorie in casa.',points:35,premium:true},
+        {code:'winning_run_5',title:'Cinquina perfetta',description:'Vinci cinque giornate consecutive.',points:90,premium:true},
+        {code:'unbeaten_five',title:'Muro invalicabile',description:'Resta imbattuto per cinque giornate consecutive.',points:50,premium:true},
         {code:'podium_finish',title:'Zona podio',description:'Entra nelle prime tre posizioni della classifica importata.',points:25,premium:true},
         {code:'best_attack',title:'Miglior attacco',description:'Registra il miglior numero di gol segnati.',points:20,premium:true},
         {code:'best_defense',title:'Miglior difesa',description:'Registra il minor numero di gol subiti tra le squadre con dati.',points:20,premium:true},
         {code:'first_trade',title:'Primo scambio',description:'Concludi uno scambio registrato nel mercato.',points:15,premium:true},
-        {code:'first_profit',title:'Prima plusvalenza positiva',description:'Registra una cessione con utile netto positivo.',points:20}
+        {code:'trader_3',title:'Mercato sempre aperto',description:'Partecipa ad almeno tre scambi registrati.',points:35,premium:true},
+        {code:'first_profit',title:'Prima plusvalenza positiva',description:'Registra una cessione con utile netto positivo.',points:20},
+        {code:'market_master',title:'Re del mercato',description:'Accumula almeno 25 crediti di plusvalenze positive.',points:45,premium:true}
       ]});
     }
   }
