@@ -352,3 +352,11 @@ input::placeholder,textarea::placeholder{color:#8ea4ba!important;opacity:1}
  .fh-page-tabs{position:sticky;top:62px;z-index:30;background:#081321f2;backdrop-filter:blur(12px);padding:8px 0 10px}
  .mobile-nav{z-index:110;border-top:1px solid #a6e66e25;background:#091523f5;backdrop-filter:blur(18px);box-shadow:0 -10px 35px #0004}
 }
+
+
+/* Labels and report navigation must remain readable at every viewport. */
+.fh-page-tabs{align-items:stretch;flex-wrap:wrap;overflow:visible;}
+.fh-page-tab{flex:0 1 auto;width:auto;max-width:min(100%,360px);height:auto;min-height:40px;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.35;text-align:left;}
+#page-content .fh-report-section{overflow:visible;overflow-wrap:anywhere;}
+#page-content .fh-report-section p{white-space:normal;overflow:visible;text-overflow:clip;}
+@media(max-width:700px){.fh-page-tabs{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:visible;padding-bottom:12px}.fh-page-tab{flex:0 0 auto;max-width:min(82vw,320px);}}
