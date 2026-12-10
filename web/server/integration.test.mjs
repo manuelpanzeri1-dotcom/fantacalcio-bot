@@ -123,6 +123,7 @@ try{
   assert.ok(pageHtml.includes('Sfide tra manager')&&pageHtml.includes('data-lm-challenge')&&pageHtml.includes('data-lm-accept'),'Legends must expose the multiplayer challenge inbox and leaderboard actions');
   assert.ok(pageHtml.includes('STAFF TECNICO')&&pageHtml.includes('data-lm-hire'),'Legends must expose recruitable staff with gameplay effects');
   assert.ok(pageHtml.includes('Stagioni concluse')&&pageHtml.includes('seasonRows')&&pageHtml.includes('match_type===\'challenge\''),'Legends must show season history and distinguish PvP matches from league fixtures');
+  assert.ok(pageHtml.includes('CLASSIFICA DIVISIONE')&&pageHtml.includes('divisionRows'),'Legends must show standings for the manager division');
   assert.ok(pageHtml.includes('fantahub-design-system-v3')&&pageHtml.includes('select option'),'Native dropdown options must use the unified readable dark contrast');
   assert.ok(pageHtml.includes('/api/legends/world')&&pageHtml.includes('lm-wallet')&&pageHtml.includes('lm-activity'),'Legends must render saved independent manager resources and its activity feed');
   assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
@@ -275,6 +276,7 @@ try{
   assert.ok(virtualPvPChallenge.detail.includes('Sfida inviata'),'A manager must be able to challenge another independent club');
   const sentChallengeState=await ok('/api/legends/world');
   assert.equal(sentChallengeState.challenges.sent.length,1,'Outgoing manager challenges must persist');
+  assert.ok(sentChallengeState.divisionTable.length>=2,'The division table must include both active managers before promotion');
   cookie=outsiderCookie;
   const incomingChallengeState=await ok('/api/legends/world');
   assert.equal(incomingChallengeState.challenges.incoming.length,1,'The challenged manager must receive an inbox request');
