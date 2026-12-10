@@ -2209,7 +2209,7 @@ async function route(req, res) {
   if(req.method==='POST' && joinTeam){const leagueId=joinTeam[1],teamId=String(body.teamId||'');const m=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);if(!m.rowCount)return send(res,403,{error:'Non fai parte di questa lega.'});const t=await pool.query('SELECT id FROM fantahub.teams WHERE id=$1 AND league_id=$2',[teamId,leagueId]);if(!t.rowCount)return send(res,404,{error:'Squadra non valida per questa lega.'});const c=await pool.connect();try{await c.query('BEGIN');await c.query('DELETE FROM fantahub.team_memberships tm USING fantahub.teams t WHERE tm.team_id=t.id AND t.league_id=$1 AND tm.user_id=$2',[leagueId,user.id]);await c.query('INSERT INTO fantahub.team_memberships(team_id,user_id) VALUES($1,$2)',[teamId,user.id]);await c.query('COMMIT');return send(res,200,{ok:true,team_id:teamId});}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
   return send(res,404,{error:'Endpoint non trovato.'});
 }
-const server=http.createServer((req,res)=>{route(req,res).catch(err=>{console.error('FantaHub API error',err);send(res,500,{error:'Errore interno del server.'});});});
+const server=http.createServer((req,res)=>{route(req,res).catch(err=>{console.error('FantaHub API error',err);send(res,500,{error:process.env.FANTAHUB_TEST_DATABASE_URL?String(err.message||'Errore interno del server.'):'Errore interno del server.'});});});
 async function ensureBaseSchema(){
   const schema = await readFile(new URL('./schema.sql', import.meta.url), 'utf8');
   await pool.query(schema);
