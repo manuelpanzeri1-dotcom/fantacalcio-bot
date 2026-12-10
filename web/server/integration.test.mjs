@@ -57,6 +57,10 @@ try{
   assert.ok(pageHtml.includes('/command-center.js')&&pageHtml.includes('/command-center.css'),'Frontend must include the Command Center assets');
   assert.ok(pageHtml.includes('Listone calciatori (CSV standard)')&&pageHtml.includes('readImportWorkbook')&&pageHtml.includes('csvDelimiter'),'Frontend must import standard CSV listone files with delimiter detection');
   assert.ok(pageHtml.includes('data-page=\"listone\"')&&pageHtml.includes('player-catalog'),'Frontend must expose the seasonal player catalog page');
+  assert.ok(pageHtml.includes('data-page=\"formation\"')&&pageHtml.includes('loadRecommendedLineupPage'),'Frontend must expose named-player lineup builder');
+  assert.ok(pageHtml.includes('data-page=\"opponent\"')&&pageHtml.includes('loadOpponentStudyPage'),'Frontend must expose opponent scouting');
+  assert.ok(pageHtml.includes('Legends Manager')&&pageHtml.includes('legends/game')&&pageHtml.includes('fh-facility-grid'),'Legends must be a persistent manager game');
+  assert.ok(pageHtml.includes('fh-report-section')&&pageHtml.includes('result.sections'),'Premium reports must render detailed sections');
   assert.ok(pageHtml.includes('id="fantahub-contrast-fix"'),'Frontend must load the final high-contrast theme overrides');
   assert.ok(pageHtml.includes('id="fantahub-final-polish"'),'Frontend must load the final custom-team and credit contrast layer');
   assert.ok(pageHtml.includes('contrastInk=hex=>'),'Custom team badge text must calculate a readable foreground color');
