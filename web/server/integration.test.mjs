@@ -49,6 +49,8 @@ try{
     await sleep(250);
   }
   assert.ok(ready,'Server did not become healthy: '+lastError);
+  const portraitColumns=await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='roster_entries' AND column_name=ANY($1::text[])",[['photo_url','photo_credit','photo_license','photo_source_url','photo_checked_at']]);
+  assert.equal(portraitColumns.rowCount,5,'Roster entries must store licensed portrait URL, author, license, source, and lookup status');
   const pageResponse=await fetch(origin+'/');
   assert.equal(pageResponse.status,200,'Frontend must load');
   const pageHtml=await pageResponse.text();
