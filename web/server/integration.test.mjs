@@ -82,6 +82,7 @@ try{
   assert.ok(pageHtml.includes('CAMPIONATO')&&pageHtml.includes('INTELLIGENCE'),'Desktop navigation must have the original Matchday Club sections');
   assert.ok(pageHtml.includes('Studio avversario')&&pageHtml.includes('Rosa avversaria'),'Opponent study must show the opponent player roster');
   assert.ok(pageHtml.includes('Legends Manager')&&pageHtml.includes('legends/game')&&pageHtml.includes('fh-facility-grid'),'Legends must be a persistent manager game');
+  assert.ok(pageHtml.includes('Scontri tra manager')&&pageHtml.includes('EVENTO IN ARRIVO')&&pageHtml.includes('non è ancora attiva'),'User-versus-user manager matches must be advertised as a future event, not an active feature');
   assert.ok(pageHtml.includes('fh-report-section')&&pageHtml.includes('result.sections'),'Premium reports must render detailed sections');
   assert.ok(pageHtml.includes('id="fantahub-contrast-fix"'),'Frontend must load the final high-contrast theme overrides');
   assert.ok(pageHtml.includes('id="fantahub-final-polish"'),'Frontend must load the final custom-team and credit contrast layer');
