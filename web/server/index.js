@@ -212,6 +212,66 @@ async function ensureLegendsTables(){
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_game_profiles(league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,coins integer NOT NULL DEFAULT 500 CHECK(coins>=0),reputation integer NOT NULL DEFAULT 0 CHECK(reputation>=0),level integer NOT NULL DEFAULT 1 CHECK(level>0),stadium_level integer NOT NULL DEFAULT 1 CHECK(stadium_level BETWEEN 1 AND 20),academy_level integer NOT NULL DEFAULT 1 CHECK(academy_level BETWEEN 1 AND 20),scouting_level integer NOT NULL DEFAULT 1 CHECK(scouting_level BETWEEN 1 AND 20),training_level integer NOT NULL DEFAULT 1 CHECK(training_level BETWEEN 1 AND 20),last_training date,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(league_id,user_id))`);
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_game_actions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,action_code text NOT NULL,action_day date NOT NULL DEFAULT CURRENT_DATE,coins_delta integer NOT NULL DEFAULT 0,reputation_delta integer NOT NULL DEFAULT 0,detail text NOT NULL DEFAULT '',created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(league_id,user_id,action_code,action_day))`);
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_game_scouts(league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,player_name text NOT NULL,role text NOT NULL CHECK(role IN ('P','D','C','A')),club text NOT NULL DEFAULT '',fvm numeric(10,2),discovered_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(league_id,user_id,player_name))`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_clubs(
+    user_id uuid PRIMARY KEY REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    club_name text NOT NULL DEFAULT 'Nuovo Club' CHECK(char_length(club_name) BETWEEN 2 AND 40),
+    coins integer NOT NULL DEFAULT 2500 CHECK(coins>=0),
+    reputation integer NOT NULL DEFAULT 0 CHECK(reputation>=0),
+    level integer NOT NULL DEFAULT 1 CHECK(level>0),
+    division text NOT NULL DEFAULT 'Bronze',
+    season integer NOT NULL DEFAULT 1,
+    stadium_level integer NOT NULL DEFAULT 1 CHECK(stadium_level BETWEEN 1 AND 20),
+    academy_level integer NOT NULL DEFAULT 1 CHECK(academy_level BETWEEN 1 AND 20),
+    training_level integer NOT NULL DEFAULT 1 CHECK(training_level BETWEEN 1 AND 20),
+    medical_level integer NOT NULL DEFAULT 1 CHECK(medical_level BETWEEN 1 AND 20),
+    scouting_level integer NOT NULL DEFAULT 1 CHECK(scouting_level BETWEEN 1 AND 20),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now()
+  )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_players(
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    player_name text NOT NULL,
+    role text NOT NULL CHECK(role IN ('P','D','C','A')),
+    age integer NOT NULL CHECK(age BETWEEN 16 AND 40),
+    overall integer NOT NULL CHECK(overall BETWEEN 35 AND 99),
+    potential integer NOT NULL CHECK(potential BETWEEN 35 AND 99),
+    market_value integer NOT NULL CHECK(market_value>=0),
+    weekly_wage integer NOT NULL CHECK(weekly_wage>=0),
+    fitness integer NOT NULL DEFAULT 100 CHECK(fitness BETWEEN 0 AND 100),
+    injury_days integer NOT NULL DEFAULT 0 CHECK(injury_days>=0),
+    owner_user_id uuid REFERENCES fantahub.users(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+  )`);
+  await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS legends_world_player_name_idx ON fantahub.legends_world_players(player_name)');
+  await pool.query('CREATE INDEX IF NOT EXISTS legends_world_players_owner_idx ON fantahub.legends_world_players(owner_user_id,role)');
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_matches(
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    season integer NOT NULL,
+    matchday integer NOT NULL,
+    opponent_name text NOT NULL,
+    own_power integer NOT NULL,
+    opponent_power integer NOT NULL,
+    home_score integer NOT NULL,
+    away_score integer NOT NULL,
+    outcome text NOT NULL CHECK(outcome IN ('W','D','L')),
+    coins_delta integer NOT NULL,
+    reputation_delta integer NOT NULL,
+    played_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE(user_id,season,matchday)
+  )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_actions(
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    action_code text NOT NULL,
+    action_day date NOT NULL DEFAULT CURRENT_DATE,
+    detail text NOT NULL,
+    coins_delta integer NOT NULL DEFAULT 0,
+    reputation_delta integer NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE(user_id,action_code,action_day)
+  )`);
+  await pool.query('CREATE INDEX IF NOT EXISTS legends_world_matches_user_idx ON fantahub.legends_world_matches(user_id,played_at DESC)');
 
 }
 async function refreshLegendsForLeague(leagueId){
