@@ -117,7 +117,7 @@ try{
 
   assert.ok(pageHtml.includes('id="fantahub-product-polish"')&&pageHtml.includes(':focus-visible'),'The final product layer must include accessible focus states and consistent interactions');
   assert.ok(pageHtml.includes('id="fantahub-my-season"')&&pageHtml.includes('my-season-grid'),'Dashboard must foreground the signed-in manager personal season statistics');
-  assert.ok(pageHtml.includes('data-lm-sell')&&pageHtml.includes('data-lm-buy')&&pageHtml.includes('data-lm-match'),'Legends must support transfers and daily match actions');
+  assert.ok(pageHtml.includes('data-lm-sell')&&pageHtml.includes('data-lm-buy')&&pageHtml.includes('id="lm-match"'),'Legends must support transfers and daily match actions');
   assert.ok(pageHtml.includes('lm-facility-grid')&&pageHtml.includes('lm-activity'),'Legends must include upgradeable facilities and a persistent activity feed');
   assert.ok(pageHtml.includes('fantahub-design-system-v3')&&pageHtml.includes('select option'),'Native dropdown options must use the unified readable dark contrast');
   assert.ok(pageHtml.includes('/api/legends/world')&&pageHtml.includes('lm-wallet')&&pageHtml.includes('lm-activity'),'Legends must render saved independent manager resources and its activity feed');
