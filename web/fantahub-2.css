@@ -271,3 +271,14 @@ html[data-theme="light"] .lm-season-row{border-top-color:#e8edf3}
 html[data-theme="light"] .lm-season-row strong{color:#172233}
 html[data-theme="light"] .lm-season-row small,html[data-theme="light"] .lm-season-row span{color:#59677a}
 @media(max-width:700px){.lm-season-row{grid-template-columns:minmax(0,1fr) auto;gap:6px}.lm-season-row span,.lm-season-row em{grid-column:2;justify-self:end}}
+
+.lm-calendar{margin-top:14px}
+.lm-fixture-row{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #ffffff12}
+.lm-fixture-row>span{display:grid;place-items:center;width:34px;height:30px;border-radius:8px;background:#ff8a321c;color:#ffb477;font-size:10px;font-weight:950}
+.lm-fixture-row strong{font-size:11px;color:#fff}
+.lm-fixture-row em{font-size:9px;color:#aeb8c5;font-style:normal}
+.lm-next-fixture{display:block;margin-top:7px;padding:6px 8px;border-radius:8px;background:#ff8a3214;color:#ffd0a8!important;font-size:9px!important;font-weight:850}
+html[data-theme="light"] .lm-fixture-row{border-top-color:#e8edf3}
+html[data-theme="light"] .lm-fixture-row strong{color:#172233}
+html[data-theme="light"] .lm-fixture-row em{color:#59677a}
+html[data-theme="light"] .lm-next-fixture{background:#fff0e4;color:#9c4a13!important}
