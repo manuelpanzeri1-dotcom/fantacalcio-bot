@@ -63,6 +63,7 @@ try{
   assert.ok(pageHtml.includes('id="fantahub-product-polish"')&&pageHtml.includes(':focus-visible'),'The final product layer must include accessible focus states and consistent interactions');
   assert.ok(pageHtml.includes('id="fantahub-my-season"')&&pageHtml.includes('my-season-grid'),'Dashboard must foreground the signed-in manager personal season statistics');
   assert.ok(pageHtml.includes('id="fantahub-legends-daily"')&&pageHtml.includes('tactic-build')&&pageHtml.includes('daily-checkin'),'Legends must include a daily reward and an interactive tactics activity');
+  assert.ok(pageHtml.includes('recommendedShape')&&pageHtml.includes('tactic-recommendation'),'The tactics lab must recommend a formation from the personal roster composition');
   assert.ok(pageHtml.includes('fantahub-native-select-fix')&&pageHtml.includes('select option'),'Native dropdown options must use readable dark contrast');
   assert.ok(pageHtml.includes('Hall of Legends')&&pageHtml.includes('data-legend-filter')&&pageHtml.includes('legend-podium-card'),'Legends must render the competitive career, podium, and working mission filters');
   assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
