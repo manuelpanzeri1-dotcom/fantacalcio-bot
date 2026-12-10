@@ -180,3 +180,8 @@ body{background-color:var(--fh-ink);background-image:radial-gradient(ellipse at 
 .legend-mission-icon{box-shadow:inset 0 1px 0 #ffffff20,0 5px 12px #0002}
 .legend-mission-copy small{letter-spacing:.08em}
 @media(max-width:520px){.legend-mission{gap:8px;padding:10px}.legend-mission-icon{width:34px;height:34px;flex-basis:34px}.legend-mission-state{display:none}.legend-mission-top{align-items:flex-start}.legend-xp-pill{font-size:8px;padding:3px 6px}}
+
+.player-portrait.has-photo{background:#101b2a}
+.player-portrait.has-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;z-index:1}
+.player-portrait.has-photo>span,.player-portrait.has-photo>b{z-index:2;text-shadow:0 2px 6px #000;background:#071321a8;border-radius:8px;padding:2px 4px}
+.player-portrait.has-photo>b{margin-top:22px;font-size:10px}
