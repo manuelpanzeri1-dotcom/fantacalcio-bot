@@ -199,7 +199,7 @@ try{
     {kind:'results',rows:[1,2,3].map(matchday=>({matchday,home:'Team Alpha',away:'Team Beta',homeScore:75,awayScore:65}))}
   ]}});
   assert.equal(imported.atomic,true);
-  assert.equal(imported.totalSaved,10);
+  assert.equal(imported.totalSaved,12);
   assert.ok(pageHtml.includes("knownRoleOverrides={skorupski:'P',terracciano:'P',fazzini:'C',alajbegovic:'C'"),'Fantafulcho Classic known roles must override missing or wrong source role labels');
 
   const launchReport=await ok('/api/leagues/'+league.id+'/report?matchday=1');
