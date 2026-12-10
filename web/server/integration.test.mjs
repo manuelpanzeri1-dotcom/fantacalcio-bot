@@ -117,10 +117,10 @@ try{
 
   assert.ok(pageHtml.includes('id="fantahub-product-polish"')&&pageHtml.includes(':focus-visible'),'The final product layer must include accessible focus states and consistent interactions');
   assert.ok(pageHtml.includes('id="fantahub-my-season"')&&pageHtml.includes('my-season-grid'),'Dashboard must foreground the signed-in manager personal season statistics');
-  assert.ok(pageHtml.includes('data-game-action="train"')&&pageHtml.includes('data-game-action="scout"')&&pageHtml.includes('data-game-action="challenge"')&&pageHtml.includes('fh-game-hero'),'Legends must include training, scouting and manager challenges');
-  assert.ok(pageHtml.includes('fh-facility-grid')&&pageHtml.includes('fh-scouted-list'),'Legends must include upgradeable facilities and persistent scouting discoveries');
+  assert.ok(pageHtml.includes('data-lm-sell')&&pageHtml.includes('data-lm-buy')&&pageHtml.includes('data-lm-match'),'Legends must support transfers and daily match actions');
+  assert.ok(pageHtml.includes('lm-facility-grid')&&pageHtml.includes('lm-activity'),'Legends must include upgradeable facilities and a persistent activity feed');
   assert.ok(pageHtml.includes('fantahub-design-system-v3')&&pageHtml.includes('select option'),'Native dropdown options must use the unified readable dark contrast');
-  assert.ok(pageHtml.includes('legends/game')&&pageHtml.includes('fh-game-feed')&&pageHtml.includes('fh-game-wallet'),'Legends must render saved manager resources and the career activity feed');
+  assert.ok(pageHtml.includes('/api/legends/world')&&pageHtml.includes('lm-wallet')&&pageHtml.includes('lm-activity'),'Legends must render saved independent manager resources and its activity feed');
   assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
   assert.ok(pageHtml.includes('autoLoansCount')&&pageHtml.includes('borrowers.length===1'),'Excel import must reconstruct unambiguous duplicate zero-cost loan copies');
   assert.ok(pageHtml.includes('cellStyles:true')&&pageHtml.includes('importRoleFromCell'),'Roster imports must read source role colors instead of relying only on row position');
