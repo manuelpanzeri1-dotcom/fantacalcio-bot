@@ -58,6 +58,10 @@ try{
   const pageResponse=await fetch(origin+'/');
   assert.equal(pageResponse.status,200,'Frontend must load');
   const pageHtml=await pageResponse.text();
+  const cssResponse=await fetch(origin+'/command-center.css');
+  assert.equal(cssResponse.status,200,'The main design stylesheet must load');
+  const cssText=await cssResponse.text();
+  assert.ok(cssText.includes('FantaHub Matchday Club v2')&&cssText.includes('.nav:before')&&cssText.includes('.page-head{position:relative'),'The new Matchday Club application shell must replace the old layout on desktop and mobile');
   assert.ok(pageHtml.includes('/command-center.js')&&pageHtml.includes('/command-center.css'),'Frontend must include the Command Center assets');
   assert.ok(pageHtml.includes('organizePageSections')&&pageHtml.includes('fh-page-tabs')&&pageHtml.includes('fh-page-panels'),'Long page sections must be navigable through clickable tabs');
   assert.ok(pageHtml.includes('mobile-more-menu')&&pageHtml.includes('mobile-more-toggle'),'Mobile navigation must stay compact and expose secondary pages through More');
@@ -280,7 +284,7 @@ try{
   const managerLeaderboard=await ok('/api/leagues/'+league.id+'/legends/game');
   assert.ok(managerLeaderboard.leaderboard.some(x=>x.user_id===account.user.id),'Manager ranking must persist across sessions');
   assert.equal(imported.atomic,true);
-  assert.equal(imported.totalSaved,11);
+  assert.equal(imported.totalSaved,12);
   assert.ok(pageHtml.includes("knownRoleOverrides={skorupski:'P',terracciano:'P',fazzini:'C',alajbegovic:'C'"),'Fantafulcho Classic known roles must override missing or wrong source role labels');
 
   const launchReport=await ok('/api/leagues/'+league.id+'/report?matchday=1');
