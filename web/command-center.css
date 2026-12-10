@@ -283,3 +283,16 @@ input::placeholder,textarea::placeholder{color:#8ea4ba!important;opacity:1}
 .nav-group-label{padding:13px 10px 5px;color:#71869b;font-size:8px;font-weight:950;letter-spacing:.18em}
 @media(min-width:1200px){.nav-group-label{padding-top:17px}.nav button[data-page="dashboard"]{margin-bottom:5px}}
 @media(min-width:701px) and (max-width:1199px){.nav-group-label{display:none}}
+
+
+/* Matchday Club: verified player availability controls. */
+.fh-availability-manager{margin:12px 0;padding:16px;border:1px solid #d5b66b3d;background:linear-gradient(145deg,#192c3d,#111d2c)}
+.fh-availability-manager .form-grid{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:13px}
+.fh-availability-list{display:grid;gap:7px;margin-top:10px}
+.fh-availability-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center;padding:10px 12px;border:1px solid #ffffff14;border-radius:11px;background:#091727a8;min-width:0}
+.fh-availability-row>b{font-size:12px;overflow-wrap:anywhere}
+.fh-availability-row>span{font-size:9px;font-weight:900;color:#f5d99a;text-transform:uppercase;letter-spacing:.06em}
+.fh-availability-row>small{grid-column:1/-1;color:#9eb1c5;font-size:10px;overflow-wrap:anywhere}
+.fh-availability-manager .status{grid-column:1/-1}
+.fh-player-pick small{display:block;overflow-wrap:anywhere}
+@media(max-width:620px){.fh-availability-manager .form-grid{grid-template-columns:1fr}.fh-availability-row{padding:9px}}
