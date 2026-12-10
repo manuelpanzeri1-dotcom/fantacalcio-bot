@@ -7,6 +7,12 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
     const kit = {P:"🧤",D:"🛡️",C:"⚡",A:"🎯"}[role];
     return player.photo_url ? '<div class="player-portrait role-' + role + ' has-photo"><img src="' + safeText(player.photo_url) + '" alt="Foto di ' + safeText(player.player_name) + '" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.remove(\'has-photo\');this.remove()"><span>' + kit + '</span><b>' + safeText(initials) + '</b></div>' : '<div class="player-portrait role-' + role + '" role="img" aria-label="Avatar di ' + safeText(player.player_name) + ', ' + ({P:"portiere",D:"difensore",C:"centrocampista",A:"attaccante"}[role]) + '"><span>' + kit + '</span><b>' + safeText(initials) + '</b></div>';
   }
+  function playerPhotoCredit(player) {
+    if (!player.photo_url || !player.photo_source_url) return "";
+    const credit = safeText(player.photo_credit || "Autore non indicato");
+    const license = safeText(player.photo_license || "Licenza");
+    return '<small class="player-photo-credit"><a href="' + safeText(player.photo_source_url) + '" target="_blank" rel="noopener noreferrer" title="Apri la fonte e i dettagli della licenza">© ' + credit + ' · ' + license + '</a></small>';
+  }
   function openPlayerEditor(player) {
     const ownerTeamId = player.owner_team_id || player.team_id;
     const rosterTeamId = player.team_id;
@@ -61,7 +67,7 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
           const loanLabel = player.on_loan ? 'In prestito da ' + (player.owner_team_name || 'altra squadra') : '';
           return '<article class="roster-player" data-player-row data-search="' + safeText(player.player_name + " " + (team?.name || "") + " " + (player.owner_team_name || "")) + '">' +
             playerPortrait(player) + '<div class="roster-player-main"><strong>' + safeText(player.player_name) + '</strong>' +
-            (selected === "all" ? '<small>' + safeText(team?.name || "Squadra") + (loanLabel ? ' · ' + safeText(loanLabel) : '') + '</small>' : (loanLabel ? '<small>' + safeText(loanLabel) + '</small>' : '<small>' + ({P:"PORTIERE",D:"DIFENSORE",C:"CENTROCAMPISTA",A:"ATTACCANTE"}[player.role] || "CALCIATORE") + '</small>')) + '</div>' +
+            (selected === "all" ? '<small>' + safeText(team?.name || "Squadra") + (loanLabel ? ' · ' + safeText(loanLabel) : '') + '</small>' : (loanLabel ? '<small>' + safeText(loanLabel) + '</small>' : '<small>' + ({P:"PORTIERE",D:"DIFENSORE",C:"CENTROCAMPISTA",A:"ATTACCANTE"}[player.role] || "CALCIATORE") + '</small>')) + playerPhotoCredit(player) + '</div>' +
             '<div class="roster-player-side"><span class="roster-price">' + (player.purchase_price == null ? "Prezzo n.d." : money(player.purchase_price) + " CR") + '</span>' +
             (player.on_loan ? '<span class="loan-badge">PRESTITO</span>' : '') +
             (isAdmin() ? '<button class="btn secondary small" data-edit-player="' + safeText(player.id) + '">Modifica</button>' : "") + '</div></article>';
@@ -76,7 +82,8 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
         '<div class="roster-stat"><span>Attaccanti</span><strong>' + counts.A + '</strong><small>Reparto A</small></div></div>' +
         '<section class="card roster-controls"><div class="field"><label>Squadra</label><select class="control" id="roster-team">' + teamOptions + '</select></div>' +
         '<div class="field"><label>Cerca giocatore o squadra</label><input class="control" id="roster-search" placeholder="Cerca nella lega..."></div>' +
-        '<div class="field"><label>Filtra ruolo</label><select class="control" id="roster-role"><option value="all">Tutti</option><option value="P">Portieri</option><option value="D">Difensori</option><option value="C">Centrocampisti</option><option value="A">Attaccanti</option></select></div></section>' +
+        '<div class="field"><label>Filtra ruolo</label><select class="control" id="roster-role"><option value="all">Tutti</option><option value="P">Portieri</option><option value="D">Difensori</option><option value="C">Centrocampisti</option><option value="A">Attaccanti</option></select></div>' +
+        (isAdmin() ? '<div class="roster-photo-tools"><button class="btn secondary" id="roster-photo-sync" type="button">✦ Cerca foto autorizzate</button><small id="roster-photo-status">Ricerca fino a 40 calciatori per volta. Le immagini senza licenza verificabile vengono ignorate.</small></div>' : '') + '</section>' +
         '<div class="roster-role-grid">' + (rows.length ? roleCards : '<div class="card empty"><strong>Questa rosa è vuota.</strong>Seleziona una squadra o importa le rose dalla Gestione lega.</div>') + '</div>' +
         (isAdmin() && teams.length ? '<section class="card roster-add-card"><div class="card-head"><h2>＋ Aggiungi calciatore</h2><span class="badge">Amministratori</span></div><form id="roster-add-form" class="form-grid">' +
           '<div class="field span2"><label>Squadra</label><select name="team">' + teams.map(team => '<option value="' + team.id + '">' + safeText(team.name) + '</option>').join("") + '</select></div>' +
@@ -85,6 +92,16 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
           '<div class="field"><label>Prezzo</label><input name="price" type="number" min="0" max="100000" step="1" value="0" required></div>' +
           '<div class="form-actions"><button class="btn primary">Aggiungi alla rosa</button></div><div class="status" id="roster-add-status"></div></form></section>' : "");
       q("#roster-team").onchange = () => loadRoster();
+      const photoSyncButton=q("#roster-photo-sync");
+      if(photoSyncButton)photoSyncButton.onclick=async()=>{
+        const status=q("#roster-photo-status");
+        photoSyncButton.disabled=true;photoSyncButton.textContent="Ricerca in corso…";status.textContent="Controllo le fonti e le licenze delle immagini. Può richiedere qualche secondo.";
+        try{
+          const result=await api("/api/leagues/"+selectedLeague+"/player-images/sync",methodBody("POST",{limit:40}));
+          status.textContent="Controllati "+result.checked+": "+result.updated+" foto abbinate, "+result.notFound+" senza corrispondenza, "+result.failed+" errori. Restanti da controllare: "+result.remaining+".";
+          await loadRoster();
+        }catch(error){status.textContent=error.message;photoSyncButton.disabled=false;photoSyncButton.textContent="✦ Riprova ricerca foto";}
+      };
       const applyFilters = () => {
         const query = q("#roster-search").value.toLocaleLowerCase("it"), role = q("#roster-role").value;
         qa("[data-player-row]").forEach(row => {
