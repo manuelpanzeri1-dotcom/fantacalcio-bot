@@ -360,6 +360,18 @@ async function ensureSubscriptionTables(){
     await photoRetryMigration.query('COMMIT');
   }catch(error){await photoRetryMigration.query('ROLLBACK');throw error;}
   finally{photoRetryMigration.release();}
+  const photoRetryV3=await pool.connect();
+  try{
+    await photoRetryV3.query('BEGIN');
+    await photoRetryV3.query("SELECT pg_advisory_xact_lock(hashtext('fantahub_commons_photo_retry_v3'))");
+    const applied=await photoRetryV3.query("SELECT 1 FROM fantahub.app_migrations WHERE name='commons_photo_retry_v3'");
+    if(!applied.rowCount){
+      await photoRetryV3.query('UPDATE fantahub.roster_entries SET photo_attempts=0 WHERE photo_url IS NULL');
+      await photoRetryV3.query("INSERT INTO fantahub.app_migrations(name) VALUES('commons_photo_retry_v3')");
+    }
+    await photoRetryV3.query('COMMIT');
+  }catch(error){await photoRetryV3.query('ROLLBACK');throw error;}
+  finally{photoRetryV3.release();}
   const rosterMigration=await pool.connect();
   try{
     await rosterMigration.query('BEGIN');
