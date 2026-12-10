@@ -49,7 +49,7 @@ try{
     try{const r=await fetch(origin+'/api/health');if(r.status===200){ready=true;break;}}catch{}
     await sleep(250);
   }
-  assert.ok(ready,'Server did not become healthy: '+lastError);
+  assert.ok(ready,'Server did not become healthy: '+serverError);
   const portraitColumns=await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='roster_entries' AND column_name=ANY($1::text[])",[['photo_url','photo_credit','photo_license','photo_source_url','photo_checked_at','photo_attempts']]);
   assert.equal(portraitColumns.rowCount,6,'Roster entries must store licensed portrait URL, author, license, source, and lookup status');
   const availabilityTable=await db.query("SELECT 1 FROM information_schema.tables WHERE table_schema='fantahub' AND table_name='player_availability'");
