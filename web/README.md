@@ -13,9 +13,9 @@ Piattaforma web multi-lega per gestire un campionato di fantacalcio. Il bot What
 - Mercato con acquisti, scambi, svincoli e plusvalenze; ogni operazione che modifica una rosa aggiorna anche lo storico audit. La plusvalenza registra la cessione, rimuove il calciatore dalla rosa e calcola utile/perdita confrontando incasso e prezzo d'acquisto storico, quando disponibile. Lo storico distingue incasso, costo storico e risultato netto.
 - Centro analisi con strumenti equivalenti alle funzioni statistiche del bot: classifica, rose, calendario, ultimi risultati, attacco, difesa, forma, confronto, giornata e stato della lega.
 - Gestione squadre, rinomina, stemma emoji, colori e stile maglia (tinta unita, righe verticali/orizzontali o diagonale) salvati nel database, inviti e importazione di file XLSX/XLS/CSV.
-- Legends con missioni automatiche basate su risultati, sequenze, classifica e mercato, XP, livelli, trofei e classifica personale. Missioni attive: prima vittoria, tre vittorie consecutive, tre giornate imbattute, cinque vittorie, successo in trasferta, zona podio, miglior attacco, miglior difesa, primo scambio e prima plusvalenza positiva.
+- Legends con missioni automatiche basate su risultati, sequenze, classifica e mercato, XP, livelli, trofei e classifica personale. Le sfide includono prima vittoria, riscossa dopo una sconfitta, serie di tre e cinque vittorie, imbattibilità, fortezza casalinga, podio, miglior attacco/difesa, colpi in trasferta, scambi ripetuti e traguardi di plusvalenza.
 - Analisi comparativa delle rose con conteggio per ruolo, crediti investiti e calciatori a costo zero, usando esclusivamente i dati caricati.
-- Interfaccia responsive, con navigazione ottimizzata per telefono.
+- Interfaccia responsive, con navigazione ottimizzata per telefono, ritratti illustrati originali per ogni calciatore (iniziali e reparto, senza fingere fotografie ufficiali), stati missione leggibili e micro-interazioni sulle schede.
 - Sicurezza account: verifica email e recupero password tramite Resend configurato, cambio password autenticato, cancellazione account con trasferimento della proprietà delle leghe e revoca delle sessioni.
 
 ## Dati e permessi
