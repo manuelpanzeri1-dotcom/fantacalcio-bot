@@ -10,6 +10,7 @@ const port=Number(process.env.FANTAHUB_TEST_PORT||3210);
 const origin='http://127.0.0.1:'+port;
 const db=new Pool({connectionString:databaseUrl});
 let server;
+let serverError='';
 let cookie='';
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
@@ -29,7 +30,7 @@ async function ok(path,options){
   assert.ok(result.status>=200&&result.status<300,methodError(path,result));
   return result.data;
 }
-function methodError(path,result){return path+' returned '+result.status+': '+JSON.stringify(result.data);}
+function methodError(path,result){return path+' returned '+result.status+': '+JSON.stringify(result.data)+(serverError?'\nServer log: '+serverError:'');}
 
 try{
   await db.query('DROP SCHEMA IF EXISTS fantahub CASCADE');
@@ -41,10 +42,10 @@ try{
     env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin,FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_ADMIN_EMAILS:'promo-admin@example.test',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',MAILJET_API_KEY:'',MAILJET_SECRET_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:'',API_FOOTBALL_KEY:''},
     stdio:['ignore','pipe','pipe']
   });
-  let ready=false,lastError='';
-  server.stderr.on('data',chunk=>{lastError+=chunk.toString();});
+  let ready=false;
+  server.stderr.on('data',chunk=>{serverError+=chunk.toString();});
   for(let i=0;i<80;i++){
-    if(server.exitCode!==null)throw new Error('FantaHub server exited early: '+lastError);
+    if(server.exitCode!==null)throw new Error('FantaHub server exited early: '+serverError);
     try{const r=await fetch(origin+'/api/health');if(r.status===200){ready=true;break;}}catch{}
     await sleep(250);
   }
