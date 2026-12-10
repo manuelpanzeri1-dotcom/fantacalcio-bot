@@ -564,7 +564,7 @@ input::placeholder,textarea::placeholder{color:#a89bb8!important}
   <div class="brand"><div class="brand-mark">⚽</div><span>Fanta<em>Hub</em></span></div>
   <div class="top-select"><label for="league-select">LEGA ATTIVA</label><select id="league-select" class="control"><option value="">Accedi per scegliere una lega</option></select><button class="btn primary small" id="create-league">＋</button></div>
   <nav class="nav" aria-label="Navigazione principale">
-    <button class="active" data-page="dashboard">⌂ La mia stagione</button><button data-page="rose">♟ Rose</button><button data-page="standings">🏆 Classifica</button><button data-page="calendar">▦ Calendario</button><button data-page="market">⇄ Mercato</button><button data-page="radar">✦ FantaRadar</button><button data-page="legends">✧ Legends</button><button data-page="premium">✦ Premium</button><button data-page="league">⚙ Gestione lega</button>
+    <button class="active" data-page="dashboard">⌂ La mia stagione</button><button data-page="rose">♟ Rose</button><button data-page="listone">📋 Listone</button><button data-page="standings">🏆 Classifica</button><button data-page="calendar">▦ Calendario</button><button data-page="market">⇄ Mercato</button><button data-page="radar">✦ FantaRadar</button><button data-page="legends">✧ Legends</button><button data-page="premium">✦ Premium</button><button data-page="league">⚙ Gestione lega</button>
   </nav>
   <button class="account" id="account-btn">Accedi / Registrati</button>
 </header>
@@ -574,7 +574,7 @@ input::placeholder,textarea::placeholder{color:#a89bb8!important}
 <footer class="footer">FantaHub · La tua lega, tutti i dati sotto controllo · Dati gestiti dai partecipanti e dagli amministratori</footer>
 </div>
 <nav class="mobile-nav" aria-label="Navigazione mobile">
-<button class="active" data-page="dashboard"><span>⌂</span>Io</button><button data-page="rose"><span>♟</span>Rose</button><button data-page="standings"><span>🏆</span>Classifica</button><button data-page="calendar"><span>▦</span>Calendario</button><button data-page="market"><span>⇄</span>Mercato</button><button data-page="radar"><span>✦</span>Radar</button><button data-page="legends"><span>✧</span>Legends</button><button data-page="premium"><span>✦</span>Premium</button><button data-page="league"><span>⚙</span>Lega</button>
+<button class="active" data-page="dashboard"><span>⌂</span>Io</button><button data-page="rose"><span>♟</span>Rose</button><button data-page="listone"><span>📋</span>Listone</button><button data-page="standings"><span>🏆</span>Classifica</button><button data-page="calendar"><span>▦</span>Calendario</button><button data-page="market"><span>⇄</span>Mercato</button><button data-page="radar"><span>✦</span>Radar</button><button data-page="legends"><span>✧</span>Legends</button><button data-page="premium"><span>✦</span>Premium</button><button data-page="league"><span>⚙</span>Lega</button>
 </nav>
 <div class="modal-backdrop" id="auth-modal"><section class="modal">
 <div class="modal-head"><h2 id="auth-title">Accedi a FantaHub</h2><button class="btn ghost small" id="auth-close">✕</button></div>
@@ -623,27 +623,68 @@ function importRoleFromCell(cell){
  }
  return'';
 }
+function csvDelimiter(text){
+ const lines=String(text||'').split(/\\r?\\n/).filter(line=>line.trim()).slice(0,8),candidates=[';','\\t',',','|'];
+ const count=(line,delimiter)=>{let quoted=false,total=0;for(let i=0;i<line.length;i++){if(line[i]==='"'){if(quoted&&line[i+1]==='"'){i++;continue;}quoted=!quoted;}else if(!quoted&&line[i]===delimiter)total++;}return total;};
+ return candidates.map(delimiter=>({delimiter,score:lines.reduce((sum,line)=>sum+count(line,delimiter),0)})).sort((a,b)=>b.score-a.score)[0]?.delimiter||';';
+}
+async function readImportWorkbook(file){
+ const buffer=await file.arrayBuffer();
+ if(!/\\.csv$/i.test(file.name))return XLSX.read(buffer,{type:'array',cellStyles:true});
+ let text;
+ try{text=new TextDecoder('utf-8',{fatal:true}).decode(buffer);}
+ catch{text=new TextDecoder('windows-1252').decode(buffer);}
+ text=text.replace(/^\\uFEFF/,'');
+ return XLSX.read(text,{type:'string',FS:csvDelimiter(text),raw:false});
+}
 function detectImportKind(file,workbook,override){
  if(override!=='auto')return override;
  const name=importNorm(file.name);
+ if(/listone|listino|quotazioni/.test(name))return'listone';
  if(/rose|rosa|roster/.test(name))return'rosters';
  if(/classifica|standings|ranking/.test(name))return'standings';
  if(/calendario|calendar|fixture/.test(name))return'calendar';
  if(/risultati|results|scores/.test(name))return'results';
  for(const sheetName of workbook.SheetNames){
   const matrix=XLSX.utils.sheet_to_json(workbook.Sheets[sheetName],{header:1,defval:'',blankrows:false});
-  const first=matrix.slice(0,30).flat().map(importNorm);
-  if(first.some(x=>/^\d+giornatalega$/.test(x)))return'calendar';
-  if(first.some(x=>['posizione','pos','rank'].includes(x))&&first.some(x=>['squadra','nomesquadra','team'].includes(x)))return'standings';
-  if(first.some(x=>['ruolo','role'].includes(x))&&first.some(x=>['giocatore','calciatore','player'].includes(x)))return'rosters';
-  if(matrix[0]?.some((v,i)=>String(v||'').trim()&&['costo','cost','prezzo','price','crediti'].includes(importNorm(matrix[0][i+1]))))return'rosters';
+  for(let r=0;r<Math.min(matrix.length,20);r++){
+   const header=(matrix[r]||[]).map(importNorm);
+   const hasRole=header.some(x=>['r','ruolo','role','posizione'].includes(x));
+   const hasPlayer=header.some(x=>['nome','giocatore','calciatore','player','nomegiocatore'].includes(x));
+   const hasClub=header.some(x=>['squadra','club','team','squadraattuale'].includes(x));
+   const hasQuote=header.some(x=>['qta','qti','quotazione','quotazioneattuale','prezzo','fvm','fvmm','fvmp'].includes(x));
+   if(hasRole&&hasPlayer&&hasClub&&hasQuote)return'listone';
+   if(header.some(x=>/^\\d+giornatalega$/.test(x)))return'calendar';
+   if(header.some(x=>['posizione','pos','rank'].includes(x))&&header.some(x=>['squadra','nomesquadra','team'].includes(x)))return'standings';
+   if(header.some(x=>['ruolo','role'].includes(x))&&header.some(x=>['giocatore','calciatore','player'].includes(x)))return'rosters';
+   if((matrix[r]||[]).some((v,i)=>String(v||'').trim()&&['costo','cost','prezzo','price','crediti'].includes(importNorm(matrix[r][i+1]))))return'rosters';
+  }
  }
  return'';
 }
 function parseImportWorkbook(workbook,kind){
  let rows=[],sheetUsed='',excludedZero=0,autoLoansCount=0;
  const parseNum=importNumber,norm=importNorm;
- if(kind==='rosters'){
+ if(kind==='listone'){
+  const sheets=workbook.SheetNames.map(name=>({name,matrix:XLSX.utils.sheet_to_json(workbook.Sheets[name],{header:1,defval:'',blankrows:false})}));
+  const aliases={role:['r','ruolo','role','posizione'],player:['nome','giocatore','calciatore','player','nomegiocatore'],club:['squadra','club','team','squadraattuale'],quotation:['qta','quotazione','quotazioneattuale','prezzo','qt','costo','qti'],fvm:['fvm','fvmm','fvmp','fantavalore']};
+  const find=(header,key)=>header.findIndex(value=>aliases[key].includes(norm(value)));
+  for(const sh of sheets){
+   for(let hr=0;hr<Math.min(sh.matrix.length,20);hr++){
+    const header=sh.matrix[hr]||[],ri=find(header,'role'),pi=find(header,'player'),ci=find(header,'club'),qi=find(header,'quotation'),fi=find(header,'fvm');
+    if(ri<0||pi<0||ci<0)continue;
+    const candidate=sh.matrix.slice(hr+1).map(row=>{
+     const player=String(row[pi]??'').trim(),role=importRole(row[ri]),club=String(row[ci]??'').trim();
+     return{player,role,club,quotation:qi>=0?parseNum(row[qi]):null,fvm:fi>=0?parseNum(row[fi]):null};
+    }).filter(row=>row.player&&row.player.toLowerCase()!=='totale'&&['P','D','C','A'].includes(row.role));
+    if(candidate.length){rows=candidate;sheetUsed=sh.name;break;}
+   }
+   if(rows.length)break;
+  }
+  if(!rows.length)throw new Error('CSV non riconosciuto come listone: servono colonne Ruolo/R, Nome, Squadra e, se disponibili, Qt.A o FVM.');
+  const unique=new Map();for(const row of rows)unique.set(norm(row.player),row);rows=[...unique.values()];
+  return{kind,rows,sheetUsed,excludedZero:0,loansCount:0,autoLoansCount:0};
+ }else if(kind==='rosters'){
   const rosterSheetNames=workbook.SheetNames.filter(n=>!/(prestiti|prestito|loans?)/i.test(norm(n)));
   const sheetName=workbook.SheetNames.find(n=>/(rose|rosa|roster)/i.test(norm(n))&&!/(prestiti|prestito|loans?)/i.test(norm(n)))||rosterSheetNames[0]||workbook.SheetNames[0];
   const sheet=workbook.Sheets[sheetName],raw=XLSX.utils.sheet_to_json(sheet,{defval:''}),headers=Object.keys(raw[0]||{}),find=names=>headers.find(h=>names.includes(norm(h)));
@@ -903,8 +944,21 @@ async function loadStandings(){
    statsTable(stats);
  }catch(e){pageError('Classifica',e);}
 }
+async function loadPlayerCatalog(){
+ try{
+  const data=await api('/api/leagues/'+selectedLeague+'/player-catalog'),rows=data.rows||[];
+  const roleNames={P:'Portieri',D:'Difensori',C:'Centrocampisti',A:'Attaccanti'};
+  const render=list=>$('#catalog-table').innerHTML=list.length?list.map(p=>'<tr><td><b>'+safeText(p.player_name)+'</b></td><td><span class="badge">'+roleNames[p.role]+'</span></td><td>'+safeText(p.club||'—')+'</td><td>'+(p.quotation==null?'—':fmt(p.quotation))+'</td><td>'+(p.fvm==null?'—':fmt(p.fvm))+'</td></tr>').join(''):'<tr><td colspan="5" class="muted">Nessun calciatore corrisponde alla ricerca.</td></tr>';
+  $('#page-content').innerHTML=head('ARCHIVIO CALCIATORI','Il Listone','Il database della stagione, separato dalle rose della tua lega.')+
+   '<div class="grid kpis">'+kpi('Calciatori',rows.length,'Listone caricato')+kpi('Portieri',rows.filter(x=>x.role==='P').length,'Ruolo P')+kpi('Difensori',rows.filter(x=>x.role==='D').length,'Ruolo D')+kpi('Centrocampisti e attaccanti',rows.filter(x=>x.role==='C'||x.role==='A').length,'Ruoli C + A')+'</div>'+
+   card('Cerca nel listone','<div class="field"><label>Nome, squadra o ruolo</label><input id="catalog-search" class="control" placeholder="Es. Lautaro, Inter, attaccante"></div><div class="table-wrap" style="margin-top:14px"><table class="table"><thead><tr><th>Calciatore</th><th>Ruolo</th><th>Squadra</th><th>Quotazione</th><th>FVM</th></tr></thead><tbody id="catalog-table"></tbody></table></div><p class="tiny muted" style="margin-top:12px">Listone della stagione '+safeText(rows[0]?.season||leagueInfo?.season||'attiva')+'. Per aggiornarlo, vai in Gestione lega e importa il CSV standard del listone.</p><button class="btn secondary" id="catalog-go-import">Apri Gestione lega</button>');
+  render(rows);
+  $('#catalog-search').oninput=()=>{const q=importNorm($('#catalog-search').value);render(rows.filter(p=>importNorm([p.player_name,p.club,roleNames[p.role]].join(' ')).includes(q)));};
+  $('#catalog-go-import').onclick=()=>showPage('league');
+ }catch(e){pageError('Listone',e);}
+}
 const commandPages=window.FantaHubOverrides({fetchLeagueData,teamAvatar});
- const pages={dashboard:loadDashboard,rose:commandPages.loadRoster,standings:loadStandings,calendar:commandPages.loadCalendar,radar:commandPages.loadRadarPage,market:loadMarket,analysis:loadAnalysis,league:loadLeaguePage,legends:loadLegendsPage,premium:loadPremiumPage};
+ const pages={dashboard:loadDashboard,rose:commandPages.loadRoster,listone:loadPlayerCatalog,standings:loadStandings,calendar:commandPages.loadCalendar,radar:commandPages.loadRadarPage,market:loadMarket,analysis:loadAnalysis,league:loadLeaguePage,legends:loadLegendsPage,premium:loadPremiumPage};
  await (pages[page]||loadDashboard)();
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(b){e.preventDefault();showPage(b.dataset.page);}});
@@ -1121,7 +1175,7 @@ async function loadLeaguePage(){
   membersCard+
    '<div style="margin-top:15px">'+card('👥 Squadre e partecipanti','<div class="team-list">'+(teamRows||empty('Nessuna squadra','Crea una squadra o importa il file delle rose.'))+'</div>')+'</div>'+
   (isAdmin()?'<div class="grid two" style="margin-top:15px">'+card('🔗 Invita i partecipanti','<p class="muted tiny">Crea un link da condividere. I partecipanti potranno registrarsi e collegarsi alla propria squadra.</p><button class="btn primary" id="make-invite">Crea link invito</button><div id="invite-result" class="hidden" style="margin-top:10px"><input id="invite-url" class="control" readonly><button class="btn secondary small" id="copy-invite" style="margin-top:8px">Copia link</button></div><div id="invite-status" class="status"></div>')+
-  card('⇧ Importa file Excel/CSV','<p class="muted tiny">Seleziona uno o più file. FantaHub riconosce rose, classifica, calendario e risultati, mostra un riepilogo e chiede conferma.</p><div class="field"><label>Tipo di importazione</label><select id="import-kind" class="control"><option value="auto">Riconoscimento automatico</option><option value="rosters">Solo rose</option><option value="standings">Solo classifica</option><option value="calendar">Solo calendario</option><option value="results">Solo risultati</option></select></div><button class="btn primary" id="choose-files" style="margin-top:10px">Scegli file</button><div id="import-status" class="status">Nessun file selezionato.</div>')+'</div>':'<div class="notice warn" style="margin-top:15px">Solo il proprietario o un amministratore può modificare i dati condivisi della lega.</div>')+
+  card('⇧ Importa file Excel/CSV','<p class="muted tiny">Seleziona uno o più file. FantaHub riconosce anche il listone iniziale in CSV standard, oltre a rose, classifica, calendario e risultati.</p><div class="field"><label>Tipo di importazione</label><select id="import-kind" class="control"><option value="auto">Riconoscimento automatico</option><option value="listone">Listone calciatori (CSV standard)</option><option value="rosters">Solo rose</option><option value="standings">Solo classifica</option><option value="calendar">Solo calendario</option><option value="results">Solo risultati</option></select></div><button class="btn primary" id="choose-files" style="margin-top:10px">Scegli file</button><div id="import-status" class="status">Nessun file selezionato.</div>')+'</div>':'<div class="notice warn" style="margin-top:15px">Solo il proprietario o un amministratore può modificare i dati condivisi della lega.</div>')+
   '<div style="margin-top:15px">'+card('✉️ Verifica email','<p>'+ (currentUser.email_verified_at?'<span class="badge good">Email verificata</span>':'<span class="badge">Email non verificata</span>')+'</p><p class="tiny muted">La verifica è necessaria per acquistare un piano Premium e proteggere il recupero account.</p>'+(!currentUser.email_verified_at?'<button type="button" class="btn secondary" id="send-verification">Invia email di verifica</button>':'')+'<div class="status" id="verification-status"></div>')+'</div>'+
    '<div style="margin-top:15px">'+card('⚠️ Elimina account','<p>Elimina il tuo account e le tue informazioni personali. Se sei proprietario di una lega con altri partecipanti, la proprietà passa all’amministratore o al partecipante più anziano. Le leghe senza altri membri vengono eliminate.</p><form id="account-delete-form" class="form-grid"><div class="field"><label>Password attuale</label><input name="currentPassword" type="password" autocomplete="current-password" required></div><div class="field"><label>Scrivi ELIMINA per confermare</label><input name="confirmation" required pattern="ELIMINA"></div><button class="btn danger">Elimina definitivamente il mio account</button><div class="status" id="account-delete-status"></div></form>')+card('🔐 Sicurezza account','<form id="account-password-form" class="form-grid"><div class="field"><label>Password attuale</label><input name="currentPassword" type="password" autocomplete="current-password" required></div><div class="field"><label>Nuova password</label><input name="newPassword" type="password" minlength="10" maxlength="200" autocomplete="new-password" required><span class="tiny muted">Almeno 10 caratteri. Dopo il cambio, le altre sessioni verranno chiuse.</span></div><button class="btn secondary">Aggiorna password</button><div class="status" id="account-password-status"></div></form>')+'</div>';
   $$('[data-member-save]').forEach(b=>b.onclick=async()=>{const role=document.querySelector('[data-member-role="'+b.dataset.memberSave+'"]').value;try{await api('/api/leagues/'+selectedLeague+'/members/'+b.dataset.memberSave,methodBody('PATCH',{role}));await loadLeaguePage();}catch(err){alert(err.message);}});
@@ -1168,9 +1222,9 @@ $('#files').addEventListener('change',async e=>{
  if(!isAdmin()){alert('Solo il proprietario o un amministratore può importare.');e.target.value='';return;}
  const status=$('#import-status'),override=$('#import-kind').value,prepared=[];status.textContent='Analizzo i file selezionati…';
  try{
-  for(const file of files){const wb=XLSX.read(await file.arrayBuffer(),{type:'array',cellStyles:true}),kind=detectImportKind(file,wb,override);if(!kind)throw new Error('Non riconosco il file '+file.name+'. Scegli il tipo manualmente.');prepared.push({...parseImportWorkbook(wb,kind),fileName:file.name});}
+  for(const file of files){const wb=await readImportWorkbook(file),kind=detectImportKind(file,wb,override);if(!kind)throw new Error('Non riconosco il file '+file.name+'. Scegli il tipo manualmente.');prepared.push({...parseImportWorkbook(wb,kind),fileName:file.name});}
   const kinds=prepared.map(x=>x.kind);if(new Set(kinds).size!==kinds.length)throw new Error('Hai selezionato più file dello stesso tipo.');
-  const labels={rosters:'Rose',standings:'Classifica',calendar:'Calendario',results:'Risultati'};
+  const labels={listone:'Listone giocatori',rosters:'Rose',standings:'Classifica',calendar:'Calendario',results:'Risultati'};
   const preview=prepared.map(x=>labels[x.kind]+': '+x.rows.length+' righe ('+x.fileName+')'+(x.autoLoansCount?' · '+x.autoLoansCount+' prestiti ricostruiti dai doppioni a 0 CR':'')+(x.loansCount?' · '+x.loansCount+' prestiti totali riconosciuti':'')+(x.excludedZero?' · '+x.excludedZero+' giocatori a zero esclusi':'')).join('\n');
   if(!confirm('ANTEPRIMA IMPORTAZIONE\n\n'+preview+'\n\nConfermi?')){status.textContent='Importazione annullata.';return;}
   status.textContent='Importo il pacchetto in un’unica operazione…';const batch=await api('/api/leagues/'+selectedLeague+'/import/batch',methodBody('POST',{imports:prepared.map(({kind,rows})=>({kind,rows}))}));
