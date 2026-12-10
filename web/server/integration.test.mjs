@@ -305,7 +305,7 @@ try{
   assert.ok(ownerAfterChallenge.matches.some(match=>match.opponent_name==='Nuovo Club'),'The challenging club must store the direct challenge result');
   assert.equal(ownerAfterChallenge.challenges.sent.length,0,'Completed challenges must leave the pending outbox');
   await db.query("INSERT INTO fantahub.legends_world_matches(user_id,season,match_type,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) SELECT $1,1,'league',day,'Season Test Rival',70,60,2,0,'W',0,0 FROM generate_series(3,35) AS day",[account.user.id]);
-  await db.query("UPDATE fantahub.legends_world_actions SET action_day=CURRENT_DATE-1 WHERE user_id=$1 AND action_code='match' AND action_day=CURRENT_DATE",[account.user.id]);
+  await db.query("UPDATE fantahub.legends_world_actions SET action_day=CURRENT_DATE-2 WHERE user_id=$1 AND action_code='match' AND action_day=CURRENT_DATE",[account.user.id]);
   const finalSeasonMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'possession'}});
   assert.ok(finalSeasonMatch.detail.includes('Stagione completata'),'The 36th league match must close the current season');
   const promotedWorld=await ok('/api/legends/world');
