@@ -249,3 +249,25 @@ input::placeholder,textarea::placeholder{color:#8ea4ba!important;opacity:1}
 .fh-challenge-levels button:disabled{opacity:.42;cursor:not-allowed;border-color:#53677b}
 .fh-game-action{min-width:0;overflow-wrap:anywhere}
 @media(max-width:620px){.fh-game-wallet{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* FANTAHUB MATCHDAY CLUB: original navigation rail, editorial surfaces and readable copy. */
+@media(min-width:1200px){
+ .shell{margin-left:238px;max-width:none;padding-left:clamp(22px,3vw,54px);padding-right:clamp(22px,3vw,54px)}
+ .topbar{min-height:76px;gap:18px}
+ .nav{position:fixed;z-index:90;left:18px;top:92px;bottom:18px;width:202px;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:5px;padding:13px 10px;border:1px solid #b7f27e20;border-radius:20px;background:linear-gradient(180deg,#14283cfa,#0c1726fa);box-shadow:0 20px 60px #0005;overflow-y:auto;overflow-x:hidden}
+ .nav:before{content:'IL TUO SPOGLIATOIO';display:block;padding:7px 10px 12px;color:#91a7bc;font-size:9px;font-weight:950;letter-spacing:.16em}
+ .nav button{width:100%;text-align:left;padding:12px 13px;border-radius:12px;font-size:12px}
+ .nav button.active{background:linear-gradient(110deg,#b7f27e25,#77d4ef12);border-color:#b7f27e48;color:#d9ffb5}
+ .top-select{margin-left:auto}
+}
+@media(min-width:701px) and (max-width:1199px){.nav{display:flex;flex-wrap:nowrap;overflow-x:auto}.topbar{align-items:center}}
+#page-content>*{min-width:0;max-width:100%}
+#page-content .card,#page-content .fh-scout-card,#page-content .fh-report-section,#page-content .fh-feature-hero,#page-content .fh-game-hero{min-width:0;max-width:100%}
+#page-content h1,#page-content h2,#page-content h3,#page-content p,#page-content label,#page-content small,#page-content strong,#page-content span{overflow-wrap:anywhere}
+#page-content .team-cell b,#page-content .fixture-side b,#page-content .fh-pick-name b,#page-content .fh-scouted-player b{white-space:normal;text-overflow:clip;overflow:visible}
+#page-content .fh-lineup-exact{margin:14px 0;padding:16px;border:1px solid #b7f27e2d;border-radius:18px;background:linear-gradient(145deg,#172e43,#0e1a2b)}
+#page-content .fh-exact-starters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#page-content .fh-exact-starters .fh-player-pick{min-width:0}
+#page-content .fh-feature-hero{border-radius:24px}
+#page-content .fh-game-hero{border-radius:26px}
+@media(max-width:700px){#page-content .fh-exact-starters{grid-template-columns:minmax(0,1fr)}}
