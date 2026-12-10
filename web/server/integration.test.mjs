@@ -222,7 +222,7 @@ try{
   const scoutDiscovery=await ok('/api/leagues/'+league.id+'/legends/game',{method:'POST',body:{action:'scout'}});
   assert.ok(scoutDiscovery.detail.includes('Catalog Test Forward'));
   const managerChallenge=await ok('/api/leagues/'+league.id+'/legends/game',{method:'POST',body:{action:'challenge'}});
-  assert.ok(managerChallenge.detail.includes('Sfida manageriale'),'The manager game must resolve a daily challenge using scouted players');
+  assert.ok(managerChallenge.detail.includes('Sfida manageriale'),'The manager game must resolve a daily challenge using scouted players');assert.ok(managerChallenge.detail.includes('difficoltà normal'),'The default manager challenge must use the normal difficulty');
   const managerLeaderboard=await ok('/api/leagues/'+league.id+'/legends/game');
   assert.ok(managerLeaderboard.leaderboard.some(x=>x.user_id===account.user.id),'Manager ranking must persist across sessions');
   assert.equal(imported.atomic,true);
