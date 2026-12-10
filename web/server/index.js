@@ -1868,7 +1868,7 @@ async function route(req, res) {
         await client.query("INSERT INTO fantahub.legends_world_clubs(user_id,club_name) VALUES($1,$2) ON CONFLICT(user_id) DO NOTHING",[user.id,'Nuovo Club']);
         const q=await client.query('SELECT * FROM fantahub.legends_world_clubs WHERE user_id=$1 FOR UPDATE',[user.id]),p=q.rows[0];
         const action=String(body.action||''),rep=Number(p.reputation);
-        let coinsDelta=0,repDelta=0,detail='',actionCode=action;
+        let coinsDelta=0,repDelta=0,detail='',actionCode=action,seasonDelta=0,divisionOverride=null;
         if(action==='challenge'){
           const opponentId=String(body.opponentUserId||''),tactic=String(body.tactic||'balanced'),validTactics=['balanced','attack','defence','possession','counter'];
           if(!/^[0-9a-f-]{36}$/i.test(opponentId)||opponentId===user.id){await client.query('ROLLBACK');return send(res,400,{error:'Seleziona un manager valido da sfidare.'});}
@@ -1998,7 +1998,7 @@ async function route(req, res) {
           const outcome=ownScore>awayScore?'W':ownScore===awayScore?'D':'L';
           coinsDelta=(outcome==='W'?180:outcome==='D'?110:60)+Number(p.stadium_level)*5;
           repDelta=outcome==='W'?28:outcome==='D'?15:7;
-          const previous=await client.query('SELECT count(*)::int AS n FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2',[user.id,p.season]);
+          const previous=await client.query("SELECT count(*)::int AS n FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2 AND match_type='league'",[user.id,p.season]);
           const matchday=Number(previous.rows[0].n)+1;
           await client.query('INSERT INTO fantahub.legends_world_matches(user_id,season,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',[user.id,p.season,matchday,opponentName,ownPower,opponentPower,ownScore,awayScore,outcome,coinsDelta,repDelta]);
           await client.query('UPDATE fantahub.legends_world_players SET fitness=GREATEST(45,fitness-$2),injury_days=GREATEST(0,injury_days-1) WHERE owner_user_id=$1',[user.id,staffRoles.has('fitness')?4:7]);
@@ -2007,10 +2007,18 @@ async function route(req, res) {
           const injuryChance=Math.max(0.005,0.08-(Number(p.medical_level)-1)*0.0035-(staffRoles.has('doctor')?0.02:0));
           if(injuryTarget.rowCount&&Math.random()<injuryChance){const days=Math.max(1,5-Math.floor((Number(p.medical_level)-1)/4));await client.query('UPDATE fantahub.legends_world_players SET injury_days=$2 WHERE id=$1',[injuryTarget.rows[0].id,days]);injuryNote=' Infortunio: '+injuryTarget.rows[0].player_name+' resterà indisponibile per '+days+' giorni.';}
           detail='Giornata '+matchday+': '+p.club_name+' '+ownScore+'-'+awayScore+' '+opponentName+'. Tattica: '+tactics[tactic].label+' (bonus +'+tacticalBonus+'). '+(outcome==='W'?'Vittoria':outcome==='D'?'Pareggio':'Sconfitta')+'. +'+coinsDelta+' monete e +'+repDelta+' reputazione.'+injuryNote;
+          if(matchday>=36){
+            const seasonStats=await client.query("SELECT count(*)::int AS played,count(*) FILTER(WHERE outcome='W')::int AS wins,count(*) FILTER(WHERE outcome='D')::int AS draws,count(*) FILTER(WHERE outcome='L')::int AS losses FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2 AND match_type='league'",[user.id,p.season]);
+            const wins=Number(seasonStats.rows[0].wins),draws=Number(seasonStats.rows[0].draws),losses=Number(seasonStats.rows[0].losses),points=wins*3+draws,divisions=['Bronze','Silver','Gold','Elite'],currentDivision=Math.max(0,divisions.indexOf(p.division)),nextDivision=points>=65?divisions[Math.min(3,currentDivision+1)]:points<=30?divisions[Math.max(0,currentDivision-1)]:p.division;
+            const seasonReward=300+points*5,seasonReputation=nextDivision!==p.division?100:60;
+            coinsDelta+=seasonReward;repDelta+=seasonReputation;seasonDelta=1;divisionOverride=nextDivision;
+            await client.query('INSERT INTO fantahub.legends_world_season_summaries(user_id,season,division_before,division_after,points,wins,draws,losses,reward_coins) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',[user.id,p.season,p.division,nextDivision,points,wins,draws,losses,seasonReward]);
+            detail+=' Stagione completata: '+points+' punti ('+wins+'V '+draws+'N '+losses+'P). '+(nextDivision!==p.division?'Promozione/retrocessione: '+p.division+' → '+nextDivision+'.':'Conferma in '+nextDivision+'.')+' Bonus stagione: '+seasonReward+' monete e +'+seasonReputation+' reputazione. Inizia la stagione '+(Number(p.season)+1)+'.';
+          }
           actionCode='match';
         }else{await client.query('ROLLBACK');return send(res,400,{error:'Azione Legends non riconosciuta.'});}
-        const nextCoins=Number(p.coins)+coinsDelta,nextRep=Math.max(0,rep+repDelta),nextLevel=Math.floor(nextRep/100)+1,division=nextRep>=5000?'Elite':nextRep>=2500?'Gold':nextRep>=1000?'Silver':'Bronze';
-        await client.query('UPDATE fantahub.legends_world_clubs SET coins=$2,reputation=$3,level=$4,division=$5,updated_at=now() WHERE user_id=$1',[user.id,nextCoins,nextRep,nextLevel,division]);
+        const nextCoins=Number(p.coins)+coinsDelta,nextRep=Math.max(0,rep+repDelta),nextLevel=Math.floor(nextRep/100)+1,division=divisionOverride||p.division||'Bronze';
+        await client.query('UPDATE fantahub.legends_world_clubs SET coins=$2,reputation=$3,level=$4,division=$5,season=season+$6,updated_at=now() WHERE user_id=$1',[user.id,nextCoins,nextRep,nextLevel,division,seasonDelta]);
         await client.query('INSERT INTO fantahub.legends_world_actions(user_id,action_code,detail,coins_delta,reputation_delta) VALUES($1,$2,$3,$4,$5)',[user.id,actionCode,detail,coinsDelta,repDelta]);
         await client.query('COMMIT');
         return send(res,200,{ok:true,detail,coins:nextCoins,reputation:nextRep,level:nextLevel});
