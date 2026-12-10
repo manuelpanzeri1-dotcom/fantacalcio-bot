@@ -258,3 +258,16 @@ html[data-theme="light"] .lm-staff-card{background:linear-gradient(145deg,#fff,#
 html[data-theme="light"] .lm-staff-card strong{color:#172233}
 html[data-theme="light"] .lm-staff-card small{color:#59677a}
 @media(max-width:700px){.lm-staff-grid{grid-template-columns:1fr}.lm-staff-card{grid-template-columns:32px minmax(0,1fr) auto;padding:10px}}
+
+.lm-season-history{margin-top:12px}
+.lm-season-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #ffffff12}
+.lm-season-row strong,.lm-season-row small{display:block}
+.lm-season-row strong{font-size:11px;color:#fff}
+.lm-season-row small{font-size:9px;color:#aeb8c5;margin-top:3px}
+.lm-season-row>b{font-size:14px;color:#ffb477}
+.lm-season-row span,.lm-season-row em{font-size:9px;color:#aeb8c5;font-style:normal}
+.lm-season-row em{color:#ffd0a8}
+html[data-theme="light"] .lm-season-row{border-top-color:#e8edf3}
+html[data-theme="light"] .lm-season-row strong{color:#172233}
+html[data-theme="light"] .lm-season-row small,html[data-theme="light"] .lm-season-row span{color:#59677a}
+@media(max-width:700px){.lm-season-row{grid-template-columns:minmax(0,1fr) auto;gap:6px}.lm-season-row span,.lm-season-row em{grid-column:2;justify-self:end}}
