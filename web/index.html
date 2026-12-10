@@ -624,17 +624,17 @@ function importRoleFromCell(cell){
  return'';
 }
 function csvDelimiter(text){
- const lines=String(text||'').split(/\\r?\\n/).filter(line=>line.trim()).slice(0,8),candidates=[';','\\t',',','|'];
+ const lines=String(text||'').split(/\r?\n/).filter(line=>line.trim()).slice(0,8),candidates=[';','\t',',','|'];
  const count=(line,delimiter)=>{let quoted=false,total=0;for(let i=0;i<line.length;i++){if(line[i]==='"'){if(quoted&&line[i+1]==='"'){i++;continue;}quoted=!quoted;}else if(!quoted&&line[i]===delimiter)total++;}return total;};
  return candidates.map(delimiter=>({delimiter,score:lines.reduce((sum,line)=>sum+count(line,delimiter),0)})).sort((a,b)=>b.score-a.score)[0]?.delimiter||';';
 }
 async function readImportWorkbook(file){
  const buffer=await file.arrayBuffer();
- if(!/\\.csv$/i.test(file.name))return XLSX.read(buffer,{type:'array',cellStyles:true});
+ if(!/\.csv$/i.test(file.name))return XLSX.read(buffer,{type:'array',cellStyles:true});
  let text;
  try{text=new TextDecoder('utf-8',{fatal:true}).decode(buffer);}
  catch{text=new TextDecoder('windows-1252').decode(buffer);}
- text=text.replace(/^\\uFEFF/,'');
+ text=text.replace(/^\uFEFF/,'');
  return XLSX.read(text,{type:'string',FS:csvDelimiter(text),raw:false});
 }
 function detectImportKind(file,workbook,override){
@@ -654,7 +654,7 @@ function detectImportKind(file,workbook,override){
    const hasClub=header.some(x=>['squadra','club','team','squadraattuale'].includes(x));
    const hasQuote=header.some(x=>['qta','qti','quotazione','quotazioneattuale','prezzo','fvm','fvmm','fvmp'].includes(x));
    if(hasRole&&hasPlayer&&hasClub&&hasQuote)return'listone';
-   if(header.some(x=>/^\\d+giornatalega$/.test(x)))return'calendar';
+   if(header.some(x=>/^\d+giornatalega$/.test(x)))return'calendar';
    if(header.some(x=>['posizione','pos','rank'].includes(x))&&header.some(x=>['squadra','nomesquadra','team'].includes(x)))return'standings';
    if(header.some(x=>['ruolo','role'].includes(x))&&header.some(x=>['giocatore','calciatore','player'].includes(x)))return'rosters';
    if((matrix[r]||[]).some((v,i)=>String(v||'').trim()&&['costo','cost','prezzo','price','crediti'].includes(importNorm(matrix[r][i+1]))))return'rosters';
