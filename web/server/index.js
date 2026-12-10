@@ -46,7 +46,7 @@ async function findLicensedCommonsPortrait(playerName){
     const license=cleanCommonsText(meta.LicenseShortName?.value);
     // LicenseUrl può mancare per le immagini di pubblico dominio: conta la licenza dichiarata da Commons.
     const allowed=/^(?:CC0(?:\s|$)|CC BY(?:-SA)?(?:\s|$)|Public domain(?:\s|$))/i.test(license);
-    if(!info?.thumburl||!/^https:\/\/\//i.test(info.thumburl)||!allowed||Number(info.width||0)<180||Number(info.height||0)<180)continue;
+    if(!info?.thumburl||!/^https:\/\/[a-z0-9.-]+(?::\d+)?\//i.test(info.thumburl)||!allowed||Number(info.width||0)<180||Number(info.height||0)<180)continue;
     const credit=cleanCommonsText(meta.Attribution?.value||meta.Artist?.value||meta.Credit?.value||'Autore non indicato');
     const sourceUrl='https://commons.wikimedia.org/wiki/'+encodeURIComponent(String(candidate.title).replace(/ /g,'_'));
     return {photoUrl:info.thumburl,photoCredit:credit,photoLicense:license,photoSourceUrl:sourceUrl};
