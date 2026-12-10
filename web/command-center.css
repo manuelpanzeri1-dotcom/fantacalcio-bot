@@ -217,3 +217,10 @@ input::placeholder,textarea::placeholder{color:#8ea4ba!important;opacity:1}
 .fh-scout-card,.fh-feature-hero,.fh-lineup-result{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .fh-scout-card h3,.fh-player-pick b,.fh-manager-rank span{overflow-wrap:anywhere;word-break:normal}
 @media(max-width:620px){.fh-report-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.fh-report-cover{border-radius:17px}.fh-report-section{border-radius:14px}.fh-report-section p{font-size:11px;line-height:1.8}}
+
+.fh-squad-compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.fh-squad-compare>div{display:grid;gap:7px;min-width:0;padding:14px;border:1px solid #ffffff17;border-radius:13px;background:#09172788}
+.fh-squad-compare b{font-size:12px;overflow-wrap:anywhere}
+.fh-squad-compare strong{font-size:19px;color:#c7ff83}
+.fh-squad-compare small{font-size:10px;color:#aabed0;overflow-wrap:anywhere}
+@media(max-width:560px){.fh-squad-compare{grid-template-columns:1fr}}
