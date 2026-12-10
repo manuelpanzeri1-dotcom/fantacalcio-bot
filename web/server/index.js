@@ -34,10 +34,11 @@ async function findLicensedCommonsPortrait(playerName){
     for(const candidate of data.query?.search||[])if(candidate.title)candidates.set(candidate.title,candidate);
     if(candidates.size>=35)break;
   }
+  const requiredTokens=tokens.length>2?[tokens[0],tokens[tokens.length-1]]:tokens;
   const ranked=[...candidates.values()].map(candidate=>{
-    const title=normalizePlayerText(candidate.title);
-    return {...candidate,matched:tokens.filter(token=>title.split(' ').includes(token)).length};
-  }).filter(candidate=>candidate.matched===tokens.length);
+    const title=normalizePlayerText(candidate.title),titleTokens=title.split(' ');
+    return {...candidate,matched:requiredTokens.filter(token=>titleTokens.includes(token)).length};
+  }).filter(candidate=>candidate.matched===requiredTokens.length);
   for(const candidate of ranked.slice(0,20)){
     const infoUrl=api+'?action=query&prop=imageinfo&titles='+encodeURIComponent(candidate.title)+'&iiprop=url|extmetadata|size&iiurlwidth=360&format=json';
     const response=await fetch(infoUrl,{headers,signal:AbortSignal.timeout(12000)});
