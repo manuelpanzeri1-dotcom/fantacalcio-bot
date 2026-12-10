@@ -51,3 +51,25 @@
 
 ## Definition of done
 Una funzione è completa solo quando esiste UI, API autorizzata, persistenza corretta, stati loading/empty/error, validazione, test e verifica su mobile. Screenshot o mockup non sono prova di implementazione.
+
+## Avanzamento reale del rebuild — 2026-12-10
+
+### Implementato nel branch `rebuild/fantahub-2-real-product`
+- Nuovo sistema visivo arancione, navigazione laterale desktop, navigazione mobile e selettore tema chiaro/scuro persistente.
+- Nuovo modulo Legends Manager separato dal fantacalcio reale: non legge né modifica rose, crediti, risultati o classifiche Leghe.it.
+- Mondo Legends persistente con club, valuta virtuale, 400 calciatori originali, rosa iniziale, mercato condiviso, acquisti e cessioni.
+- Ciclo manageriale giocabile: allenamento quotidiano, tattiche, partite, infortuni, cure, accademia giovani, staff con bonus, potenziamento strutture.
+- Multiplayer asincrono: sfide tra account, accettazione/rifiuto, risultati registrati per entrambi i manager e classifica.
+- Carriera con stagioni da 36 partite, riepilogo storico e promozione/retrocessione basata sui punti stagionali.
+- Test di integrazione per creazione mondo senza lega fantacalcio, mercato, allenamento, partite, tattiche, infortuni, accademia, staff, sfide tra due account e chiusura stagione.
+- Controllo sintattico del frontend e verifica che CSS e script siano effettivamente serviti dal backend.
+
+### Ancora da completare prima della pubblicazione
+- Legends: calendario condiviso completo, generazione automatica delle giornate tra manager, coppe e supercoppe, classifiche di divisione condivise, simulazione delle partite degli utenti offline, scouting progressivo e sviluppo avanzato dei giovani.
+- Legends: contratti e costi ricorrenti dello staff, livelli/effetti completi di tutte le strutture, bilanciamento economico e test multiplayer su più account nel tempo.
+- FantaHub: revisione visuale e funzionale di tutte le schermate su Android e desktop; verifica di ogni pulsante e di tutti gli stati vuoti/errore/caricamento.
+- FantaHub: collaudo con esportazioni reali di più leghe Leghe.it e verifica delle fonti/aggiornamenti mostrati nelle singole schermate.
+- Revisione finale di privacy, termini, titolare e configurazione pagamenti. Il checkout non va attivato finché i requisiti legali e del titolare non sono pronti.
+
+### Gate di rilascio
+**Non pubblicare ancora questo branch.** Il test automatico attuale è verde, ma il ciclo Legends è una prima versione giocabile e non comprende ancora tutte le competizioni e l'intero calendario multiplayer richiesti. Il deploy va fatto solo dopo il completamento dei punti rimanenti e una verifica end-to-end su preview.
