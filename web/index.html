@@ -1097,7 +1097,7 @@ function organizePageSections(page){
  const root=$('#page-content');
  if(!root||root.querySelector('.fh-page-tabs'))return;
  const sections=[...root.children].filter(node=>!node.classList.contains('page-head')&&!node.classList.contains('fh-command-hero')&&!node.classList.contains('fh-feature-hero'));
- if(sections.length<3)return;
+ if(sections.length<2)return;
  const nav=document.createElement('div');nav.className='fh-page-tabs';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Sezioni della pagina');
  const panels=document.createElement('div');panels.className='fh-page-panels';
  sections.forEach((section,index)=>{
