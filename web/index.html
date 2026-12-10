@@ -1277,7 +1277,7 @@ async function loadLegendsPage(){
   host.querySelectorAll('[data-lm-upgrade]').forEach(button=>button.onclick=()=>action({action:'upgrade',facility:button.dataset.lmUpgrade},button));
   host.querySelectorAll('[data-lm-buy]').forEach(button=>button.onclick=()=>action({action:'buy',playerId:button.dataset.lmBuy},button));
   host.querySelectorAll('[data-lm-sell]').forEach(button=>button.onclick=()=>{if(confirm('Vuoi cedere questo calciatore al mercato per il 70% del valore?'))action({action:'sell',playerId:button.dataset.lmSell},button);});
-  host.querySelectorAll('[data-lm-challenge]').forEach(button=>button.onclick=()=>action({action:'challenge',opponentUserId:button.dataset.lmChallenge,tactic:'balanced'},button));
+  host.querySelectorAll('[data-lm-challenge]').forEach(button=>button.onclick=()=>action({action:'challenge',opponentUserId:button.dataset.lmChallenge,tactic:$('#lm-tactic')?.value||'balanced'},button));
   host.querySelectorAll('[data-lm-accept]').forEach(button=>button.onclick=()=>action({action:'respond_challenge',challengeId:button.dataset.lmAccept,accept:true,tactic:$('#lm-tactic')?.value||'balanced'},button));
   host.querySelectorAll('[data-lm-decline]').forEach(button=>button.onclick=()=>action({action:'respond_challenge',challengeId:button.dataset.lmDecline,accept:false},button));
  }catch(error){pageError('Legends Manager',error);}
