@@ -3,7 +3,7 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
   const qa = selector => [...document.querySelectorAll(selector)];
   function playerPortrait(player) {
     const role = ["P","D","C","A"].includes(player.role) ? player.role : "C";
-    const initials = String(player.player_name || "?").trim().split(/\\s+/).slice(0,2).map(part => part[0] || "").join("").toUpperCase() || "?";
+    const initials = String(player.player_name || "?").trim().split(/\s+/).slice(0,2).map(part => part[0] || "").join("").toUpperCase() || "?";
     const kit = {P:"🧤",D:"🛡️",C:"⚡",A:"🎯"}[role];
     return '<div class="player-portrait role-' + role + '" role="img" aria-label="Illustrazione giocatore ' + safeText(player.player_name) + ', ' + ({P:"portiere",D:"difensore",C:"centrocampista",A:"attaccante"}[role]) + '"><span>' + kit + '</span><b>' + safeText(initials) + '</b></div>';
   }
