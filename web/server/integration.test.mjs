@@ -120,6 +120,7 @@ try{
   assert.ok(pageHtml.includes('data-lm-sell')&&pageHtml.includes('data-lm-buy')&&pageHtml.includes('id="lm-match"'),'Legends must support transfers and daily match actions');
   assert.ok(pageHtml.includes('lm-facility-grid')&&pageHtml.includes('lm-activity'),'Legends must include upgradeable facilities and a persistent activity feed');
   assert.ok(pageHtml.includes('id="lm-recover"')&&pageHtml.includes('CENTRO MEDICO')&&pageHtml.includes('lm-injury'),'Legends must show injury status and a working medical recovery action');
+  assert.ok(pageHtml.includes('Sfide tra manager')&&pageHtml.includes('data-lm-challenge')&&pageHtml.includes('data-lm-accept'),'Legends must expose the multiplayer challenge inbox and leaderboard actions');
   assert.ok(pageHtml.includes('fantahub-design-system-v3')&&pageHtml.includes('select option'),'Native dropdown options must use the unified readable dark contrast');
   assert.ok(pageHtml.includes('/api/legends/world')&&pageHtml.includes('lm-wallet')&&pageHtml.includes('lm-activity'),'Legends must render saved independent manager resources and its activity feed');
   assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
