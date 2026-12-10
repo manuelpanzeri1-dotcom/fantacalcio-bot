@@ -2013,14 +2013,14 @@ async function route(req, res) {
           const squad=await client.query("SELECT count(*)::int AS n,COALESCE(avg(overall*fitness/100.0),0)::numeric AS avg_power,count(*) FILTER(WHERE role='P')::int AS p,count(*) FILTER(WHERE role='D')::int AS d,count(*) FILTER(WHERE role='C')::int AS c,count(*) FILTER(WHERE role='A')::int AS a FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0",[user.id]);
           if(Number(squad.rows[0].n)<11){await client.query('ROLLBACK');return send(res,409,{error:'Servono almeno 11 calciatori disponibili per giocare.'});}
           const tacticalBonus=Math.round(tactics[tactic].bonus(squad.rows[0])),staff=await client.query('SELECT staff_role FROM fantahub.legends_world_staff WHERE user_id=$1',[user.id]),staffRoles=new Set(staff.rows.map(x=>x.staff_role)),coachBonus=staffRoles.has('coach')?2:0,ownPower=Math.round(Number(squad.rows[0].avg_power)+Number(p.stadium_level)*1.5+Number(p.training_level)+tacticalBonus+coachBonus);
-          const ownScore=Math.max(0,Math.min(5,Math.round(1.25+(ownPower-opponentPower)/13+Math.random()*1.6))),awayScore=Math.max(0,Math.min(5,Math.round(1.2+(opponentPower-ownPower)/13+Math.random()*1.6)));
-          const outcome=ownScore>awayScore?'W':ownScore===awayScore?'D':'L';
-          coinsDelta=(outcome==='W'?180:outcome==='D'?110:60)+Number(p.stadium_level)*5;
-          repDelta=outcome==='W'?28:outcome==='D'?15:7;
           const previous=await client.query("SELECT count(*)::int AS n FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2 AND match_type='league'",[user.id,p.season]);
           const matchday=Number(previous.rows[0].n)+1,fixture=await client.query('SELECT opponent_name,opponent_power FROM fantahub.legends_world_fixtures WHERE user_id=$1 AND season=$2 AND matchday=$3',[user.id,p.season,matchday]);
           if(!fixture.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Calendario non disponibile per questa giornata.'});}
           const opponentName=fixture.rows[0].opponent_name,opponentPower=Number(fixture.rows[0].opponent_power);
+          const ownScore=Math.max(0,Math.min(5,Math.round(1.25+(ownPower-opponentPower)/13+Math.random()*1.6))),awayScore=Math.max(0,Math.min(5,Math.round(1.2+(opponentPower-ownPower)/13+Math.random()*1.6)));
+          const outcome=ownScore>awayScore?'W':ownScore===awayScore?'D':'L';
+          coinsDelta=(outcome==='W'?180:outcome==='D'?110:60)+Number(p.stadium_level)*5;
+          repDelta=outcome==='W'?28:outcome==='D'?15:7;
           await client.query('INSERT INTO fantahub.legends_world_matches(user_id,season,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',[user.id,p.season,matchday,opponentName,ownPower,opponentPower,ownScore,awayScore,outcome,coinsDelta,repDelta]);
           await client.query('UPDATE fantahub.legends_world_players SET fitness=GREATEST(45,fitness-$2),injury_days=GREATEST(0,injury_days-1) WHERE owner_user_id=$1',[user.id,staffRoles.has('fitness')?4:7]);
           let injuryNote='';
