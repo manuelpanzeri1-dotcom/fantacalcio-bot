@@ -1423,7 +1423,7 @@ async function route(req, res) {
     }
   }
 
-  const lineupMatch=url.pathname.match(/^\\/api\\/leagues\\/([0-9a-f-]+)\\/recommended-lineup$/i);
+  const lineupMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/recommended-lineup$/i);
   if(req.method==='GET'&&lineupMatch){
     const leagueId=lineupMatch[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
@@ -1438,7 +1438,7 @@ async function route(req, res) {
     for(const [role,count] of [['P',1],['D',d],['C',c],['A',a]]){const g=players.filter(p=>p.role===role).sort((x,y)=>y.score-x.score||x.player_name.localeCompare(y.player_name));starters.push(...g.slice(0,count));bench.push(...g.slice(count));}
     return send(res,200,{team:team.rows[0],formation:chosen.formation,complete:starters.length===11,starters,bench:bench.sort((a,b)=>b.score-a.score),available:players.length,method:'FVM listone, poi quotazione, poi prezzo d’asta. Non sono disponibili voti recenti, titolarità o infortuni individuali: non vengono inventati.'});
   }
-  const opponentMatch=url.pathname.match(/^\\/api\\/leagues\\/([0-9a-f-]+)\\/opponent-study$/i);
+  const opponentMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/opponent-study$/i);
   if(req.method==='GET'&&opponentMatch){
     const leagueId=opponentMatch[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
@@ -1455,7 +1455,7 @@ async function route(req, res) {
     const squad=id=>Object.fromEntries(['P','D','C','A'].map(role=>[role,rs.rows.filter(r=>r.team_id===id&&r.role===role).reduce((a,r)=>a+Number(r.count),0)]));
     return send(res,200,{team:ts.rows.find(t=>t.id===teamId),opponent:ts.rows.find(t=>t.id===opponentId),teamStats:metrics(teamId),opponentStats:metrics(opponentId),teamSquad:squad(teamId),opponentSquad:squad(opponentId),standings:ss.rows});
   }
-  const legendsGameMatch=url.pathname.match(/^\\/api\\/leagues\\/([0-9a-f-]+)\\/legends\\/game$/i);
+  const legendsGameMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/legends\/game$/i);
   if(legendsGameMatch){
     const leagueId=legendsGameMatch[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
@@ -1475,7 +1475,7 @@ async function route(req, res) {
     }
   }
 
-  const reportMatch=url.pathname.match(/^\\/api\\/leagues\\/([0-9a-f-]+)\\/report$/i);
+  const reportMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/report$/i);
   if(req.method==='GET'&&reportMatch){
     const leagueId=reportMatch[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
