@@ -1869,5 +1869,10 @@ async function route(req, res) {
   return send(res,404,{error:'Endpoint non trovato.'});
 }
 const server=http.createServer((req,res)=>{route(req,res).catch(err=>{console.error('FantaHub API error',err);send(res,500,{error:'Errore interno del server.'});});});
-if(pool){Promise.all([ensureInviteTable(),ensureSubscriptionTables(),ensureDataSchema(),ensureLegendsTables()] ).then(()=>server.listen(PORT,()=>console.log(`FantaHub API in ascolto sulla porta ${PORT}`))).catch(err=>{console.error('Inizializzazione database non riuscita',err);process.exit(1);});}else{server.listen(PORT,()=>console.log(`FantaHub API in ascolto sulla porta ${PORT}`));}
+async function ensureBaseSchema(){
+  const schema = await readFile(new URL('./schema.sql', import.meta.url), 'utf8');
+  await pool.query(schema);
+}
+
+if(pool){ensureBaseSchema().then(()=>Promise.all([ensureInviteTable(),ensureSubscriptionTables(),ensureDataSchema(),ensureLegendsTables()] )).then(()=>server.listen(PORT,()=>console.log(`FantaHub API in ascolto sulla porta ${PORT}`))).catch(err=>{console.error('Inizializzazione database non riuscita',err);process.exit(1);});}else{server.listen(PORT,()=>console.log(`FantaHub API in ascolto sulla porta ${PORT}`));}
 process.on('SIGTERM',async()=>{server.close();if(pool)await pool.end();});
