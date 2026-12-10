@@ -577,6 +577,8 @@ input::placeholder,textarea::placeholder{color:#a89bb8!important}
  .mobile-more-menu button{min-height:42px;border:1px solid #ffffff14;border-radius:10px;background:#172b42;color:#dce7f3;text-align:left;padding:9px 11px;font-size:11px;font-weight:800}
  .mobile-more-menu button.active{border-color:#b7f27e66;color:#d4f9b0;background:#b7f27e16}
 }
+</style><style id="fantahub-clickable-page-sections">
+.fh-page-tabs{display:flex;gap:8px;overflow-x:auto;padding:5px 2px 12px;margin:0 0 12px;scrollbar-width:thin}.fh-page-tab{flex:0 0 auto;max-width:230px;min-height:40px;padding:9px 14px;border:1px solid #344c67;border-radius:11px;background:#102239;color:#aebfd2;font-size:11px;font-weight:850;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fh-page-tab.active{background:#b7f27e18;border-color:#b7f27e70;color:#d4f9b0;box-shadow:inset 0 0 0 1px #b7f27e12}.fh-page-panels{min-width:0}.fh-page-panel[hidden]{display:none!important}.fh-page-panel{animation:fh-panel-in .16s ease-out}@keyframes fh-panel-in{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 </style></head>
 <body>
 <div class="shell">
@@ -1042,10 +1044,28 @@ async function loadOpponentStudyPage(){
   $('#opponent-run').onclick=run;await run();
  }catch(e){pageError('Scouting avversario',e);}
 }
+function organizePageSections(page){
+ const root=$('#page-content');
+ if(!root||root.querySelector('.fh-page-tabs'))return;
+ const sections=[...root.children].filter(node=>!node.classList.contains('page-head')&&!node.classList.contains('fh-command-hero')&&!node.classList.contains('fh-feature-hero'));
+ if(sections.length<2)return;
+ const nav=document.createElement('div');nav.className='fh-page-tabs';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','Sezioni della pagina');
+ const panels=document.createElement('div');panels.className='fh-page-panels';
+ sections.forEach((section,index)=>{
+  const heading=section.querySelector('h2,h3,.section-label')||section.querySelector('.eyebrow');
+  let label=(heading?.textContent||'Sezione '+(index+1)).replace(/\\s+/g,' ').trim();
+  if(label.length>25)label=label.slice(0,23)+'…';
+  const button=document.createElement('button');button.type='button';button.className='fh-page-tab'+(index===0?' active':'');button.textContent=label;button.dataset.fhTab=String(index);button.setAttribute('role','tab');button.setAttribute('aria-selected',String(index===0));button.id='fh-tab-'+page+'-'+index;
+  section.classList.add('fh-page-panel');section.dataset.fhPanel=String(index);section.setAttribute('role','tabpanel');section.setAttribute('aria-labelledby',button.id);section.hidden=index!==0;
+  nav.appendChild(button);panels.appendChild(section);
+ });
+ root.appendChild(nav);root.appendChild(panels);
+}
 const pages={dashboard:loadDashboard,rose:commandPages.loadRoster,listone:loadPlayerCatalog,standings:loadStandings,calendar:commandPages.loadCalendar,radar:commandPages.loadRadarPage,formation:loadRecommendedLineupPage,opponent:loadOpponentStudyPage,market:loadMarket,analysis:loadAnalysis,league:loadLeaguePage,legends:loadLegendsPage,premium:loadPremiumPage};
  await (pages[page]||loadDashboard)();
+ organizePageSections(page);
 }
-document.addEventListener('click',e=>{const more=e.target.closest('#mobile-more-toggle');if(more){const menu=$('#mobile-more-menu'),open=!menu.classList.contains('open');menu.classList.toggle('open',open);more.setAttribute('aria-expanded',String(open));return;}const b=e.target.closest('[data-page]');if(b){e.preventDefault();$('#mobile-more-menu')?.classList.remove('open');$('#mobile-more-toggle')?.setAttribute('aria-expanded','false');showPage(b.dataset.page);}});
+document.addEventListener('click',e=>{const tab=e.target.closest('[data-fh-tab]');if(tab){const root=$('#page-content'),index=tab.dataset.fhTab;root.querySelectorAll('[data-fh-tab]').forEach(item=>{const active=item===tab;item.classList.toggle('active',active);item.setAttribute('aria-selected',String(active));});root.querySelectorAll('[data-fh-panel]').forEach(panel=>panel.hidden=panel.dataset.fhPanel!==index);return;}const more=e.target.closest('#mobile-more-toggle');if(more){const menu=$('#mobile-more-menu'),open=!menu.classList.contains('open');menu.classList.toggle('open',open);more.setAttribute('aria-expanded',String(open));return;}const b=e.target.closest('[data-page]');if(b){e.preventDefault();$('#mobile-more-menu')?.classList.remove('open');$('#mobile-more-toggle')?.setAttribute('aria-expanded','false');showPage(b.dataset.page);}});
 function computeStats(standings,matches,teamList=[]){
  const map=new Map();
  const make=(id,name)=>({team_id:id,team_name:name,position:999,points:0,fantasy:0,officialPlayed:0,officialWins:0,officialDraws:0,officialLosses:0,officialGF:0,officialGA:0,officialGD:0,derivedPlayed:0,derivedWins:0,derivedDraws:0,derivedLosses:0,derivedGF:0,derivedGA:0,form:[]});
