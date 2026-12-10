@@ -55,6 +55,24 @@ async function findLicensedCommonsPortrait(playerName){
   return null;
 }
 
+function decodeNewsXml(value){
+  return String(value||'').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&amp;/g,'&').replace(/&quot;/g,'"').replace(/&#39;|&apos;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').trim();
+}
+function parseNewsRss(xml){
+  return [...String(xml||'').matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map(match=>{
+    const item=match[1],field=name=>decodeNewsXml(item.match(new RegExp('<'+name+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+name+'>','i'))?.[1]||'');
+    return {title:field('title'),link:field('link'),pubDate:field('pubDate'),source:field('source')};
+  }).filter(item=>item.title&&item.link);
+}
+function classifyPlayerNews(title){
+  const value=normalizePlayerText(title);
+  if(/squalificat|squalifica|turno di stop|stop disciplinare/.test(value))return 'suspended';
+  if(/espuls|cartellino rosso|red card/.test(value))return 'red_card';
+  if(/infortun|lesione|rottura|stiramento|distorsione|operat|indisponibil|salta la gara|salta il match|out per|fuori per/.test(value))return 'injured';
+  if(/in dubbio|a rischio|da valutare|lavoro differenziato|non si allena|affaticamento|problema muscolare/.test(value))return 'doubtful';
+  return null;
+}
+
 // Inviti: nel database viene conservato solo l'hash del token, mai il link segreto.
 async function ensureInviteTable(){
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.league_invites (
@@ -125,6 +143,14 @@ async function ensureDataSchema(){
     PRIMARY KEY(league_id,player_name)
   )`);
   await pool.query('CREATE INDEX IF NOT EXISTS player_availability_expiry_idx ON fantahub.player_availability(league_id,expires_at)');
+  await pool.query(\`CREATE TABLE IF NOT EXISTS fantahub.player_news_syncs (
+    league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
+    team_id uuid NOT NULL REFERENCES fantahub.teams(id) ON DELETE CASCADE,
+    checked_at timestamptz NOT NULL DEFAULT now(),
+    players_checked integer NOT NULL DEFAULT 0,
+    signals_found integer NOT NULL DEFAULT 0,
+    PRIMARY KEY(league_id,team_id)
+  )\`);
   await pool.query('ALTER TABLE fantahub.imports DROP CONSTRAINT IF EXISTS imports_kind_check');
   await pool.query(`ALTER TABLE fantahub.imports ADD CONSTRAINT imports_kind_check CHECK(kind IN ('rosters','standings','calendar','results','mixed','listone'))`);
 
@@ -1233,6 +1259,61 @@ async function route(req, res) {
       res.writeHead(200,{'content-type':type,'content-length':bytes.length,'cache-control':'public, max-age=86400, stale-while-revalidate=604800','x-content-type-options':'nosniff'});
       return res.end(bytes);
     }catch(error){return send(res,502,{error:'Immagine temporaneamente non disponibile.'});}
+  }
+  const availabilityNewsSync=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/player-availability\/news-sync$/i);
+  if(availabilityNewsSync&&req.method==='POST'){
+    const leagueId=availabilityNewsSync[1],teamId=String(url.searchParams.get('teamId')||'');
+    const member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    const team=await pool.query('SELECT id FROM fantahub.teams WHERE league_id=$1 AND id=$2',[leagueId,teamId]);
+    if(!team.rowCount)return send(res,400,{error:'Squadra non valida.'});
+    const previous=await pool.query('SELECT checked_at,players_checked,signals_found FROM fantahub.player_news_syncs WHERE league_id=$1 AND team_id=$2',[leagueId,teamId]);
+    if(previous.rowCount&&Date.now()-new Date(previous.rows[0].checked_at).getTime()<3*60*60*1000){
+      return send(res,200,{ok:true,skipped:true,checked:previous.rows[0].players_checked,signals:previous.rows[0].signals_found,checkedAt:previous.rows[0].checked_at,nextCheckAfterHours:3});
+    }
+    const roster=await pool.query(\`SELECT DISTINCT re.player_name,COALESCE(pc.club,'') AS club
+      FROM fantahub.roster_entries re JOIN fantahub.teams t ON t.id=re.team_id
+      LEFT JOIN fantahub.player_catalog pc ON pc.league_id=$1 AND pc.season=(SELECT season FROM fantahub.leagues WHERE id=$1)
+        AND lower(trim(pc.player_name))=lower(trim(re.player_name))
+      WHERE t.id=$2 AND re.player_name IS NOT NULL AND trim(re.player_name)<>'' ORDER BY re.player_name LIMIT 40\`,[leagueId,teamId]);
+    const checkedAt=new Date(),expiresAt=new Date(checkedAt.getTime()+36*60*60*1000);
+    let cursor=0,signals=0;
+    const worker=async()=>{
+      while(cursor<roster.rows.length){
+        const row=roster.rows[cursor++],name=String(row.player_name||'').trim(),tokens=normalizePlayerText(name).split(' ').filter(Boolean);
+        if(!name||!tokens.length)continue;
+        const query='"'+name.replace(/"/g,'')+'" (infortunio OR infortunato OR convocati OR squalifica OR espulso OR indisponibile OR recuperato OR dubbio)';
+        const feedUrl='https://news.google.com/rss/search?q='+encodeURIComponent(query+' when:7d')+'&hl=it&gl=IT&ceid=IT:it';
+        try{
+          const response=await fetch(feedUrl,{headers:{'User-Agent':'Mozilla/5.0 (compatible; FantaHubNews/1.0)','Accept':'application/rss+xml, application/xml, text/xml'},signal:AbortSignal.timeout(9000)});
+          if(!response.ok)continue;
+          const xml=await response.text(),items=parseNewsRss(xml).slice(0,12);
+          const candidates=items.filter(item=>{
+            const published=new Date(item.pubDate);
+            const recent=Number.isNaN(published.getTime())||checkedAt-published<=8*24*60*60*1000;
+            const title=normalizePlayerText(item.title);
+            const playerMention=tokens.length===1?title.includes(tokens[0]):tokens.every(token=>title.includes(token));
+            return recent&&playerMention;
+          }).map(item=>({...item,status:classifyPlayerNews(item.title)})).filter(item=>item.status);
+          if(!candidates.length)continue;
+          const priority={suspended:4,red_card:4,injured:3,doubtful:2};
+          candidates.sort((a,b)=>(priority[b.status]||0)-(priority[a.status]||0)||new Date(b.pubDate)-new Date(a.pubDate));
+          const evidence=candidates[0],domain=(()=>{try{return new URL(evidence.link).hostname.replace(/^www\./,'');}catch{return 'Google News';}})();
+          const source=('FantaHub News · '+(evidence.source||domain)+' · '+evidence.title+' · '+evidence.link).slice(0,240);
+          const reason=('Segnale rilevato in una notizia recente: '+evidence.title).slice(0,240);
+          const saved=await pool.query(\`INSERT INTO fantahub.player_availability(league_id,player_name,status,reason,source,checked_at,expires_at,updated_by)
+            VALUES($1,$2,$3,$4,$5,$6,$7,NULL)
+            ON CONFLICT(league_id,player_name) DO UPDATE SET status=EXCLUDED.status,reason=EXCLUDED.reason,source=EXCLUDED.source,checked_at=EXCLUDED.checked_at,expires_at=EXCLUDED.expires_at,updated_by=NULL
+            WHERE fantahub.player_availability.updated_by IS NULL OR fantahub.player_availability.source LIKE 'FantaHub News%'\`,[leagueId,name,evidence.status,reason,source,checkedAt,expiresAt]);
+          if(saved.rowCount)signals++;
+        }catch(error){/* Una fonte non disponibile non deve bloccare gli altri calciatori. */}
+      }
+    };
+    await Promise.all(Array.from({length:Math.min(4,roster.rows.length)},()=>worker()));
+    await pool.query(\`INSERT INTO fantahub.player_news_syncs(league_id,team_id,checked_at,players_checked,signals_found)
+      VALUES($1,$2,$3,$4,$5) ON CONFLICT(league_id,team_id) DO UPDATE SET checked_at=EXCLUDED.checked_at,players_checked=EXCLUDED.players_checked,signals_found=EXCLUDED.signals_found\`,
+      [leagueId,teamId,checkedAt,roster.rows.length,signals]);
+    return send(res,200,{ok:true,skipped:false,checked:roster.rows.length,signals,checkedAt:checkedAt.toISOString(),expiresAt:expiresAt.toISOString(),source:'Google News RSS · notizie degli ultimi 7 giorni'});
   }
   const availabilitySync=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/player-availability\/sync$/i);
   if(availabilitySync&&req.method==='POST'){
