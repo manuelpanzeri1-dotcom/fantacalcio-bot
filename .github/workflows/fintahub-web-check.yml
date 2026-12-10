@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/fantafulcho-web-v1
+      - prototype/fantahub-premium
     paths:
       - "web/**"
       - ".github/workflows/fintahub-web-check.yml"
@@ -38,6 +39,10 @@ jobs:
       - run: npm ci
       - name: Check API JavaScript syntax
         run: node --check web/server/index.js
+      - name: Check prototype JavaScript syntax
+        run: node --check web/prototype/prototype.js
+      - name: Check prototype HTML and assets
+        run: test -s web/prototype/index.html && test -s web/prototype/prototype.css
       - name: Check frontend JavaScript syntax
         run: |
           node - <<'NODE'

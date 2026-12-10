@@ -55,6 +55,17 @@ try{
   assert.equal(availabilityTable.rowCount,1,'Player availability must be stored per league with an expiry');
   const unsafePhotoUnauthenticated=await fetch(origin+'/api/player-photo?url='+encodeURIComponent('https://example.com/not-a-player-photo.jpg'));
   assert.equal(unsafePhotoUnauthenticated.status,401,'The image proxy must require an authenticated league session');
+  const prototypeResponse=await fetch(origin+'/prototype');
+  assert.equal(prototypeResponse.status,200,'FantaHub 2.0 preview must load on its isolated route');
+  const prototypeHtml=await prototypeResponse.text();
+  assert.ok(prototypeHtml.includes('id="authOverlay"')&&prototypeHtml.includes('id="leagueSelect"'),'Prototype must expose real account and league controls');
+  const prototypeJsResponse=await fetch(origin+'/prototype/prototype.js');
+  assert.equal(prototypeJsResponse.status,200,'Prototype JavaScript must be served');
+  const prototypeJs=await prototypeJsResponse.text();
+  assert.ok(prototypeJs.includes("api('/api/me')")&&prototypeJs.includes("/standings")&&prototypeJs.includes("/rosters"),'Prototype must load the authenticated account, standings and rosters from the API');
+  assert.ok(prototypeJs.includes('async function processInvite')&&prototypeJs.includes('/join-team')&&prototypeHtml.includes('id="inviteBtn"'),'Prototype must support joining an invited league and selecting a team');
+  const prototypeCssResponse=await fetch(origin+'/prototype/prototype.css');
+  assert.equal(prototypeCssResponse.status,200,'Prototype stylesheet must be served');
   const pageResponse=await fetch(origin+'/');
   assert.equal(pageResponse.status,200,'Frontend must load');
   const pageHtml=await pageResponse.text();
