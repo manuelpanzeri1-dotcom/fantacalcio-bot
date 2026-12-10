@@ -224,3 +224,10 @@ input::placeholder,textarea::placeholder{color:#8ea4ba!important;opacity:1}
 .fh-squad-compare strong{font-size:19px;color:#c7ff83}
 .fh-squad-compare small{font-size:10px;color:#aabed0;overflow-wrap:anywhere}
 @media(max-width:560px){.fh-squad-compare{grid-template-columns:1fr}}
+
+.fh-game-challenge{display:grid;gap:8px;align-content:start}
+.fh-challenge-levels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:5px}
+.fh-challenge-levels button{min-width:0;padding:9px 7px;border:1px solid #ffffff20;border-radius:10px;background:#0a1726;color:#eaf3fb;font-size:10px;font-weight:900;text-align:left}
+.fh-challenge-levels button:hover{border-color:#c7ff8377;background:#c7ff8310}
+.fh-challenge-levels button small{display:block;margin-top:4px;color:#a8bbce;font-size:8px;font-weight:600;line-height:1.4}
+@media(max-width:620px){.fh-challenge-levels{grid-template-columns:1fr}.fh-challenge-levels button{text-align:center}}
