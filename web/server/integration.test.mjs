@@ -72,8 +72,8 @@ try{
   assert.doesNotThrow(()=>new vm.Script(commandSource),'Command Center JavaScript must be syntactically valid');
   const styleResponse=await fetch(origin+'/command-center.css');
   assert.equal(styleResponse.status,200,'Command Center stylesheet must be served');
-  assert.ok((await styleResponse.text()).includes('.radar-hero'),'Command Center stylesheet must include FantaRadar styles');
   const styleSource=await styleResponse.text();
+  assert.ok(styleSource.includes('.radar-hero'),'Command Center stylesheet must include FantaRadar styles');
   assert.ok(styleSource.includes('.player-portrait')&&styleSource.includes('.legend-mission-state'),'Styles must include player portrait and Legends challenge polish');
   const health=await ok('/api/health');
   assert.equal(health.database,'connected');
