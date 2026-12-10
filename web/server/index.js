@@ -2033,12 +2033,29 @@ async function route(req, res) {
           coinsDelta=(outcome==='W'?180:outcome==='D'?110:60)+Number(p.stadium_level)*5;
           repDelta=outcome==='W'?28:outcome==='D'?15:7;
           await client.query('INSERT INTO fantahub.legends_world_matches(user_id,season,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',[user.id,p.season,matchday,opponentName,ownPower,opponentPower,ownScore,awayScore,outcome,coinsDelta,repDelta]);
+          if(opponentUserId&&opponentClub){
+            const opponentOutcome=outcome==='W'?'L':outcome==='L'?'W':'D';
+            let opponentCoins=(opponentOutcome==='W'?180:opponentOutcome==='D'?110:60)+Number(opponentClub.stadium_level)*5,opponentRep=opponentOutcome==='W'?28:opponentOutcome==='D'?15:7,opponentDivision=opponentClub.division,opponentSeasonDelta=0;
+            await client.query('INSERT INTO fantahub.legends_world_matches(user_id,season,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',[opponentUserId,opponentClub.season,matchday,p.club_name,opponentPower,ownPower,awayScore,ownScore,opponentOutcome,opponentCoins,opponentRep]);
+            await client.query('UPDATE fantahub.legends_world_players SET fitness=GREATEST(45,fitness-$2),injury_days=GREATEST(0,injury_days-1) WHERE owner_user_id=$1',[opponentUserId,opponentStaffRoles.has('fitness')?4:7]);
+            if(matchday>=36){
+              const opponentStats=await client.query("SELECT count(*)::int AS played,count(*) FILTER(WHERE outcome='W')::int AS wins,count(*) FILTER(WHERE outcome='D')::int AS draws,count(*) FILTER(WHERE outcome='L')::int AS losses FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2 AND match_type='league'",[opponentUserId,opponentClub.season]);
+              const ow=Number(opponentStats.rows[0].wins),od=Number(opponentStats.rows[0].draws),ol=Number(opponentStats.rows[0].losses),opoints=ow*3+od,divisions=['Bronze','Silver','Gold','Elite'],odi=Math.max(0,divisions.indexOf(opponentClub.division));
+              const onext=opoints>=65?divisions[Math.min(3,odi+1)]:opoints<=30?divisions[Math.max(0,odi-1)]:opponentClub.division,oreward=300+opoints*5,orep=onext!==opponentClub.division?100:60;
+              opponentCoins+=oreward;opponentRep+=orep;opponentDivision=onext;opponentSeasonDelta=1;
+              await client.query('INSERT INTO fantahub.legends_world_season_summaries(user_id,season,division_before,division_after,points,wins,draws,losses,reward_coins) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',[opponentUserId,opponentClub.season,opponentClub.division,onext,opoints,ow,od,ol,oreward]);
+            }
+            const opponentNextRep=Number(opponentClub.reputation)+opponentRep,opponentLevel=Math.floor(opponentNextRep/100)+1;
+            await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+$2,reputation=$3,level=$4,division=$5,season=season+$6,updated_at=now() WHERE user_id=$1',[opponentUserId,opponentCoins,opponentNextRep,opponentLevel,opponentDivision,opponentSeasonDelta]);
+            const opponentDetail='Giornata '+matchday+': '+opponentClub.club_name+' '+awayScore+'-'+ownScore+' '+p.club_name+'. '+(opponentOutcome==='W'?'Vittoria':opponentOutcome==='D'?'Pareggio':'Sconfitta')+'. +'+opponentCoins+' monete e +'+opponentRep+' reputazione. Risultato simulato automaticamente.';
+            await client.query('INSERT INTO fantahub.legends_world_actions(user_id,action_code,detail,coins_delta,reputation_delta) VALUES($1,\'match\',$2,$3,$4)',[opponentUserId,opponentDetail,opponentCoins,opponentRep]);
+          }
           await client.query('UPDATE fantahub.legends_world_players SET fitness=GREATEST(45,fitness-$2),injury_days=GREATEST(0,injury_days-1) WHERE owner_user_id=$1',[user.id,staffRoles.has('fitness')?4:7]);
           let injuryNote='';
           const injuryTarget=await client.query('SELECT id,player_name FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0 ORDER BY random() LIMIT 1 FOR UPDATE',[user.id]);
           const injuryChance=Math.max(0.005,0.08-(Number(p.medical_level)-1)*0.0035-(staffRoles.has('doctor')?0.02:0));
           if(injuryTarget.rowCount&&Math.random()<injuryChance){const days=Math.max(1,5-Math.floor((Number(p.medical_level)-1)/4));await client.query('UPDATE fantahub.legends_world_players SET injury_days=$2 WHERE id=$1',[injuryTarget.rows[0].id,days]);injuryNote=' Infortunio: '+injuryTarget.rows[0].player_name+' resterà indisponibile per '+days+' giorni.';}
-          detail='Giornata '+matchday+': '+p.club_name+' '+ownScore+'-'+awayScore+' '+opponentName+'. Tattica: '+tactics[tactic].label+' (bonus +'+tacticalBonus+'). '+(outcome==='W'?'Vittoria':outcome==='D'?'Pareggio':'Sconfitta')+'. +'+coinsDelta+' monete e +'+repDelta+' reputazione.'+injuryNote;
+          detail='Giornata '+matchday+': '+p.club_name+' '+ownScore+'-'+awayScore+' '+opponentName+(opponentUserId?' · avversario manageriale':'')+'. Tattica: '+tactics[tactic].label+' (bonus +'+tacticalBonus+'). '+(outcome==='W'?'Vittoria':outcome==='D'?'Pareggio':'Sconfitta')+'. +'+coinsDelta+' monete e +'+repDelta+' reputazione.'+injuryNote;
           if(matchday>=36){
             const seasonStats=await client.query("SELECT count(*)::int AS played,count(*) FILTER(WHERE outcome='W')::int AS wins,count(*) FILTER(WHERE outcome='D')::int AS draws,count(*) FILTER(WHERE outcome='L')::int AS losses FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2 AND match_type='league'",[user.id,p.season]);
             const wins=Number(seasonStats.rows[0].wins),draws=Number(seasonStats.rows[0].draws),losses=Number(seasonStats.rows[0].losses),points=wins*3+draws,divisions=['Bronze','Silver','Gold','Elite'],currentDivision=Math.max(0,divisions.indexOf(p.division)),nextDivision=points>=65?divisions[Math.min(3,currentDivision+1)]:points<=30?divisions[Math.max(0,currentDivision-1)]:p.division;
