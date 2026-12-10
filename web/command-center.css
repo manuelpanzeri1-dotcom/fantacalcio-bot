@@ -185,3 +185,9 @@ body{background-color:var(--fh-ink);background-image:radial-gradient(ellipse at 
 .player-portrait.has-photo img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 22%;z-index:1}
 .player-portrait.has-photo>span,.player-portrait.has-photo>b{z-index:2;text-shadow:0 2px 6px #000;background:#071321a8;border-radius:8px;padding:2px 4px}
 .player-portrait.has-photo>b{margin-top:22px;font-size:10px}
+
+/* Native select menus: keep option text readable on both desktop and mobile OS pickers. */
+select,.control select,select.control{color:#f3f7fc!important;background-color:#102236!important;border-color:#46617d!important;color-scheme:dark}
+select option,select optgroup{color:#f3f7fc!important;background:#102236!important}
+select:disabled,select option:disabled{color:#8193a6!important}
+input::placeholder,textarea::placeholder{color:#8ea4ba!important;opacity:1}
