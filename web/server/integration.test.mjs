@@ -64,6 +64,8 @@ try{
   assert.ok(cssText.includes('FantaHub Matchday Club v2')&&cssText.includes('.nav:before')&&cssText.includes('.page-head{position:relative'),'The new Matchday Club application shell must replace the old layout on desktop and mobile');
   assert.ok(pageHtml.includes('/command-center.js')&&pageHtml.includes('/command-center.css'),'Frontend must include the Command Center assets');
   assert.ok(pageHtml.includes('organizePageSections')&&pageHtml.includes('fh-page-tabs')&&pageHtml.includes('fh-page-panels'),'Long page sections must be navigable through clickable tabs');
+  assert.ok(pageHtml.includes('fantahub-readable-night-theme')&&pageHtml.includes('#page-content .card')&&pageHtml.includes('color:#f4f7fc!important'),'The final visual theme must keep card copy readable on dark surfaces');
+  assert.ok(pageHtml.includes("filter(item=>item.label.length>=3)")&&!pageHtml.includes("'Sezione '+(index+1)"),'Page navigation must use real section titles and never invent numbered placeholder labels');
   assert.ok(pageHtml.includes('mobile-more-menu')&&pageHtml.includes('mobile-more-toggle'),'Mobile navigation must stay compact and expose secondary pages through More');
   assert.ok(pageHtml.includes('aria-controls="mobile-more-menu"')&&pageHtml.includes('id="fantahub-launch-polish"'),'The mobile More menu must use an independent overlay and the new high-contrast visual identity must load');
   assert.ok(pageHtml.includes('runNewsCheck(true)')&&pageHtml.includes('availabilityRowsHtml')&&pageHtml.includes('Ultimo controllo:'),'Player news must refresh automatically on the lineup page and show source-backed availability records');
