@@ -1,0 +1,53 @@
+# FantaHub 2.0 — implementazione del prodotto reale
+
+## Regole di prodotto non negoziabili
+- FantaHub è il centro di analisi e gestione del fantacalcio reale; Leghe.it resta la sede ufficiale in cui si gioca. Non costruire un secondo fantacalcio che sostituisce Leghe.it.
+- Non chiedere né conservare password Leghe.it. L'accesso ai dati avviene solo tramite esportazioni/importazioni dell'utente o integrazioni ufficiali autorizzate. Non dichiarare una sincronizzazione automatica Leghe.it che non esiste.
+- Legends Manager è un gioco separato con account condiviso ma mondo, squadre, calciatori, valute, progressione e risultati virtuali indipendenti dai dati del fantacalcio reale.
+- Nessun dato demo, giocatore fittizio, ruolo dedotto o statistica inventata deve apparire come dato reale. Ogni dato deve indicare provenienza e aggiornamento; distinguere importato, verificato, stimato e simulato.
+- Nessun pulsante decorativo: ogni azione deve essere collegata e testata oppure disabilitata con spiegazione.
+- Mobile-first, utilizzabile da Android e desktop; interfaccia nuova, coerente e professionale, con tema chiaro/scuro e identità visiva arancione.
+- Non attivare pagamenti reali senza onboarding legale/fiscale e titolare maggiorenne richiesto dal provider.
+
+## FantaHub
+- Account, verifica email, recupero password, sessioni sicure e isolamento rigoroso dei dati per lega.
+- Multi-lega e multi-squadra; ruoli owner/admin/member e inviti.
+- Onboarding che spiega come importare dati da Leghe.it senza chiedere credenziali.
+- Import guidato XLSX/XLS/CSV con anteprima, controlli, conferma atomica, report errori, deduplicazione e audit log. Supportare rose, listone, classifica, calendario e risultati quando presenti nel file.
+- Dashboard basata solo sulla lega selezionata e sugli ultimi dati importati.
+- Rose e listone con ruoli ufficiali P/D/C/A, club, quotazioni/prezzi, foto solo se fonte/licenza verificate; mai dedurre il ruolo da fonti secondarie.
+- Classifica, calendario e Match Center con giornate navigabili, risultati, stato giocato/non giocato e data di aggiornamento.
+- Gestione mercato: acquisti, scambi, svincoli e plusvalenze, crediti e storico verificabile; simulatore scambi non modifica le rose.
+- Formazione: nomi reali dalla rosa, ruoli corretti, alternative e motivazioni; non inventare titolarità/infortuni.
+- FantaRadar, scouting avversari, confronti, statistiche e report con campione, metodo e limiti espliciti.
+- Coach AI usa il contesto della lega selezionata; limite già deciso di 20 richieste/account/giorno, con limite globale configurabile. Non fingere notizie live o informazioni non presenti.
+- Free, Premium e Pro devono differire solo per capacità implementate e verificate. Non mostrare paywall o vantaggi fittizi.
+
+## Legends Manager — mondo separato
+- Gioco manageriale persistente e multiplayer, non una semplice lista di missioni.
+- Club personalizzabili, gestione rosa virtuale, mercato, economia, allenamento, staff, strutture, tattiche, partite e carriera pluriennale.
+- Sistema medico completo: diagnosi, gravità, recupero, staff, riabilitazione, prevenzione, ricadute e rischio del rientro anticipato.
+- Scouting internazionale con osservatori specializzati, report progressivi e incerti, scouting giovani e concorrenza.
+- Ecosistema completo pianificato: più divisioni, coppe nazionali/internazionali, supercoppe, tornei estivi, competizioni giovanili, promozioni/retrocessioni, premi, classifiche storiche, record e Hall of Fame.
+- Multiplayer con calendario condiviso e finestre flessibili, recuperi, scadenze, simulazione automatica per utenti offline e classifiche sincronizzate.
+- Prima rilasciare un ciclo di gioco piccolo ma completo e testato; estendere solo dopo aver verificato persistenza, bilanciamento e multiplayer.
+
+## Stato tecnico verificato al 2026-12-10
+- Il servizio Render avvia `node web/server/index.js`; il backend contiene API e schema PostgreSQL multi-tenant.
+- Il server serve l'applicazione principale `web/index.html`, non il prototipo statico `web/prototype/index.html`.
+- `web/prototype/index.html` e `prototype.js` sono una demo separata: contengono nomi/valori fittizi e avvisi di anteprima; Legends è disabilitato e le pagine secondarie sono dimostrative.
+- `web/prototype/INTEGRATION-PLAN.md` descrive già il percorso corretto: trasferire il design nel frontend reale e collegarlo alle API esistenti, iniziando da login → selezione lega → dashboard reale → rosa reale.
+- Non promuovere il prototipo statico a produzione: prima collegare e testare le pagine. Non cambiare il branch del bot WhatsApp.
+- Il branch di rebuild è isolato: nessun deploy automatico o modifica al sito live deve essere considerato approvato.
+
+## Sequenza di implementazione e criteri di accettazione
+1. Inventario endpoint/API e mappa delle pagine esistenti; test baseline.
+2. Design system e shell responsive nuove, mantenendo accessibilità, sessione e navigazione.
+3. Collegare in modo end-to-end account → lega → dashboard → rose; verificare con database di preview e dati importati di test.
+4. Collegare listone, classifica, calendario, risultati, mercato e audit log.
+5. Collegare formazione, scouting, FantaRadar, report e Coach AI; ogni risultato deve essere derivato da dati presenti.
+6. Costruire Legends come modulo separato con schema e motore di gioco propri; rilasciare il primo ciclo manageriale completo.
+7. Test automatici API, integrazione, permessi, import, mobile e regressioni; nessun deploy live senza approvazione esplicita.
+
+## Definition of done
+Una funzione è completa solo quando esiste UI, API autorizzata, persistenza corretta, stati loading/empty/error, validazione, test e verifica su mobile. Screenshot o mockup non sono prova di implementazione.
