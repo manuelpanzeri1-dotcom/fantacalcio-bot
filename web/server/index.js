@@ -1773,14 +1773,15 @@ async function route(req, res) {
       if(req.method==='GET'){
         await client.query('BEGIN');
         await client.query("INSERT INTO fantahub.legends_world_clubs(user_id,club_name) VALUES($1,$2) ON CONFLICT(user_id) DO NOTHING",[user.id,'Nuovo Club']);
-        const seed=[
-          ['P','Elio Varek'],['P','Tomas Aster'],['P','Nilo Arven'],['P','Kian Solari'],['P','Ruben Vey'],['P','Aldo Neran'],['P','Miro Kael'],['P','Sven Orlan'],['P','Eron Dast'],['P','Loris Venn'],['P','Tarek Iven'],['P','Dario Kel'],
-          ['D','Aren Voss'],['D','Milo Radian'],['D','Tarek Soren'],['D','Ilan Veyra'],['D','Neris Kael'],['D','Oren Valis'],['D','Kiro Daven'],['D','Silan Meros'],['D','Aven Tor'],['D','Rian Solvek'],['D','Eris Vanto'],['D','Nolan Vey'],
-          ['C','Lio Ardent'],['C','Soren Vail'],['C','Marek Solen'],['C','Ivo Nareth'],['C','Daren Voss'],['C','Eron Vale'],['C','Nilo Sareth'],['C','Kalen Oris'],['C','Timo Auren'],['C','Arel Dovan'],['C','Vito Neran'],['C','Ruben Kael'],
-          ['A','Kael Veyron'],['A','Dario Solari'],['A','Milo Varek'],['A','Aren Nox'],['A','Taren Voss'],['A','Loris Aven'],['A','Nico Soren'],['A','Eli Dast'],['A','Rayan Meros'],['A','Tomas Vey'],['A','Ilan Riven'],['A','Sven Aster']
-        ];
-        for(let i=0;i<seed.length;i++){
-          const [role,name]=seed[i],n=i%12,overall=54+(n%7)*3,potential=Math.min(94,overall+7+(n%4)*4),age=18+(n*3%16);
+        const firstNames={
+          P:['Elio','Tomas','Nilo','Kian','Ruben','Aldo','Miro','Sven','Eron','Loris','Tarek','Dario','Ivo','Naren','Vito','Silan','Arel','Kiro','Oren','Marek'],
+          D:['Aren','Milo','Tarek','Ilan','Neris','Oren','Kiro','Silan','Aven','Rian','Eris','Nolan','Daren','Lio','Soren','Marek','Timo','Arel','Vey','Kalen'],
+          C:['Lio','Soren','Marek','Ivo','Daren','Eron','Nilo','Kalen','Timo','Arel','Vito','Ruben','Aven','Rian','Nico','Tomas','Eli','Rayan','Ilan','Kael'],
+          A:['Kael','Dario','Milo','Aren','Taren','Loris','Nico','Eli','Rayan','Tomas','Ilan','Sven','Varek','Nilo','Aster','Kian','Aldo','Miro','Eron','Tarek']
+        };
+        const surnames=['Varek','Aster','Arven','Solari','Vey','Neran','Kael','Orlan','Dast','Venn','Iven','Kel','Voss','Radian','Soren','Veyra','Meros','Valis','Daven','Nareth'];
+        const seed=Object.entries(firstNames).flatMap(([role,names])=>names.flatMap((first,index)=>surnames.slice(0,5).map((last,j)=>[role,first+' '+last,index*5+j])));        for(let i=0;i<seed.length;i++){
+          const [role,name,n]=seed[i],overall=54+(n%15)*2,potential=Math.min(96,overall+7+(n%5)*3),age=18+(n*3%16);
           await client.query("INSERT INTO fantahub.legends_world_players(player_name,role,age,overall,potential,market_value,weekly_wage) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(player_name) DO NOTHING",
             [name,role,age,overall,potential,250+(overall-50)*28,5+Math.floor((overall-50)*1.5)]);
         }
