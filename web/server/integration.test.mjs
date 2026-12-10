@@ -63,7 +63,7 @@ try{
   const cssText=await cssResponse.text();
   assert.ok(cssText.includes('FantaHub Matchday Club v2')&&cssText.includes('.nav:before')&&cssText.includes('.page-head{position:relative'),'The new Matchday Club application shell must replace the old layout on desktop and mobile');
   assert.ok(pageHtml.includes('/command-center.js')&&pageHtml.includes('/command-center.css'),'Frontend must include the Command Center assets');
-  assert.ok(pageHtml.includes('organizePageSections')&&pageHtml.includes('fh-page-tabs')&&pageHtml.includes('fh-page-panels'),'Long page sections must be navigable through clickable tabs');
+  assert.ok(pageHtml.includes('function organizePageSections(){')&&!pageHtml.includes('button.dataset.fhTab=String(index)'),'Pages must not invent numbered section tabs; content stays in natural reading order');
   assert.ok(pageHtml.includes('fantahub-readable-night-theme')&&pageHtml.includes('#page-content .card')&&pageHtml.includes('color:#f4f7fc!important'),'The final visual theme must keep card copy readable on dark surfaces');
   assert.ok(pageHtml.includes("filter(item=>item.label.length>=3)")&&!pageHtml.includes("'Sezione '+(index+1)"),'Page navigation must use real section titles and never invent numbered placeholder labels');
   assert.ok(pageHtml.includes('mobile-more-menu')&&pageHtml.includes('mobile-more-toggle'),'Mobile navigation must stay compact and expose secondary pages through More');
