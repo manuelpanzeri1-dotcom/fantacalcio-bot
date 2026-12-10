@@ -53,8 +53,8 @@ try{
   assert.equal(portraitColumns.rowCount,6,'Roster entries must store licensed portrait URL, author, license, source, and lookup status');
   const availabilityTable=await db.query("SELECT 1 FROM information_schema.tables WHERE table_schema='fantahub' AND table_name='player_availability'");
   assert.equal(availabilityTable.rowCount,1,'Player availability must be stored per league with an expiry');
-  const unsafePhoto=await fetch(origin+'/api/player-photo?url='+encodeURIComponent('https://example.com/not-a-player-photo.jpg'),{headers:{cookie}});
-  assert.equal(unsafePhoto.status,400,'The image proxy must reject non-Wikimedia hosts');
+  const unsafePhotoUnauthenticated=await fetch(origin+'/api/player-photo?url='+encodeURIComponent('https://example.com/not-a-player-photo.jpg'));
+  assert.equal(unsafePhotoUnauthenticated.status,401,'The image proxy must require an authenticated league session');
   const pageResponse=await fetch(origin+'/');
   assert.equal(pageResponse.status,200,'Frontend must load');
   const pageHtml=await pageResponse.text();
@@ -65,7 +65,7 @@ try{
   const serverSource=await readFile(new URL('./index.js',import.meta.url),'utf8');
   assert.ok(serverSource.includes('a-z0-9.-')&&!serverSource.includes('!/^https:\\\\/\\\\/\\\\//i.test(info.thumburl)'),'Wikimedia portrait URLs must accept normal HTTPS hosts rather than requiring a malformed triple slash');
   assert.ok(serverSource.includes('if(tokens.length<1)return null;')&&serverSource.includes('commons_photo_retry_v2'),'Single-name players must be eligible for portrait lookup and old failed attempts must be retried after the fix');
-  assert.ok(pageHtml.includes('feed live affidabile')&&pageHtml.includes('Controllo obbligatorio prima della consegna')&&pageHtml.includes('fmt(p.score)'),'The lineup must disclose missing live injury/suspension data and display rounded values');
+  assert.ok(pageHtml.includes('Listone della stagione corrente aggiornato')&&pageHtml.includes('Gli stati di disponibilità')&&pageHtml.includes('fmt(p.score)'),'The lineup must disclose data freshness and explain how player availability is verified');
   assert.ok(pageHtml.includes('player-availability')&&pageHtml.includes('availability-form')&&pageHtml.includes('NON SCHIERABILI'),'Lineup must provide an availability editor and clearly separate unavailable players');
   assert.ok(pageHtml.includes('Listone calciatori (CSV standard)')&&pageHtml.includes('readImportWorkbook')&&pageHtml.includes('csvDelimiter'),'Frontend must import standard CSV listone files with delimiter detection');
   assert.ok(pageHtml.includes('data-page=\"listone\"')&&pageHtml.includes('player-catalog'),'Frontend must expose the seasonal player catalog page');
@@ -152,6 +152,8 @@ try{
   assert.equal(missingOrigin.status,403,'Production writes without Origin must be rejected');
 
   const league=(await ok('/api/leagues',{method:'POST',body:{name:'Integration League',season:'2026/27'}})).league;
+  const unsafePhoto=await fetch(origin+'/api/player-photo?url='+encodeURIComponent('https://example.com/not-a-player-photo.jpg'),{headers:{cookie}});
+  assert.equal(unsafePhoto.status,400,'The image proxy must reject non-Wikimedia hosts even for authenticated users');
   const teamA=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Alpha'}})).team;
   const teamB=(await ok('/api/leagues/'+league.id+'/teams',{method:'POST',body:{name:'Team Beta'}})).team;
   const freeReport=await request('/api/leagues/'+league.id+'/report?matchday=1');
