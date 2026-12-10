@@ -2,7 +2,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FantaHub | La piattaforma della tua lega</title>
+<title>FantaHub | Matchday Club</title>
 <link rel="stylesheet" href="/command-center.css">
 <meta name="description" content="Gestisci rose, mercato, calendario, classifiche e statistiche della tua lega fantacalcio.">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -561,7 +561,7 @@ input::placeholder,textarea::placeholder{color:#a89bb8!important}
 <body>
 <div class="shell">
 <header class="topbar">
-  <div class="brand"><div class="brand-mark">FH</div><span>Fanta<em>Hub</em><small class="brand-tagline">THE CLUBHOUSE</small></span></div>
+  <div class="brand"><div class="brand-mark">FH</div><span>Fanta<em>Hub</em><small class="brand-tagline">MATCHDAY CLUB</small></span></div>
   <div class="top-select"><label for="league-select">LEGA ATTIVA</label><select id="league-select" class="control"><option value="">Accedi per scegliere una lega</option></select><button class="btn primary small" id="create-league">＋</button></div>
   <nav class="nav" aria-label="Navigazione principale">
     <button class="active" data-page="dashboard">⌂ La mia stagione</button><button data-page="rose">♟ Rose</button><button data-page="listone">📋 Listone</button><button data-page="standings">🏆 Classifica</button><button data-page="calendar">▦ Calendario</button><button data-page="market">⇄ Mercato</button><button data-page="radar">✦ FantaRadar</button><button data-page="formation">♟ Formazione</button><button data-page="opponent">⌁ Scouting</button><button data-page="legends">✧ Legends Game</button><button data-page="premium">✦ Premium</button><button data-page="league">⚙ Gestione lega</button>
@@ -571,7 +571,7 @@ input::placeholder,textarea::placeholder{color:#a89bb8!important}
 <div class="layout"><main class="main">
 <div id="page-content"></div>
 </main></div>
-<footer class="footer">FantaHub · La tua lega, tutti i dati sotto controllo · Dati gestiti dai partecipanti e dagli amministratori</footer>
+<footer class="footer">FANTAHUB MATCHDAY CLUB · La tua lega. Il tuo gioco. La tua identità.</footer>
 </div>
 <nav class="mobile-nav" aria-label="Navigazione mobile">
 <button class="active" data-page="dashboard"><span>⌂</span>Io</button><button data-page="rose"><span>♟</span>Rose</button><button data-page="listone"><span>📋</span>Listone</button><button data-page="standings"><span>🏆</span>Classifica</button><button data-page="calendar"><span>▦</span>Calendario</button><button data-page="market"><span>⇄</span>Mercato</button><button data-page="radar"><span>✦</span>Radar</button><button data-page="formation"><span>♟</span>Formazione</button><button data-page="opponent"><span>⌁</span>Scouting</button><button data-page="legends"><span>✧</span>Legends</button><button data-page="premium"><span>✦</span>Premium</button><button data-page="league"><span>⚙</span>Lega</button>
@@ -973,7 +973,7 @@ async function loadRecommendedLineupPage(){
     const role={P:'Portiere',D:'Difensore',C:'Centrocampista',A:'Attaccante'};
     const cards=list=>list.map((p,i)=>'<article class="fh-player-pick"><span class="fh-pick-number">'+(i+1)+'</span>'+(p.photo_url?'<img src="'+safeText(p.photo_url)+'" alt="" loading="lazy">':'<span class="fh-pick-avatar">'+role[p.role].slice(0,1)+'</span>')+'<span class="fh-pick-name"><b>'+safeText(p.player_name)+'</b><small>'+role[p.role]+' · '+safeText(p.score_source)+'</small></span><strong>'+Number(p.score).toLocaleString('it-IT')+'</strong></article>').join('');
     out.innerHTML='<div class="fh-lineup-top"><div><span class="eyebrow">MODULO CONSIGLIATO</span><h2>'+data.formation+'</h2><p>'+data.starters.length+' titolari selezionati su 11</p></div><span class="badge '+(data.complete?'good':'warn')+'">'+(data.complete?'FORMAZIONE COMPLETA':'ROSA INCOMPLETA')+'</span></div>'+(data.complete?'':'<div class="notice warn">Mancano giocatori per completare tutti gli undici ruoli. Non inseriamo nomi che non appartengono alla rosa.</div>')+
-    '<div class="fh-pitch-lineup"><div class="fh-pitch-row">'+cards(data.starters.filter(p=>p.role==='A'))+'</div><div class="fh-pitch-row">'+cards(data.starters.filter(p=>p.role==='C'))+'</div><div class="fh-pitch-row">'+cards(data.starters.filter(p=>p.role==='D'))+'</div><div class="fh-pitch-row">'+cards(data.starters.filter(p=>p.role==='P'))+'</div></div>'+
+    '<div class="fh-lineup-exact"><div class="fh-section-title"><div><span class="eyebrow">XI TITOLARE · NOMI ESATTI</span><h3>Questi sono gli undici da schierare</h3></div><span class="badge '+(data.complete?'good':'warn')+'">'+data.starters.length+'/11</span></div><div class="fh-exact-starters">'+cards(data.starters)+'</div></div><div class="fh-pitch-lineup"><div class="fh-pitch-row">'+cards(data.starters.filter(p=>p.role==='A'))+'</div><div class="fh-pitch-row">'+cards(data.starters.filter(p=>p.role==='C'))+'</div><div class="fh-pitch-row">'+cards(data.starters.filter(p=>p.role==='D'))+'</div><div class="fh-pitch-row">'+cards(data.starters.filter(p=>p.role==='P'))+'</div></div>'+
     '<div class="fh-section-title"><div><span class="eyebrow">PRONTI A SUBENTRARE</span><h3>Panchina consigliata</h3></div><span class="badge">'+data.bench.length+' alternative</span></div><div class="fh-picks-list">'+(cards(data.bench)||'<div class="empty">Nessuna alternativa disponibile.</div>')+'</div><div class="notice" style="margin-top:14px"><b>Come viene scelta:</b> '+safeText(data.method)+'</div>';
    }catch(e){out.innerHTML='<div class="notice warn">'+safeText(e.message)+'</div>';}finally{btn.disabled=false;btn.textContent='Aggiorna formazione';}
   };
