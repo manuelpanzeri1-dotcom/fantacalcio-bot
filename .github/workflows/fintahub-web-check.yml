@@ -5,6 +5,7 @@ on:
     branches:
       - feature/fantafulcho-web-v1
       - prototype/fantahub-premium
+      - rebuild/fantahub-2-real-product
     paths:
       - "web/**"
       - ".github/workflows/fintahub-web-check.yml"
@@ -43,17 +44,8 @@ jobs:
         run: node --check web/prototype/prototype.js
       - name: Check prototype HTML and assets
         run: test -s web/prototype/index.html && test -s web/prototype/prototype.css
-      - name: Check frontend JavaScript syntax
-        run: |
-          node - <<'NODE'
-          const fs = require('node:fs');
-          const html = fs.readFileSync('web/index.html', 'utf8');
-          const scripts = [...html.matchAll(/<script(?:\s[^>]*)?>([\s\S]*?)<\/script>/g)]
-            .map(match => match[1]).filter(script => script.trim());
-          if (!scripts.length) throw new Error('Inline JavaScript not found');
-          fs.writeFileSync('/tmp/fantahub-inline.js', scripts.join('\n'));
-          NODE
-          node --check /tmp/fantahub-inline.js
+      - name: Check FantaHub frontend syntax and wiring
+        run: node web/scripts/check-frontend.mjs
       - name: Check schema and frontend files exist
         run: test -s web/server/schema.sql && test -s web/index.html
       - name: PostgreSQL integration tests
