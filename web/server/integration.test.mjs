@@ -253,8 +253,8 @@ try{
   const outsiderWorld=await ok('/api/legends/world');
   assert.equal(outsiderWorld.players.length,18,'A second account must receive its own independent Legends squad');
   cookie=ownerCookie;
-  const managerChallenge=await ok('/api/legends/world',{method:'POST',body:{action:'challenge',opponentUserId:outsider.id,tactic:'attack'}});
-  assert.ok(managerChallenge.detail.includes('Sfida inviata'),'A manager must be able to challenge another independent club');
+  const virtualPvPChallenge=await ok('/api/legends/world',{method:'POST',body:{action:'challenge',opponentUserId:outsider.id,tactic:'attack'}});
+  assert.ok(virtualPvPChallenge.detail.includes('Sfida inviata'),'A manager must be able to challenge another independent club');
   const sentChallengeState=await ok('/api/legends/world');
   assert.equal(sentChallengeState.challenges.sent.length,1,'Outgoing manager challenges must persist');
   cookie=outsiderCookie;
