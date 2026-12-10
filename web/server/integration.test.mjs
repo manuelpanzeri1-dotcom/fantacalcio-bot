@@ -248,6 +248,26 @@ try{
   const ownerCookie=cookie;
   const outsider=(await ok('/api/register',{method:'POST',body:{email:'outsider-'+Date.now()+'@example.test',displayName:'Outside User',password:'outside-password-123'}})).user;
   const outsiderCookie=cookie;
+  cookie=outsiderCookie;
+  const outsiderWorld=await ok('/api/legends/world');
+  assert.equal(outsiderWorld.players.length,18,'A second account must receive its own independent Legends squad');
+  cookie=ownerCookie;
+  const managerChallenge=await ok('/api/legends/world',{method:'POST',body:{action:'challenge',opponentUserId:outsider.id,tactic:'attack'}});
+  assert.ok(managerChallenge.detail.includes('Sfida inviata'),'A manager must be able to challenge another independent club');
+  const sentChallengeState=await ok('/api/legends/world');
+  assert.equal(sentChallengeState.challenges.sent.length,1,'Outgoing manager challenges must persist');
+  cookie=outsiderCookie;
+  const incomingChallengeState=await ok('/api/legends/world');
+  assert.equal(incomingChallengeState.challenges.incoming.length,1,'The challenged manager must receive an inbox request');
+  const acceptedChallenge=await ok('/api/legends/world',{method:'POST',body:{action:'respond_challenge',challengeId:incomingChallengeState.challenges.incoming[0].id,accept:true,tactic:'defence'}});
+  assert.ok(acceptedChallenge.detail.includes('Sfida manageriale'),'Accepting a challenge must resolve a real manager-versus-manager match');
+  const outsiderAfterChallenge=await ok('/api/legends/world');
+  assert.ok(outsiderAfterChallenge.matches.some(match=>match.opponent_name==='Nebula United'),'The receiving club must store the shared challenge result');
+  cookie=ownerCookie;
+  const ownerAfterChallenge=await ok('/api/legends/world');
+  assert.ok(ownerAfterChallenge.matches.some(match=>match.opponent_name==='Nuovo Club'),'The challenging club must store the same match result');
+  assert.equal(ownerAfterChallenge.challenges.sent.length,0,'Completed challenges must leave the pending outbox');
+
   await db.query('UPDATE fantahub.users SET launch_access_until=NULL WHERE id=$1',[outsider.id]);
   const isolation=await request('/api/leagues/'+league.id+'/rosters');
   assert.equal(isolation.status,404,'Users outside a league must not read its rosters');
