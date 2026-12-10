@@ -307,7 +307,7 @@ try{
 
   const tradePreview=await ok('/api/leagues/'+league.id+'/trade-simulator',{method:'POST',body:{teamFrom:teamA.id,teamTo:teamB.id,playerOut:'Player One',playerIn:'Player Two'}});
   assert.equal(tradePreview.costDelta,-5);
-  assert.equal(tradePreview.before[teamA.id].A,1);
+  assert.equal(tradePreview.before[teamA.id].P,1,'The imported current-season listone role must be reflected in the trade simulator');
   assert.equal(tradePreview.after[teamA.id].D,1);
   await db.query(`INSERT INTO fantahub.subscriptions(scope,league_id,plan_code,status,starts_at,ends_at) VALUES('league',$1,'league_premium','active',now(),now()+interval '30 days')`,[league.id]);
   await db.query(`INSERT INTO fantahub.subscriptions(scope,league_id,plan_code,status,starts_at,ends_at) VALUES('league',$1,'complete_premium','active',now(),now()+interval '30 days')`,[league.id]);
