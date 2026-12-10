@@ -25,7 +25,7 @@ async function findLicensedCommonsPortrait(playerName){
   if(tokens.length<1)return null;
   const api='https://commons.wikimedia.org/w/api.php';
   const headers={'User-Agent':'FantaHub/1.1 (licensed football portrait lookup)','Accept':'application/json'};
-  const queries=[playerName,tokens.join(' '),tokens.slice().reverse().join(' ')],candidates=new Map();
+  const surname=tokens[tokens.length-1],queries=[playerName,'"'+playerName+'" footballer',tokens.join(' ')+' football',surname+' '+tokens[0]+' footballer',tokens.slice().reverse().join(' ')],candidates=new Map();
   for(const query of queries){
     const searchUrl=api+'?action=query&list=search&srnamespace=6&srlimit=20&srsearch='+encodeURIComponent(query)+'&format=json';
     const response=await fetch(searchUrl,{headers,signal:AbortSignal.timeout(12000)});
@@ -61,7 +61,7 @@ function decodeNewsXml(value){
 function parseNewsRss(xml){
   return [...String(xml||'').matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)].map(match=>{
     const item=match[1],field=name=>decodeNewsXml(item.match(new RegExp('<'+name+'(?:\\s[^>]*)?>([\\s\\S]*?)<\\/'+name+'>','i'))?.[1]||'');
-    return {title:field('title'),link:field('link'),pubDate:field('pubDate'),source:field('source')};
+    return {title:field('title'),link:field('link'),pubDate:field('pubDate'),source:field('source'),description:field('description')};
   }).filter(item=>item.title&&item.link);
 }
 function classifyPlayerNews(title){
@@ -1212,8 +1212,8 @@ async function route(req, res) {
     const limit=Math.min(40,Math.max(1,Number(body.limit)||40));
     const selected=await pool.query(`SELECT re.id,re.player_name FROM fantahub.roster_entries re
       JOIN fantahub.teams t ON t.id=re.team_id
-      WHERE t.league_id=$1 AND re.photo_url IS NULL AND COALESCE(re.photo_attempts,0)<3
-      ORDER BY COALESCE(re.photo_attempts,0),re.player_name LIMIT $2`,[leagueId,limit]);
+      WHERE t.league_id=$1 AND re.photo_url IS NULL AND (COALESCE(re.photo_attempts,0)<3 OR re.photo_checked_at<now()-interval '1 day')
+      ORDER BY COALESCE(re.photo_attempts,0),re.photo_checked_at NULLS FIRST,re.player_name LIMIT $2`,[leagueId,limit]);
     let updated=0,notFound=0,failed=0;
     let cursor=0;
     const workers=Array.from({length:Math.min(4,selected.rows.length)},async()=>{
@@ -1289,17 +1289,20 @@ async function route(req, res) {
         if(!name||!tokens.length)continue;
         const club=String(row.club||'').trim();
         const playerQuery='"'+name.replace(/"/g,'')+'"'+(club?' "'+club.replace(/"/g,'')+'"':'');
-        const terms='(infortunio OR infortunato OR convocati OR convocazione OR squalifica OR espulso OR indisponibile OR recuperato OR dubbio OR rientra OR "torna in gruppo")';
-        const feedUrl='https://news.google.com/rss/search?q='+encodeURIComponent(playerQuery+' '+terms+' when:10d')+'&hl=it&gl=IT&ceid=IT:it';
+        const terms='(infortunio OR infortunato OR convocati OR convocazione OR squalifica OR espulso OR indisponibile OR recuperato OR dubbio OR rientra OR "torna in gruppo" OR "salta la gara")';
+        const feedUrl='https://news.google.com/rss/search?q='+encodeURIComponent(playerQuery+' '+terms+' when:14d')+'&hl=it&gl=IT&ceid=IT:it';
         try{
           const response=await fetch(feedUrl,{headers:{'User-Agent':'Mozilla/5.0 (compatible; FantaHubNews/1.0)','Accept':'application/rss+xml, application/xml, text/xml'},signal:AbortSignal.timeout(6500)});
           if(!response.ok)continue;
           const xml=await response.text(),items=parseNewsRss(xml).slice(0,12);
           const candidates=items.filter(item=>{
             const published=new Date(item.pubDate);
-            const recent=Number.isNaN(published.getTime())||checkedAt-published<=8*24*60*60*1000;
-            const title=normalizePlayerText(item.title);
-            const playerMention=tokens.length===1?title.includes(tokens[0]):tokens.every(token=>title.includes(token));
+            const recent=Number.isNaN(published.getTime())||checkedAt-published<=10*24*60*60*1000;
+            const title=normalizePlayerText(item.title),searchable=normalizePlayerText(item.title+' '+item.description),searchTokens=searchable.split(' ');
+            const fullNameMatch=tokens.every(token=>searchTokens.includes(token));
+            const clubTokens=normalizePlayerText(club).split(' ').filter(token=>token.length>2);
+            const surnameAndClubMatch=!!clubTokens.length&&searchTokens.includes(tokens[tokens.length-1])&&clubTokens.every(token=>searchTokens.includes(token));
+            const playerMention=tokens.length===1?searchTokens.includes(tokens[0]):(fullNameMatch||surnameAndClubMatch);
             return recent&&playerMention;
           }).map(item=>({...item,status:classifyPlayerNews(item.title)})).filter(item=>item.status);
           if(!candidates.length)continue;
@@ -1386,10 +1389,15 @@ async function route(req, res) {
   if(playerAvailability&&req.method==='GET'){
     const leagueId=playerAvailability[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
-    const result=await pool.query(`SELECT player_name,status,reason,source,checked_at,expires_at,
-      (expires_at IS NOT NULL AND expires_at<=now()) AS expired
-      FROM fantahub.player_availability WHERE league_id=$1 ORDER BY player_name`,[leagueId]);
-    return send(res,200,{rows:result.rows});
+    const [result,sync]=await Promise.all([
+      pool.query(`SELECT player_name,status,reason,source,checked_at,expires_at,
+        (expires_at IS NOT NULL AND expires_at<=now()) AS expired
+        FROM fantahub.player_availability WHERE league_id=$1 ORDER BY player_name`,[leagueId]),
+      url.searchParams.get('teamId')
+        ?pool.query('SELECT checked_at,players_checked,signals_found FROM fantahub.player_news_syncs WHERE league_id=$1 AND team_id=$2',[leagueId,String(url.searchParams.get('teamId'))])
+        :Promise.resolve({rows:[]})
+    ]);
+    return send(res,200,{rows:result.rows,newsSync:sync.rows[0]||null});
   }
   if(playerAvailability&&req.method==='PUT'){
     const leagueId=playerAvailability[1],member=await pool.query("SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2",[leagueId,user.id]);

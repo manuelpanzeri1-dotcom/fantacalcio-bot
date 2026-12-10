@@ -84,7 +84,7 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
         '<section class="card roster-controls"><div class="field"><label>Squadra</label><select class="control" id="roster-team">' + teamOptions + '</select></div>' +
         '<div class="field"><label>Cerca giocatore o squadra</label><input class="control" id="roster-search" placeholder="Cerca nella lega..."></div>' +
         '<div class="field"><label>Filtra ruolo</label><select class="control" id="roster-role"><option value="all">Tutti</option><option value="P">Portieri</option><option value="D">Difensori</option><option value="C">Centrocampisti</option><option value="A">Attaccanti</option></select></div>' +
-        (isAdmin() ? '<div class="roster-photo-tools"><button class="btn secondary" id="roster-photo-sync" type="button">✦ Cerca foto autorizzate</button><small id="roster-photo-status">Ricerca fino a 40 calciatori per volta. Le immagini senza licenza verificabile vengono ignorate.</small></div>' : '') + '</section>' +
+        (isAdmin() ? '<div class="roster-photo-tools"><button class="btn secondary" id="roster-photo-sync" type="button">✦ Cerca foto autorizzate</button><small id="roster-photo-status">Foto presenti: ' + all.filter(player => !!player.photo_url).length + ' su ' + all.length + '. La ricerca parte automaticamente al primo accesso, 40 calciatori per ciclo.</small></div>' : '') + '</section>' +
         '<div class="roster-role-grid">' + (rows.length ? roleCards : '<div class="card empty"><strong>Questa rosa è vuota.</strong>Seleziona una squadra o importa le rose dalla Gestione lega.</div>') + '</div>' +
         (isAdmin() && teams.length ? '<section class="card roster-add-card"><div class="card-head"><h2>＋ Aggiungi calciatore</h2><span class="badge">Amministratori</span></div><form id="roster-add-form" class="form-grid">' +
           '<div class="field span2"><label>Squadra</label><select name="team">' + teams.map(team => '<option value="' + team.id + '">' + safeText(team.name) + '</option>').join("") + '</select></div>' +
@@ -104,6 +104,7 @@ window.FantaHubOverrides = ({ fetchLeagueData, teamAvatar }) => {
           const refreshedStatus=q("#roster-photo-status");if(refreshedStatus)refreshedStatus.textContent=summary;
         }catch(error){status.textContent=error.message;photoSyncButton.disabled=false;photoSyncButton.textContent="✦ Riprova ricerca foto";}
       };
+      if(photoSyncButton&&all.some(player=>!player.photo_url)&&!window.__fhPhotoLookupStarted){window.__fhPhotoLookupStarted=true;photoSyncButton.click();}
       const applyFilters = () => {
         const query = q("#roster-search").value.toLocaleLowerCase("it"), role = q("#roster-role").value;
         qa("[data-player-row]").forEach(row => {
