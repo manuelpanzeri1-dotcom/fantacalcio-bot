@@ -145,6 +145,19 @@ CREATE TABLE IF NOT EXISTS fantahub.imports (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS fantahub.player_availability (
+  league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
+  player_name text NOT NULL,
+  status text NOT NULL CHECK(status IN ('available','injured','suspended','red_card','doubtful')),
+  reason text NOT NULL DEFAULT '',
+  source text NOT NULL DEFAULT '',
+  checked_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz,
+  updated_by uuid REFERENCES fantahub.users(id) ON DELETE SET NULL,
+  PRIMARY KEY(league_id,player_name)
+);
+CREATE INDEX IF NOT EXISTS player_availability_expiry_idx ON fantahub.player_availability(league_id,expires_at);
+
 CREATE TABLE IF NOT EXISTS fantahub.player_catalog (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
