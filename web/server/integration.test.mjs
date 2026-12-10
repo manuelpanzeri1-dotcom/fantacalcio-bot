@@ -124,6 +124,7 @@ try{
   assert.ok(pageHtml.includes('STAFF TECNICO')&&pageHtml.includes('data-lm-hire'),'Legends must expose recruitable staff with gameplay effects');
   assert.ok(pageHtml.includes('Stagioni concluse')&&pageHtml.includes('seasonRows')&&pageHtml.includes('match_type===\'challenge\''),'Legends must show season history and distinguish PvP matches from league fixtures');
   assert.ok(pageHtml.includes('CLASSIFICA DIVISIONE')&&pageHtml.includes('divisionRows'),'Legends must show standings for the manager division');
+  assert.ok(pageHtml.includes('CALENDARIO STAGIONE')&&pageHtml.includes('fixtureRows')&&pageHtml.includes('lm-next-fixture'),'Legends must show the persistent 36-round fixture calendar');
   assert.ok(pageHtml.includes('fantahub-design-system-v3')&&pageHtml.includes('select option'),'Native dropdown options must use the unified readable dark contrast');
   assert.ok(pageHtml.includes('/api/legends/world')&&pageHtml.includes('lm-wallet')&&pageHtml.includes('lm-activity'),'Legends must render saved independent manager resources and its activity feed');
   assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
@@ -187,6 +188,8 @@ try{
   assert.equal(virtualStart.players.length,18,'A new manager must receive a complete virtual starting squad');
   assert.deepEqual(virtualStart.counts,{P:3,D:5,C:6,A:4},'The virtual squad must contain a balanced set of all four roles');
   assert.ok(virtualStart.market.length>0,'The independent transfer market must contain virtual free agents');
+  assert.equal(virtualStart.fixtures.length,5,'A new club must receive its first five upcoming season fixtures');
+  assert.equal(Number(virtualStart.nextFixture.matchday),1,'The first scheduled fixture must be matchday one');
   assert.equal(Number(virtualStart.profile.coins),2500,'New clubs must receive their own starting currency');
   await ok('/api/legends/world',{method:'POST',body:{action:'rename',clubName:'Nebula United'}});
   const renamedWorld=await ok('/api/legends/world');
@@ -202,6 +205,7 @@ try{
   assert.equal(repeatedVirtualMatch.status,409,'Only one virtual league match may be played per day');
   const worldAfterMatch=await ok('/api/legends/world');
   assert.equal(worldAfterMatch.matches.length,1,'The virtual match must persist in the manager history');
+  assert.equal(Number(worldAfterMatch.fixtures[0].matchday),2,'Playing a match must advance the saved fixture calendar');
   assert.ok(worldAfterMatch.leaderboard.some(row=>row.user_id===account.user.id),'Independent clubs must appear in the manager leaderboard');
   const injuredPlayer=worldAfterMatch.players[0];
   await db.query('UPDATE fantahub.legends_world_players SET injury_days=0 WHERE owner_user_id=$1',[account.user.id]);
@@ -294,6 +298,7 @@ try{
   assert.ok(finalSeasonMatch.detail.includes('Stagione completata'),'The 36th league match must close the current season');
   const promotedWorld=await ok('/api/legends/world');
   assert.equal(Number(promotedWorld.profile.season),2,'Completing 36 matches must start the next manager season');
+  assert.equal(Number(promotedWorld.nextFixture.matchday),1,'A new season must start with a fresh scheduled calendar');
   assert.equal(promotedWorld.profile.division,'Silver','A high-points season must promote a Bronze club to Silver');
   assert.ok(Number(promotedWorld.seasonHistory[0].wins)>=34,'The completed season record must persist all 36 match outcomes');
 
