@@ -1199,6 +1199,28 @@ async function route(req, res) {
     return send(res,200,{ok:true,checked:selected.rowCount,updated,notFound,failed,remaining:remaining.rows[0].count,
       message:'Ricerca completata. I giocatori senza foto possono essere riprovati fino a tre volte; le immagini vengono salvate solo con licenza libera verificata.'});
   }
+  if(req.method==='GET'&&url.pathname==='/api/player-photo'){
+    const raw=String(url.searchParams.get('url')||'');
+    let target;
+    try{target=new URL(raw);}catch{return send(res,400,{error:'Indirizzo immagine non valido.'});}
+    if(target.protocol!=='https:'||target.hostname!=='upload.wikimedia.org'||target.username||target.password)return send(res,400,{error:'Sono ammesse solo immagini Wikimedia Commons verificate.'});
+    try{
+      let response=await fetch(target.href,{headers:{'User-Agent':'FantaHub/1.1 (player portrait proxy)','Accept':'image/avif,image/webp,image/png,image/jpeg'},signal:AbortSignal.timeout(10000),redirect:'manual'});
+      if(response.status>=300&&response.status<400){
+        const location=response.headers.get('location');
+        if(!location)return send(res,502,{error:'Fonte immagine non disponibile.'});
+        const redirected=new URL(location,target.href);
+        if(redirected.protocol!=='https:'||redirected.hostname!=='upload.wikimedia.org')return send(res,502,{error:'Reindirizzamento immagine non autorizzato.'});
+        response=await fetch(redirected.href,{headers:{'User-Agent':'FantaHub/1.1 (player portrait proxy)','Accept':'image/avif,image/webp,image/png,image/jpeg'},signal:AbortSignal.timeout(10000),redirect:'manual'});
+      }
+      const type=String(response.headers.get('content-type')||'').split(';')[0].toLowerCase();
+      if(!response.ok||!['image/jpeg','image/png','image/webp','image/avif'].includes(type))return send(res,502,{error:'La fonte non ha restituito una fotografia valida.'});
+      const bytes=Buffer.from(await response.arrayBuffer());
+      if(!bytes.length||bytes.length>5*1024*1024)return send(res,502,{error:'Dimensione immagine non valida.'});
+      res.writeHead(200,{'content-type':type,'content-length':bytes.length,'cache-control':'public, max-age=86400, stale-while-revalidate=604800','x-content-type-options':'nosniff'});
+      return res.end(bytes);
+    }catch(error){return send(res,502,{error:'Immagine temporaneamente non disponibile.'});}
+  }
   const playerAvailability=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/player-availability$/i);
   if(playerAvailability&&req.method==='GET'){
     const leagueId=playerAvailability[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
