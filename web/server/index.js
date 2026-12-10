@@ -13,6 +13,41 @@ const SESSION_DAYS = 14;
 const MAX_BODY = 2 * 1024 * 1024;
 const attempts = new Map();
 
+function cleanCommonsText(value){
+  return String(value||'').replace(/<[^>]*>/g,' ').replace(/&amp;/g,'&').replace(/&#39;/g,"'").replace(/&quot;/g,'"').replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim().slice(0,240);
+}
+function normalizePlayerText(value){
+  return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('en')
+    .replace(/\.[a-z0-9]{2,5}$/i,'').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+}
+async function findLicensedCommonsPortrait(playerName){
+  const name=normalizePlayerText(playerName);
+  if(name.length<5)return null;
+  const api='https://commons.wikimedia.org/w/api.php';
+  const headers={'User-Agent':'FantaHub/1.0 (player portrait lookup; contact: support@fantahub.app)','Accept':'application/json'};
+  const searchUrl=api+'?action=query&list=search&srnamespace=6&srlimit=6&srsearch='+encodeURIComponent('"'+playerName+'"')+'&format=json&origin=*';
+  const searchResponse=await fetch(searchUrl,{headers,signal:AbortSignal.timeout(10000)});
+  if(!searchResponse.ok)throw new Error('Wikimedia search HTTP '+searchResponse.status);
+  const searchData=await searchResponse.json();
+  for(const candidate of searchData.query?.search||[]){
+    const title=String(candidate.title||'');
+    if(!normalizePlayerText(title).includes(name))continue;
+    const infoUrl=api+'?action=query&prop=imageinfo&titles='+encodeURIComponent(title)+'&iiprop=url|extmetadata&iiurlwidth=240&format=json&origin=*';
+    const infoResponse=await fetch(infoUrl,{headers,signal:AbortSignal.timeout(10000)});
+    if(!infoResponse.ok)continue;
+    const infoData=await infoResponse.json();
+    const page=Object.values(infoData.query?.pages||{})[0],info=page?.imageinfo?.[0],meta=info?.extmetadata||{};
+    const license=cleanCommonsText(meta.LicenseShortName?.value);
+    const licenseUrl=String(meta.LicenseUrl?.value||'').trim();
+    const allowed=/^(CC0|CC BY(?:-SA)?(?: 1\.0| 2\.0| 2\.5| 3\.0| 4\.0)?|Public domain)$/i.test(license);
+    if(!info?.thumburl||!allowed||!/^https:\/\//i.test(licenseUrl))continue;
+    const credit=cleanCommonsText(meta.Attribution?.value||meta.Artist?.value||meta.Credit?.value||'Autore non indicato');
+    const sourceUrl='https://commons.wikimedia.org/wiki/'+encodeURIComponent(title.replace(/ /g,'_'));
+    return {photoUrl:info.thumburl,photoCredit:credit,photoLicense:license,photoSourceUrl:sourceUrl};
+  }
+  return null;
+}
+
 // Inviti: nel database viene conservato solo l'hash del token, mai il link segreto.
 async function ensureInviteTable(){
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.league_invites (
@@ -60,6 +95,10 @@ async function ensureDataSchema(){
     USING CASE WHEN purchase_price IS NULL THEN NULL ELSE round(purchase_price) END`);
   await pool.query('ALTER TABLE fantahub.roster_entries ADD COLUMN IF NOT EXISTS loan_to_team_id uuid REFERENCES fantahub.teams(id) ON DELETE SET NULL');
   await pool.query('ALTER TABLE fantahub.roster_entries ADD COLUMN IF NOT EXISTS photo_url text');
+  await pool.query('ALTER TABLE fantahub.roster_entries ADD COLUMN IF NOT EXISTS photo_credit text');
+  await pool.query('ALTER TABLE fantahub.roster_entries ADD COLUMN IF NOT EXISTS photo_license text');
+  await pool.query('ALTER TABLE fantahub.roster_entries ADD COLUMN IF NOT EXISTS photo_source_url text');
+  await pool.query('ALTER TABLE fantahub.roster_entries ADD COLUMN IF NOT EXISTS photo_checked_at timestamptz');
 
   await pool.query('CREATE INDEX IF NOT EXISTS roster_entries_loan_to_idx ON fantahub.roster_entries(loan_to_team_id) WHERE loan_to_team_id IS NOT NULL');
   await pool.query(`ALTER TABLE fantahub.transactions ALTER COLUMN credits TYPE numeric(10,0) USING round(credits)`);
@@ -1056,11 +1095,49 @@ async function route(req, res) {
     }catch(e){await client.query('ROLLBACK');return send(res,400,{error:e.message||'Classifica non aggiornata.'});}
     finally{client.release();}
   }
+  const photoSync=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/player-images\/sync$/i);
+  if(photoSync&&req.method==='POST'){
+    const leagueId=photoSync[1];
+    const admin=await pool.query("SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2 AND role IN ('owner','admin')",[leagueId,user.id]);
+    if(!admin.rowCount)return send(res,403,{error:'Solo il proprietario o un amministratore può avviare la ricerca delle foto.'});
+    const limit=Math.min(40,Math.max(1,Number(body.limit)||40));
+    const selected=await pool.query(`SELECT re.id,re.player_name FROM fantahub.roster_entries re
+      JOIN fantahub.teams t ON t.id=re.team_id
+      WHERE t.league_id=$1 AND re.photo_url IS NULL AND re.photo_checked_at IS NULL
+      ORDER BY re.player_name LIMIT $2`,[leagueId,limit]);
+    let updated=0,notFound=0,failed=0;
+    let cursor=0;
+    const workers=Array.from({length:Math.min(4,selected.rows.length)},async()=>{
+      while(cursor<selected.rows.length){
+        const row=selected.rows[cursor++];
+        try{
+          const portrait=await findLicensedCommonsPortrait(row.player_name);
+          if(portrait){
+            const saved=await pool.query(`UPDATE fantahub.roster_entries re SET photo_url=$1,photo_credit=$2,photo_license=$3,photo_source_url=$4,photo_checked_at=now()
+              FROM fantahub.teams t WHERE re.id=$5 AND re.team_id=t.id AND t.league_id=$6 AND re.photo_url IS NULL
+              RETURNING re.id`,[portrait.photoUrl,portrait.photoCredit,portrait.photoLicense,portrait.photoSourceUrl,row.id,leagueId]);
+            if(saved.rowCount)updated++;
+          }else{
+            await pool.query('UPDATE fantahub.roster_entries SET photo_checked_at=now() WHERE id=$1 AND photo_url IS NULL',[row.id]);
+            notFound++;
+          }
+        }catch(error){
+          failed++;
+          console.warn('Commons portrait lookup failed for',row.player_name,error.message);
+        }
+      }
+    });
+    await Promise.all(workers);
+    const remaining=await pool.query(`SELECT count(*)::int AS count FROM fantahub.roster_entries re
+      JOIN fantahub.teams t ON t.id=re.team_id WHERE t.league_id=$1 AND re.photo_url IS NULL AND re.photo_checked_at IS NULL`,[leagueId]);
+    return send(res,200,{ok:true,checked:selected.rowCount,updated,notFound,failed,remaining:remaining.rows[0].count,
+      message:'Sono state associate solo immagini con licenza libera verificata e nome del file corrispondente al calciatore.'});
+  }
   const allRosters=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/rosters$/i);
   if(req.method==='GET'&&allRosters){
     const leagueId=allRosters[1],m=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
     if(!m.rowCount)return send(res,404,{error:'Lega non trovata.'});
-    const r=await pool.query("SELECT COALESCE(lt.id,t.id) AS team_id,COALESCE(lt.name,t.name) AS team_name,t.id AS owner_team_id,t.name AS owner_team_name,lt.id AS loan_to_team_id,lt.name AS loan_to_team_name,(lt.id IS NOT NULL) AS on_loan,re.id,re.player_name,re.role,re.purchase_price,re.photo_url FROM fantahub.teams t LEFT JOIN fantahub.roster_entries re ON re.team_id=t.id LEFT JOIN fantahub.teams lt ON lt.id=re.loan_to_team_id AND lt.league_id=$1 WHERE t.league_id=$1 AND (re.id IS NULL OR NOT EXISTS (SELECT 1 FROM fantahub.roster_entries loan_owner WHERE loan_owner.team_id<>t.id AND loan_owner.loan_to_team_id=t.id AND lower(loan_owner.player_name)=lower(re.player_name))) ORDER BY COALESCE(lt.name,t.name),CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 WHEN 'A' THEN 4 ELSE 5 END,re.player_name",[leagueId]);
+    const r=await pool.query("SELECT COALESCE(lt.id,t.id) AS team_id,COALESCE(lt.name,t.name) AS team_name,t.id AS owner_team_id,t.name AS owner_team_name,lt.id AS loan_to_team_id,lt.name AS loan_to_team_name,(lt.id IS NOT NULL) AS on_loan,re.id,re.player_name,re.role,re.purchase_price,re.photo_url,re.photo_credit,re.photo_license,re.photo_source_url FROM fantahub.teams t LEFT JOIN fantahub.roster_entries re ON re.team_id=t.id LEFT JOIN fantahub.teams lt ON lt.id=re.loan_to_team_id AND lt.league_id=$1 WHERE t.league_id=$1 AND (re.id IS NULL OR NOT EXISTS (SELECT 1 FROM fantahub.roster_entries loan_owner WHERE loan_owner.team_id<>t.id AND loan_owner.loan_to_team_id=t.id AND lower(loan_owner.player_name)=lower(re.player_name))) ORDER BY COALESCE(lt.name,t.name),CASE re.role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 WHEN 'A' THEN 4 ELSE 5 END,re.player_name",[leagueId]);
     return send(res,200,{rows:r.rows});
   }
   const rosterHistory=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/roster-history$/i);
