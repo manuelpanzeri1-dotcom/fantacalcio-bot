@@ -143,14 +143,14 @@ async function ensureDataSchema(){
     PRIMARY KEY(league_id,player_name)
   )`);
   await pool.query('CREATE INDEX IF NOT EXISTS player_availability_expiry_idx ON fantahub.player_availability(league_id,expires_at)');
-  await pool.query(\`CREATE TABLE IF NOT EXISTS fantahub.player_news_syncs (
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.player_news_syncs (
     league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,
     team_id uuid NOT NULL REFERENCES fantahub.teams(id) ON DELETE CASCADE,
     checked_at timestamptz NOT NULL DEFAULT now(),
     players_checked integer NOT NULL DEFAULT 0,
     signals_found integer NOT NULL DEFAULT 0,
     PRIMARY KEY(league_id,team_id)
-  )\`);
+  )`);
   await pool.query('ALTER TABLE fantahub.imports DROP CONSTRAINT IF EXISTS imports_kind_check');
   await pool.query(`ALTER TABLE fantahub.imports ADD CONSTRAINT imports_kind_check CHECK(kind IN ('rosters','standings','calendar','results','mixed','listone'))`);
 
@@ -1271,11 +1271,11 @@ async function route(req, res) {
     if(previous.rowCount&&Date.now()-new Date(previous.rows[0].checked_at).getTime()<3*60*60*1000){
       return send(res,200,{ok:true,skipped:true,checked:previous.rows[0].players_checked,signals:previous.rows[0].signals_found,checkedAt:previous.rows[0].checked_at,nextCheckAfterHours:3});
     }
-    const roster=await pool.query(\`SELECT DISTINCT re.player_name,COALESCE(pc.club,'') AS club
+    const roster=await pool.query(`SELECT DISTINCT re.player_name,COALESCE(pc.club,'') AS club
       FROM fantahub.roster_entries re JOIN fantahub.teams t ON t.id=re.team_id
       LEFT JOIN fantahub.player_catalog pc ON pc.league_id=$1 AND pc.season=(SELECT season FROM fantahub.leagues WHERE id=$1)
         AND lower(trim(pc.player_name))=lower(trim(re.player_name))
-      WHERE t.id=$2 AND re.player_name IS NOT NULL AND trim(re.player_name)<>'' ORDER BY re.player_name LIMIT 30\`,[leagueId,teamId]);
+      WHERE t.id=$2 AND re.player_name IS NOT NULL AND trim(re.player_name)<>'' ORDER BY re.player_name LIMIT 30`,[leagueId,teamId]);
     const checkedAt=new Date(),expiresAt=new Date(checkedAt.getTime()+36*60*60*1000);
     let cursor=0,signals=0;
     const worker=async()=>{
@@ -1301,17 +1301,17 @@ async function route(req, res) {
           const evidence=candidates[0],domain=(()=>{try{return new URL(evidence.link).hostname.replace(/^www\./,'');}catch{return 'Google News';}})();
           const source=('FantaHub News · '+domain+' · '+evidence.link).slice(0,240);
           const reason=('Segnale rilevato in una notizia recente: '+evidence.title).slice(0,240);
-          const saved=await pool.query(\`INSERT INTO fantahub.player_availability(league_id,player_name,status,reason,source,checked_at,expires_at,updated_by)
+          const saved=await pool.query(`INSERT INTO fantahub.player_availability(league_id,player_name,status,reason,source,checked_at,expires_at,updated_by)
             VALUES($1,$2,$3,$4,$5,$6,$7,NULL)
             ON CONFLICT(league_id,player_name) DO UPDATE SET status=EXCLUDED.status,reason=EXCLUDED.reason,source=EXCLUDED.source,checked_at=EXCLUDED.checked_at,expires_at=EXCLUDED.expires_at,updated_by=NULL
-            WHERE fantahub.player_availability.updated_by IS NULL OR fantahub.player_availability.source LIKE 'FantaHub News%'\`,[leagueId,name,evidence.status,reason,source,checkedAt,expiresAt]);
+            WHERE fantahub.player_availability.updated_by IS NULL OR fantahub.player_availability.source LIKE 'FantaHub News%'`,[leagueId,name,evidence.status,reason,source,checkedAt,expiresAt]);
           if(saved.rowCount)signals++;
         }catch(error){/* Una fonte non disponibile non deve bloccare gli altri calciatori. */}
       }
     };
     await Promise.all(Array.from({length:Math.min(8,roster.rows.length)},()=>worker()));
-    await pool.query(\`INSERT INTO fantahub.player_news_syncs(league_id,team_id,checked_at,players_checked,signals_found)
-      VALUES($1,$2,$3,$4,$5) ON CONFLICT(league_id,team_id) DO UPDATE SET checked_at=EXCLUDED.checked_at,players_checked=EXCLUDED.players_checked,signals_found=EXCLUDED.signals_found\`,
+    await pool.query(`INSERT INTO fantahub.player_news_syncs(league_id,team_id,checked_at,players_checked,signals_found)
+      VALUES($1,$2,$3,$4,$5) ON CONFLICT(league_id,team_id) DO UPDATE SET checked_at=EXCLUDED.checked_at,players_checked=EXCLUDED.players_checked,signals_found=EXCLUDED.signals_found`,
       [leagueId,teamId,checkedAt,roster.rows.length,signals]);
     return send(res,200,{ok:true,skipped:false,checked:roster.rows.length,signals,checkedAt:checkedAt.toISOString(),expiresAt:expiresAt.toISOString(),source:'Google News RSS · notizie degli ultimi 7 giorni'});
   }
