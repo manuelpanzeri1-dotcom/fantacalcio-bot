@@ -1837,7 +1837,56 @@ async function route(req, res) {
         const q=await client.query('SELECT * FROM fantahub.legends_world_clubs WHERE user_id=$1 FOR UPDATE',[user.id]),p=q.rows[0];
         const action=String(body.action||''),rep=Number(p.reputation);
         let coinsDelta=0,repDelta=0,detail='',actionCode=action;
-        if(action==='rename'){
+        if(action==='challenge'){
+          const opponentId=String(body.opponentUserId||''),tactic=String(body.tactic||'balanced'),validTactics=['balanced','attack','defence','possession','counter'];
+          if(!/^[0-9a-f-]{36}$/i.test(opponentId)||opponentId===user.id){await client.query('ROLLBACK');return send(res,400,{error:'Seleziona un manager valido da sfidare.'});}
+          if(!validTactics.includes(tactic)){await client.query('ROLLBACK');return send(res,400,{error:'Tattica non riconosciuta.'});}
+          const opponent=await client.query('SELECT c.user_id,c.club_name FROM fantahub.legends_world_clubs c WHERE c.user_id=$1',[opponentId]);
+          if(!opponent.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Questo manager non ha ancora creato il proprio club Legends.'});}
+          const existing=await client.query("SELECT 1 FROM fantahub.legends_world_challenges WHERE status='pending' AND ((challenger_id=$1 AND opponent_id=$2) OR (challenger_id=$2 AND opponent_id=$1))",[user.id,opponentId]);
+          if(existing.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Esiste già una sfida in attesa tra questi due club.'});}
+          const created=await client.query('INSERT INTO fantahub.legends_world_challenges(challenger_id,opponent_id,challenger_tactic) VALUES($1,$2,$3) RETURNING id',[user.id,opponentId,tactic]);
+          detail='Sfida inviata a '+opponent.rows[0].club_name+'. In attesa della risposta del manager.';
+          actionCode='challenge_'+created.rows[0].id;
+        }else if(action==='respond_challenge'){
+          const challengeId=String(body.challengeId||''),accept=body.accept===true;
+          const challenge=await client.query("SELECT * FROM fantahub.legends_world_challenges WHERE id=$1 AND opponent_id=$2 AND status='pending' FOR UPDATE",[challengeId,user.id]);
+          if(!challenge.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Sfida non trovata o già gestita.'});}
+          const ch=challenge.rows[0];
+          if(!accept){
+            await client.query("UPDATE fantahub.legends_world_challenges SET status='declined',resolved_at=now() WHERE id=$1",[challengeId]);
+            detail='Hai rifiutato la sfida di un altro manager.';actionCode='challenge_declined_'+challengeId;
+          }else{
+            const challengerResult=await client.query('SELECT * FROM fantahub.legends_world_clubs WHERE user_id=$1 FOR UPDATE',[ch.challenger_id]);
+            if(!challengerResult.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Il club sfidante non è più disponibile.'});}
+            const challenger=challengerResult.rows[0],tactics={balanced:{label:'Equilibrio',bonus:x=>0},attack:{label:'Attacco totale',bonus:x=>Number(x.a)*0.8+Number(x.c)*0.25},defence:{label:'Blocco difensivo',bonus:x=>Number(x.p)*0.6+Number(x.d)*0.55},possession:{label:'Possesso palla',bonus:x=>Number(x.c)*0.7+Number(x.d)*0.2},counter:{label:'Contropiede',bonus:x=>Number(x.a)*0.6+Number(x.d)*0.35}};
+            const opponentTactic=String(body.tactic||'balanced');
+            if(!tactics[opponentTactic]){await client.query('ROLLBACK');return send(res,400,{error:'Tattica non riconosciuta.'});}
+            const [challengerSquad,opponentSquad]=await Promise.all([
+              client.query("SELECT count(*)::int AS n,COALESCE(avg(overall*fitness/100.0),0)::numeric AS avg_power,count(*) FILTER(WHERE role='P')::int AS p,count(*) FILTER(WHERE role='D')::int AS d,count(*) FILTER(WHERE role='C')::int AS c,count(*) FILTER(WHERE role='A')::int AS a FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0",[ch.challenger_id]),
+              client.query("SELECT count(*)::int AS n,COALESCE(avg(overall*fitness/100.0),0)::numeric AS avg_power,count(*) FILTER(WHERE role='P')::int AS p,count(*) FILTER(WHERE role='D')::int AS d,count(*) FILTER(WHERE role='C')::int AS c,count(*) FILTER(WHERE role='A')::int AS a FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0",[user.id])
+            ]);
+            if(Number(challengerSquad.rows[0].n)<11||Number(opponentSquad.rows[0].n)<11){await client.query('ROLLBACK');return send(res,409,{error:'Entrambi i club devono avere almeno 11 calciatori disponibili.'});}
+            const challengerPower=Math.round(Number(challengerSquad.rows[0].avg_power)+Number(challenger.stadium_level)*1.5+Number(challenger.training_level)+Math.round(tactics[ch.challenger_tactic].bonus(challengerSquad.rows[0]))),opponentPower=Math.round(Number(opponentSquad.rows[0].avg_power)+Number(p.stadium_level)*1.5+Number(p.training_level)+Math.round(tactics[opponentTactic].bonus(opponentSquad.rows[0])));
+            const challengerScore=Math.max(0,Math.min(5,Math.round(1.25+(challengerPower-opponentPower)/13+Math.random()*1.6))),opponentScore=Math.max(0,Math.min(5,Math.round(1.2+(opponentPower-challengerPower)/13+Math.random()*1.6)));
+            const challengerOutcome=challengerScore>opponentScore?'W':challengerScore===opponentScore?'D':'L',opponentOutcome=challengerOutcome==='W'?'L':challengerOutcome==='L'?'W':'D';
+            const challengerCoins=(challengerOutcome==='W'?180:challengerOutcome==='D'?110:60)+Number(challenger.stadium_level)*5,opponentCoins=(opponentOutcome==='W'?180:opponentOutcome==='D'?110:60)+Number(p.stadium_level)*5;
+            const challengerRep=challengerOutcome==='W'?28:challengerOutcome==='D'?15:7,opponentRep=opponentOutcome==='W'?28:opponentOutcome==='D'?15:7;
+            const nextChallengerRep=Number(challenger.reputation)+challengerRep,nextOpponentRep=Number(p.reputation)+opponentRep;
+            const divisionFor=rep=>rep>=5000?'Elite':rep>=2500?'Gold':rep>=1000?'Silver':'Bronze';
+            await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+$2,reputation=$3,level=$4,division=$5,updated_at=now() WHERE user_id=$1',[ch.challenger_id,challengerCoins,nextChallengerRep,Math.floor(nextChallengerRep/100)+1,divisionFor(nextChallengerRep)]);
+            coinsDelta=opponentCoins;repDelta=opponentRep;
+            await client.query("UPDATE fantahub.legends_world_challenges SET status='completed',opponent_tactic=$2,challenger_score=$3,opponent_score=$4,resolved_at=now() WHERE id=$1",[challengeId,opponentTactic,challengerScore,opponentScore]);
+            const challengerDay=await client.query('SELECT count(*)::int AS n FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2',[ch.challenger_id,challenger.season]),opponentDay=await client.query('SELECT count(*)::int AS n FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2',[user.id,p.season]);
+            await client.query('INSERT INTO fantahub.legends_world_matches(user_id,season,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',[ch.challenger_id,challenger.season,Number(challengerDay.rows[0].n)+1,p.club_name,challengerPower,opponentPower,challengerScore,opponentScore,challengerOutcome,challengerCoins,challengerRep]);
+            await client.query('INSERT INTO fantahub.legends_world_matches(user_id,season,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',[user.id,p.season,Number(opponentDay.rows[0].n)+1,challenger.club_name,opponentPower,challengerPower,opponentScore,challengerScore,opponentOutcome,opponentCoins,opponentRep]);
+            await client.query('UPDATE fantahub.legends_world_players SET fitness=GREATEST(45,fitness-7),injury_days=GREATEST(0,injury_days-1) WHERE owner_user_id IN ($1,$2)',[ch.challenger_id,user.id]);
+            const challengerDetail='Sfida contro '+p.club_name+': '+challenger.club_name+' '+challengerScore+'-'+opponentScore+' '+p.club_name+'. '+(challengerOutcome==='W'?'Vittoria':challengerOutcome==='D'?'Pareggio':'Sconfitta')+'.';
+            detail='Sfida manageriale contro '+challenger.club_name+': '+p.club_name+' '+opponentScore+'-'+challengerScore+' '+challenger.club_name+'. Tattica: '+tactics[opponentTactic].label+'. '+(opponentOutcome==='W'?'Vittoria':opponentOutcome==='D'?'Pareggio':'Sconfitta')+'.';
+            await client.query('INSERT INTO fantahub.legends_world_actions(user_id,action_code,detail,coins_delta,reputation_delta) VALUES($1,$2,$3,$4,$5)',[ch.challenger_id,'challenge_result_'+challengeId,challengerDetail,challengerCoins,challengerRep]);
+            actionCode='challenge_accept_'+challengeId;
+          }
+        }else if(action==='rename'){
           const name=String(body.clubName||'').trim();
           if(name.length<2||name.length>40){await client.query('ROLLBACK');return send(res,400,{error:'Il nome del club deve contenere da 2 a 40 caratteri.'});}
           await client.query('UPDATE fantahub.legends_world_clubs SET club_name=$2,updated_at=now() WHERE user_id=$1',[user.id,name]);
