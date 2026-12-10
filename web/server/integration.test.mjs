@@ -267,6 +267,13 @@ try{
   await ok('/api/leagues/'+league.id+'/legends/profile',{method:'POST',body:{nickname:'The Tester'}});
   const profile=await ok('/api/leagues/'+league.id+'/legends');
   assert.equal(profile.profile.nickname,'The Tester');
+  const dailyReward=await ok('/api/leagues/'+league.id+'/legends/daily-checkin',{method:'POST',body:{}});
+  assert.equal(dailyReward.points,10,'First daily check-in must award 10 XP');
+  assert.equal(dailyReward.streak,1);
+  const duplicateDaily=await request('/api/leagues/'+league.id+'/legends/daily-checkin',{method:'POST',body:{}});
+  assert.equal(duplicateDaily.status,409,'Daily check-in must not be claimable twice on the same day');
+  const dailyState=await ok('/api/leagues/'+league.id+'/legends');
+  assert.equal(dailyState.checkin.checked_in_today,true,'Legends must expose the current daily check-in state');
   const history=await ok('/api/leagues/'+league.id+'/roster-history?limit=100');
   assert.ok(history.changes.some(x=>x.player_name==='Player One'&&x.action==='delete'));
   await db.query("INSERT INTO fantahub.roster_entries(team_id,player_name,role,purchase_price) VALUES($1,'Loaned Keeper','D',8)",[teamA.id]);
