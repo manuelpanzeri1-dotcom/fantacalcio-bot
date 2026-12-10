@@ -165,6 +165,10 @@ async function ensureLegendsTables(){
     PRIMARY KEY(league_id,user_id)
   )`);
 
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_game_profiles(league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,coins integer NOT NULL DEFAULT 500 CHECK(coins>=0),reputation integer NOT NULL DEFAULT 0 CHECK(reputation>=0),level integer NOT NULL DEFAULT 1 CHECK(level>0),stadium_level integer NOT NULL DEFAULT 1 CHECK(stadium_level BETWEEN 1 AND 20),academy_level integer NOT NULL DEFAULT 1 CHECK(academy_level BETWEEN 1 AND 20),scouting_level integer NOT NULL DEFAULT 1 CHECK(scouting_level BETWEEN 1 AND 20),training_level integer NOT NULL DEFAULT 1 CHECK(training_level BETWEEN 1 AND 20),last_training date,created_at timestamptz NOT NULL DEFAULT now(),updated_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(league_id,user_id))`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_game_actions(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,action_code text NOT NULL,action_day date NOT NULL DEFAULT CURRENT_DATE,coins_delta integer NOT NULL DEFAULT 0,reputation_delta integer NOT NULL DEFAULT 0,detail text NOT NULL DEFAULT '',created_at timestamptz NOT NULL DEFAULT now(),UNIQUE(league_id,user_id,action_code,action_day))`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_game_scouts(league_id uuid NOT NULL REFERENCES fantahub.leagues(id) ON DELETE CASCADE,user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,player_name text NOT NULL,role text NOT NULL CHECK(role IN ('P','D','C','A')),club text NOT NULL DEFAULT '',fvm numeric(10,2),discovered_at timestamptz NOT NULL DEFAULT now(),PRIMARY KEY(league_id,user_id,player_name))`);
+
 }
 async function refreshLegendsForLeague(leagueId){
   const client=await pool.connect();
@@ -1416,6 +1420,58 @@ async function route(req, res) {
         {code:'first_profit',title:'Prima plusvalenza positiva',description:'Registra una cessione con utile netto positivo.',points:20},
         {code:'market_master',title:'Re del mercato',description:'Accumula almeno 25 crediti di plusvalenze positive.',points:45,premium:true}
       ]});
+    }
+  }
+
+  const lineupMatch=url.pathname.match(/^\\/api\\/leagues\\/([0-9a-f-]+)\\/recommended-lineup$/i);
+  if(req.method==='GET'&&lineupMatch){
+    const leagueId=lineupMatch[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    const teamId=String(url.searchParams.get('teamId')||''),team=await pool.query('SELECT id,name FROM fantahub.teams WHERE league_id=$1 AND id=$2',[leagueId,teamId]);
+    if(!team.rowCount)return send(res,400,{error:'Seleziona una squadra valida.'});
+    const allowed=['3-4-3','3-5-2','4-3-3','4-4-2','4-5-1','5-3-2','5-4-1'],requested=String(url.searchParams.get('formation')||'auto');
+    if(requested!=='auto'&&!allowed.includes(requested))return send(res,400,{error:'Modulo non valido.'});
+    const rr=await pool.query(`SELECT re.id,re.player_name,re.role,re.purchase_price,re.photo_url,pc.quotation,pc.fvm FROM fantahub.roster_entries re JOIN fantahub.teams owner ON owner.id=re.team_id LEFT JOIN fantahub.teams loan ON loan.id=re.loan_to_team_id AND loan.league_id=$1 LEFT JOIN fantahub.player_catalog pc ON pc.league_id=$1 AND lower(pc.player_name)=lower(re.player_name) WHERE owner.league_id=$1 AND (owner.id=$2 OR loan.id=$2) AND NOT(owner.id<>$2 AND EXISTS(SELECT 1 FROM fantahub.roster_entries d WHERE d.team_id=$2 AND lower(d.player_name)=lower(re.player_name))) ORDER BY re.player_name`,[leagueId,teamId]);
+    const players=rr.rows.map(p=>({...p,score:p.fvm!=null?Number(p.fvm)*100:p.quotation!=null?Number(p.quotation)*10:Number(p.purchase_price||0),score_source:p.fvm!=null?'FVM listone':p.quotation!=null?'Quotazione listone':'Prezzo d’asta'}));
+    const forms=requested==='auto'?allowed:[requested],chosen=forms.map(formation=>{const [d,c,a]=formation.split('-').map(Number),n={P:0,D:0,C:0,A:0};players.forEach(p=>n[p.role]++);const missing=Math.max(0,1-n.P)+Math.max(0,d-n.D)+Math.max(0,c-n.C)+Math.max(0,a-n.A);return{formation,score:missing*100+Math.max(0,n.D-d-3)+Math.max(0,n.C-c-3)+Math.max(0,n.A-a-3)};}).sort((a,b)=>a.score-b.score||allowed.indexOf(a.formation)-allowed.indexOf(b.formation))[0];
+    const [d,c,a]=chosen.formation.split('-').map(Number),starters=[],bench=[];
+    for(const [role,count] of [['P',1],['D',d],['C',c],['A',a]]){const g=players.filter(p=>p.role===role).sort((x,y)=>y.score-x.score||x.player_name.localeCompare(y.player_name));starters.push(...g.slice(0,count));bench.push(...g.slice(count));}
+    return send(res,200,{team:team.rows[0],formation:chosen.formation,complete:starters.length===11,starters,bench:bench.sort((a,b)=>b.score-a.score),available:players.length,method:'FVM listone, poi quotazione, poi prezzo d’asta. Non sono disponibili voti recenti, titolarità o infortuni individuali: non vengono inventati.'});
+  }
+  const opponentMatch=url.pathname.match(/^\\/api\\/leagues\\/([0-9a-f-]+)\\/opponent-study$/i);
+  if(req.method==='GET'&&opponentMatch){
+    const leagueId=opponentMatch[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    const teamId=String(url.searchParams.get('teamId')||''),opponentId=String(url.searchParams.get('opponentId')||'');
+    if(!teamId||!opponentId||teamId===opponentId)return send(res,400,{error:'Seleziona due squadre diverse.'});
+    const ts=await pool.query('SELECT id,name FROM fantahub.teams WHERE league_id=$1 AND id=ANY($2::uuid[])',[leagueId,[teamId,opponentId]]);
+    if(ts.rowCount!==2)return send(res,400,{error:'Squadra non valida.'});
+    const [ms,rs,ss]=await Promise.all([
+      pool.query(`SELECT md.number AS matchday,m.home_team_id,m.away_team_id,m.home_score,m.away_score,h.name AS home_team,a.name AS away_team FROM fantahub.matches m JOIN fantahub.matchdays md ON md.id=m.matchday_id JOIN fantahub.teams h ON h.id=m.home_team_id JOIN fantahub.teams a ON a.id=m.away_team_id WHERE md.league_id=$1 AND m.played=true AND m.home_score IS NOT NULL AND m.away_score IS NOT NULL AND (m.home_team_id=$2 OR m.away_team_id=$2 OR m.home_team_id=$3 OR m.away_team_id=$3) ORDER BY md.number DESC`,[leagueId,teamId,opponentId]),
+      pool.query(`SELECT COALESCE(loan.id,owner.id) AS team_id,re.role,count(*)::int AS count,COALESCE(sum(re.purchase_price),0)::numeric AS credits FROM fantahub.roster_entries re JOIN fantahub.teams owner ON owner.id=re.team_id LEFT JOIN fantahub.teams loan ON loan.id=re.loan_to_team_id AND loan.league_id=$1 WHERE owner.league_id=$1 AND (owner.id=ANY($2::uuid[]) OR loan.id=ANY($2::uuid[])) GROUP BY COALESCE(loan.id,owner.id),re.role`,[leagueId,[teamId,opponentId]]),
+      pool.query(`SELECT sr.team_id,sr.position,sr.points,sr.fantasy_points,sr.goals_for,sr.goals_against,sr.wins,sr.draws,sr.losses FROM fantahub.standings_rows sr JOIN fantahub.standings_snapshots ss ON ss.id=sr.snapshot_id WHERE ss.league_id=$1 AND ss.imported_at=(SELECT max(imported_at) FROM fantahub.standings_snapshots WHERE league_id=$1) AND sr.team_id=ANY($2::uuid[])`,[leagueId,[teamId,opponentId]])
+    ]);
+    const metrics=id=>{const g=ms.rows.filter(m=>m.home_team_id===id||m.away_team_id===id).sort((a,b)=>Number(a.matchday)-Number(b.matchday)),gf=g.map(m=>Number(m.home_team_id===id?m.home_score:m.away_score)),ga=g.map(m=>Number(m.home_team_id===id?m.away_score:m.home_score)),w=g.filter((m,i)=>gf[i]>ga[i]).length,d=g.filter((m,i)=>gf[i]===ga[i]).length;return{played:g.length,wins:w,draws:d,losses:g.length-w-d,goalsFor:gf.reduce((a,b)=>a+b,0),goalsAgainst:ga.reduce((a,b)=>a+b,0),avgFor:g.length?Number((gf.reduce((a,b)=>a+b,0)/g.length).toFixed(2)):0,avgAgainst:g.length?Number((ga.reduce((a,b)=>a+b,0)/g.length).toFixed(2)):0,recent:g.slice(-5).map((m,i)=>({matchday:m.matchday,result:gf[g.length-5+i]>ga[g.length-5+i]?'V':gf[g.length-5+i]<ga[g.length-5+i]?'P':'N',score:m.home_team_id===id?m.home_score+'-'+m.away_score:m.away_score+'-'+m.home_score,opponent:m.home_team_id===id?m.away_team:m.home_team}))};};
+    const squad=id=>Object.fromEntries(['P','D','C','A'].map(role=>[role,rs.rows.filter(r=>r.team_id===id&&r.role===role).reduce((a,r)=>a+Number(r.count),0)]));
+    return send(res,200,{team:ts.rows.find(t=>t.id===teamId),opponent:ts.rows.find(t=>t.id===opponentId),teamStats:metrics(teamId),opponentStats:metrics(opponentId),teamSquad:squad(teamId),opponentSquad:squad(opponentId),standings:ss.rows});
+  }
+  const legendsGameMatch=url.pathname.match(/^\\/api\\/leagues\\/([0-9a-f-]+)\\/legends\\/game$/i);
+  if(legendsGameMatch){
+    const leagueId=legendsGameMatch[1],member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    if(req.method==='GET'){
+      await pool.query('INSERT INTO fantahub.legends_game_profiles(league_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[leagueId,user.id]);
+      const [p,scouts,actions]=await Promise.all([pool.query('SELECT * FROM fantahub.legends_game_profiles WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]),pool.query('SELECT player_name,role,club,fvm,discovered_at FROM fantahub.legends_game_scouts WHERE league_id=$1 AND user_id=$2 ORDER BY discovered_at DESC',[leagueId,user.id]),pool.query('SELECT action_code,coins_delta,reputation_delta,detail,created_at FROM fantahub.legends_game_actions WHERE league_id=$1 AND user_id=$2 ORDER BY created_at DESC LIMIT 12',[leagueId,user.id])]);return send(res,200,{profile:p.rows[0],scouts:scouts.rows,actions:actions.rows});
+    }
+    if(req.method==='POST'){
+      const action=String(body.action||''),client=await pool.connect();
+      try{await client.query('BEGIN');await client.query('INSERT INTO fantahub.legends_game_profiles(league_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[leagueId,user.id]);const q=await client.query('SELECT * FROM fantahub.legends_game_profiles WHERE league_id=$1 AND user_id=$2 FOR UPDATE',[leagueId,user.id]),p=q.rows[0];let cost=0,cd=0,rd=0,detail='',code=action;
+        if(action==='train'){const done=await client.query("SELECT 1 FROM fantahub.legends_game_actions WHERE league_id=$1 AND user_id=$2 AND action_code='train' AND action_day=CURRENT_DATE",[leagueId,user.id]);if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Allenamento giornaliero già completato.'});}cd=15;rd=8+Number(p.training_level)*2;detail='Allenamento completato: +15 monete e reputazione.';}
+        else if(['stadium','academy','scouting','training'].includes(action)){const col=({stadium:'stadium_level',academy:'academy_level',scouting:'scouting_level',training:'training_level'})[action],level=Number(p[col]);if(level>=20){await client.query('ROLLBACK');return send(res,409,{error:'Struttura già al livello massimo.'});}cost=100+level*75;if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Monete insufficienti. Completa un allenamento.'});}await client.query('UPDATE fantahub.legends_game_profiles SET coins=coins-$3,'+col+'='+col+'+1,updated_at=now() WHERE league_id=$1 AND user_id=$2',[leagueId,user.id,cost]);cd=-cost;rd=10*level;detail='Struttura '+action+' potenziata al livello '+(level+1)+'.';code='upgrade_'+action;}
+        else if(action==='scout'){const found=await client.query(`SELECT pc.player_name,pc.role,pc.club,pc.fvm FROM fantahub.player_catalog pc WHERE pc.league_id=$1 AND NOT EXISTS(SELECT 1 FROM fantahub.legends_game_scouts s WHERE s.league_id=$1 AND s.user_id=$2 AND lower(s.player_name)=lower(pc.player_name)) ORDER BY COALESCE(pc.fvm,0)*random() DESC LIMIT 1`,[leagueId,user.id]);if(!found.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Nessun talento disponibile. Importa il listone.'});}cost=Number(p.scouting_level)*40+60;if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Monete insufficienti per inviare l’osservatore.'});}const x=found.rows[0];await client.query('INSERT INTO fantahub.legends_game_scouts(league_id,user_id,player_name,role,club,fvm) VALUES($1,$2,$3,$4,$5,$6)',[leagueId,user.id,x.player_name,x.role,x.club,x.fvm]);cd=-cost;rd=25+Number(p.scouting_level)*3;detail='Osservatore: scoperto '+x.player_name+' ('+x.role+', '+x.club+').';code='scout';}
+        else{await client.query('ROLLBACK');return send(res,400,{error:'Azione Legends non riconosciuta.'});}
+        const coins=Number(p.coins)+cd,rep=Number(p.reputation)+rd,level=Math.floor(rep/100)+1;await client.query('UPDATE fantahub.legends_game_profiles SET coins=$3,reputation=$4,level=$5,updated_at=now() WHERE league_id=$1 AND user_id=$2',[leagueId,user.id,coins,rep,level]);await client.query('INSERT INTO fantahub.legends_game_actions(league_id,user_id,action_code,coins_delta,reputation_delta,detail) VALUES($1,$2,$3,$4,$5,$6)',[leagueId,user.id,code,cd,rd,detail]);await client.query('COMMIT');return send(res,200,{ok:true,coins,reputation:rep,level,detail});
+      }catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
     }
   }
   const reportMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/report$/i);
