@@ -1859,9 +1859,11 @@ async function route(req, res) {
         }else if(action==='match'){
           const done=await client.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='match' AND action_day=CURRENT_DATE",[user.id]);
           if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già giocato la partita di campionato di oggi.'});}
-          const squad=await client.query('SELECT count(*)::int AS n,COALESCE(avg(overall*fitness/100.0),0)::numeric AS avg_power FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0',[user.id]);
+          const tactic=String(body.tactic||'balanced'),tactics={balanced:{label:'Equilibrio',bonus:()=>0},attack:{label:'Attacco totale',bonus:x=>Number(x.a)*0.8+Number(x.c)*0.25},defence:{label:'Blocco difensivo',bonus:x=>Number(x.p)*0.6+Number(x.d)*0.55},possession:{label:'Possesso palla',bonus:x=>Number(x.c)*0.7+Number(x.d)*0.2},counter:{label:'Contropiede',bonus:x=>Number(x.a)*0.6+Number(x.d)*0.35}};
+          if(!tactics[tactic]){await client.query('ROLLBACK');return send(res,400,{error:'Tattica non riconosciuta.'});}
+          const squad=await client.query("SELECT count(*)::int AS n,COALESCE(avg(overall*fitness/100.0),0)::numeric AS avg_power,count(*) FILTER(WHERE role='P')::int AS p,count(*) FILTER(WHERE role='D')::int AS d,count(*) FILTER(WHERE role='C')::int AS c,count(*) FILTER(WHERE role='A')::int AS a FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0",[user.id]);
           if(Number(squad.rows[0].n)<11){await client.query('ROLLBACK');return send(res,409,{error:'Servono almeno 11 calciatori disponibili per giocare.'});}
-          const ownPower=Math.round(Number(squad.rows[0].avg_power)+Number(p.stadium_level)*1.5+Number(p.training_level)),opponents=['Atletico Nebula','Sporting Aurora','Dynamo Solaris','Real Vesper','FC Orion','Union Aether'],opponentName=opponents[Math.floor(Math.random()*opponents.length)],opponentPower=56+Math.floor(Math.random()*22);
+          const tacticalBonus=Math.round(tactics[tactic].bonus(squad.rows[0])),ownPower=Math.round(Number(squad.rows[0].avg_power)+Number(p.stadium_level)*1.5+Number(p.training_level)+tacticalBonus),opponents=['Atletico Nebula','Sporting Aurora','Dynamo Solaris','Real Vesper','FC Orion','Union Aether'],opponentName=opponents[Math.floor(Math.random()*opponents.length)],opponentPower=56+Math.floor(Math.random()*22);
           const ownScore=Math.max(0,Math.min(5,Math.round(1.25+(ownPower-opponentPower)/13+Math.random()*1.6))),awayScore=Math.max(0,Math.min(5,Math.round(1.2+(opponentPower-ownPower)/13+Math.random()*1.6)));
           const outcome=ownScore>awayScore?'W':ownScore===awayScore?'D':'L';
           coinsDelta=(outcome==='W'?180:outcome==='D'?110:60)+Number(p.stadium_level)*5;
@@ -1870,7 +1872,7 @@ async function route(req, res) {
           const matchday=Number(previous.rows[0].n)+1;
           await client.query('INSERT INTO fantahub.legends_world_matches(user_id,season,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)',[user.id,p.season,matchday,opponentName,ownPower,opponentPower,ownScore,awayScore,outcome,coinsDelta,repDelta]);
           await client.query('UPDATE fantahub.legends_world_players SET fitness=GREATEST(45,fitness-7),injury_days=GREATEST(0,injury_days-1) WHERE owner_user_id=$1',[user.id]);
-          detail='Giornata '+matchday+': '+p.club_name+' '+ownScore+'-'+awayScore+' '+opponentName+'. '+(outcome==='W'?'Vittoria':outcome==='D'?'Pareggio':'Sconfitta')+'. +'+coinsDelta+' monete e +'+repDelta+' reputazione.';
+          detail='Giornata '+matchday+': '+p.club_name+' '+ownScore+'-'+awayScore+' '+opponentName+'. Tattica: '+tactics[tactic].label+' (bonus +'+tacticalBonus+'). '+(outcome==='W'?'Vittoria':outcome==='D'?'Pareggio':'Sconfitta')+'. +'+coinsDelta+' monete e +'+repDelta+' reputazione.';
           actionCode='match';
         }else{await client.query('ROLLBACK');return send(res,400,{error:'Azione Legends non riconosciuta.'});}
         const nextCoins=Number(p.coins)+coinsDelta,nextRep=Math.max(0,rep+repDelta),nextLevel=Math.floor(nextRep/100)+1,division=nextRep>=5000?'Elite':nextRep>=2500?'Gold':nextRep>=1000?'Silver':'Bronze';
