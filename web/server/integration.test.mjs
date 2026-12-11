@@ -111,7 +111,7 @@ try{
   assert.ok(pageHtml.includes('.roster-player-main strong')&&pageHtml.includes('.calendar-round-head :is(h2,strong,span)'),'Roster and match-center labels must have explicit high-contrast styling');
   assert.ok(pageHtml.includes('id="fantahub-design-system-v3"'),'The single final palette must load after the retained component styles');
   assert.ok(pageHtml.includes('lm-player-role')&&pageHtml.includes('lm-player-rating'),'Legends must render clear role and player ratings in its virtual roster');
-  assert.ok(pageHtml.includes('id="lm-train"')&&pageHtml.includes('id="lm-match"')&&pageHtml.includes('data-lm-upgrade'),'Legends must expose training, matches and club upgrades');
+  assert.ok(pageHtml.includes('id="lm-train"')&&pageHtml.includes('id="lm-training-player"')&&pageHtml.includes('id="lm-match"')&&pageHtml.includes('data-lm-upgrade'),'Legends must expose player-targeted development, matches and club upgrades');
   assert.ok(pageHtml.includes('id="fantahub-my-season"')&&pageHtml.includes('my-season-grid'),'Dashboard must prioritize personal match statistics');
   assert.ok(pageHtml.includes('VITTORIE PERSONALI')&&pageHtml.includes('PERCENTUALE VITTORIE')&&pageHtml.includes('GOL FATTI'),'Dashboard KPI cards must show the signed-in team performance, not league totals');
   assert.ok(pageHtml.includes('#page-content select option'),'Native dropdown options must use readable dark contrast');
@@ -196,8 +196,16 @@ try{
   await ok('/api/legends/world',{method:'POST',body:{action:'rename',clubName:'Nebula United'}});
   const renamedWorld=await ok('/api/legends/world');
   assert.equal(renamedWorld.profile.club_name,'Nebula United','Club identity must persist independently of fantasy leagues');
-  const virtualTraining=await ok('/api/legends/world',{method:'POST',body:{action:'train'}});
+  const trainingTarget=virtualStart.players.find(player=>Number(player.potential)>Number(player.overall));
+  assert.ok(trainingTarget,'The starting squad must include a player with room to develop');
+  const trainingBefore=await db.query('SELECT overall,fitness,potential FROM fantahub.legends_world_players WHERE id=$1',[trainingTarget.id]);
+  const virtualTraining=await ok('/api/legends/world',{method:'POST',body:{action:'train',playerId:trainingTarget.id}});
   assert.equal(virtualTraining.coins,2475,'Daily training must deduct its virtual cost');
+  assert.ok(virtualTraining.detail.includes(trainingTarget.player_name),'Training must identify the selected player');
+  const trainingAfter=await db.query('SELECT overall,fitness,potential FROM fantahub.legends_world_players WHERE id=$1',[trainingTarget.id]);
+  assert.ok(Number(trainingAfter.rows[0].fitness)>Number(trainingBefore.rows[0].fitness),'Training must restore fitness for the selected player');
+  assert.ok(Number(trainingAfter.rows[0].overall)>Number(trainingBefore.rows[0].overall),'Training must improve overall when the player has potential remaining');
+  assert.ok(Number(trainingAfter.rows[0].overall)<=Number(trainingAfter.rows[0].potential),'Training must never raise overall above potential');
   const repeatedVirtualTraining=await request('/api/legends/world',{method:'POST',body:{action:'train'}});
   assert.equal(repeatedVirtualTraining.status,409,'Daily training must not be repeatable');
   const virtualMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'attack'}});
