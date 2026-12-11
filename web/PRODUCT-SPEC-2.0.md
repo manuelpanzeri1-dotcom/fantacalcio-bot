@@ -100,3 +100,9 @@ Una funzione è completa solo quando esiste UI, API autorizzata, persistenza cor
 - Test di integrazione: ingaggio, addebito settimanale, upgrade livello 2, aumento stipendio, persistenza e verifica della UI.
 - Il mancato pagamento degli arretrati comporta la risoluzione automatica del contratto e una voce nel registro attività.
 - Limite attuale: non esistono ancora trattative contrattuali, durata negoziata, bonus fedeltà o rinnovi automatici; gli stipendi sono settimanali e le promozioni sono gestite dal club.
+
+
+### Aggiornamento — Gestione dei contratti staff
+- Aggiunta la risoluzione volontaria dei contratti direttamente dalla schermata del club, con conferma esplicita.
+- Dopo la risoluzione lo staff viene rimosso dal libro paga e non maturano ulteriori stipendi.
+- Test di integrazione: risoluzione del contratto, aggiornamento della rosa staff e verifica che la figura non compaia più tra gli ingaggiati.
