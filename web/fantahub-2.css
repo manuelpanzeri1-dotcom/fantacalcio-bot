@@ -282,3 +282,12 @@ html[data-theme="light"] .lm-fixture-row{border-top-color:#e8edf3}
 html[data-theme="light"] .lm-fixture-row strong{color:#172233}
 html[data-theme="light"] .lm-fixture-row em{color:#59677a}
 html[data-theme="light"] .lm-next-fixture{background:#fff0e4;color:#9c4a13!important}
+
+
+/* Legends medical management */
+.lm-injury-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.lm-injury-actions .btn{font-size:9px;padding:5px 8px}
+.lm-injury{display:block;color:#ffad84!important;font-weight:700}
+.lm-staff-actions{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:132px}
+.lm-staff-actions .btn{white-space:nowrap}
+@media(max-width:700px){.lm-staff-actions{align-items:flex-start;min-width:0}.lm-staff-card{grid-template-columns:32px minmax(0,1fr)}.lm-staff-actions{grid-column:2}}
