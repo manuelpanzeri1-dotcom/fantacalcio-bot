@@ -1907,9 +1907,11 @@ async function route(req, res) {
         const playedToday=await pool.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='match' AND action_day=CURRENT_DATE",[user.id]);
         const trainedToday=await pool.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='train' AND action_day=CURRENT_DATE",[user.id]);
         const academyDoneToday=await pool.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='academy' AND action_day=CURRENT_DATE",[user.id]);
+        const youthDoneToday=await pool.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='youth_development' AND action_day=CURRENT_DATE",[user.id]);
+        const youthAvailable=await pool.query("SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND age<=21 AND overall<potential AND injury_days=0",[user.id]);
         const academyPotential=await pool.query("SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id IS NULL AND age<=21 AND potential-overall>=10");
         const injuredCount=squad.filter(x=>Number(x.injury_days)>0).length;
-        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,divisionTable:divisionTable.rows,staff:staff.rows,seasonHistory:seasonHistory.rows,fixtures:fixtures.rows,nextFixture:fixtures.rows[0]||null,counts,power,injuredCount,academyAvailable:Number(academyPotential.rows[0].n)>0,academyDoneToday:!!academyDoneToday.rowCount,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,challenges:{incoming:incomingChallenges.rows,sent:sentChallenges.rows},universe:'fictional-independent',scoutReports:scoutReports.rows});
+        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,divisionTable:divisionTable.rows,staff:staff.rows,seasonHistory:seasonHistory.rows,fixtures:fixtures.rows,nextFixture:fixtures.rows[0]||null,counts,power,injuredCount,academyAvailable:Number(academyPotential.rows[0].n)>0,academyDoneToday:!!academyDoneToday.rowCount,youthDoneToday:!!youthDoneToday.rowCount,youthAvailable:Number(youthAvailable.rows[0].n)>0,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,challenges:{incoming:incomingChallenges.rows,sent:sentChallenges.rows},universe:'fictional-independent',scoutReports:scoutReports.rows});
       }
       if(req.method==='POST'){
         await client.query('BEGIN');
@@ -2023,6 +2025,18 @@ async function route(req, res) {
           if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Servono '+cost+' monete per promuovere il giovane.'});}
           await client.query('UPDATE fantahub.legends_world_players SET owner_user_id=$2 WHERE id=$1',[x.id,user.id]);
           coinsDelta=-cost;repDelta=6;detail='Accademia: promosso '+x.player_name+', '+x.age+' anni, '+x.role+', OVR '+x.overall+' e POT '+x.potential+'. Costo '+cost+' monete.';actionCode='academy';
+        }else if(action==='youth_development'){
+          const done=await client.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='youth_development' AND action_day=CURRENT_DATE",[user.id]);
+          if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già svolto lo sviluppo giovani oggi.'});}
+          const playerId=String(body.playerId||'');
+          const youth=await client.query('SELECT id,player_name,age,overall,potential,fitness FROM fantahub.legends_world_players WHERE id=$1 AND owner_user_id=$2 AND age<=21 AND overall<potential AND injury_days=0 FOR UPDATE',[playerId,user.id]);
+          if(!youth.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Seleziona un giovane della tua rosa, disponibile e con margine di crescita.'});}
+          const academyLevel=Number(p.academy_level),scout=await client.query("SELECT 1 FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='scout'",[user.id]);
+          const cost=Math.max(35,90-(academyLevel-1)*3-(scout.rowCount?10:0));
+          if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Monete insufficienti: servono '+cost+' per il programma di sviluppo.'});}
+          const gain=Math.min(Number(youth.rows[0].potential)-Number(youth.rows[0].overall),1+Math.floor((academyLevel-1)/5));
+          await client.query('UPDATE fantahub.legends_world_players SET overall=LEAST(potential,overall+$2),fitness=GREATEST(80,fitness-3) WHERE id=$1',[playerId,gain]);
+          coinsDelta=-cost;repDelta=4;detail='Programma giovani: '+youth.rows[0].player_name+' ('+youth.rows[0].age+' anni) ha migliorato l’OVR di +'+gain+' grazie al lavoro dell’accademia livello '+academyLevel+'. Costo '+cost+' monete.';actionCode='youth_development';
         }else if(action==='recover'){
           const done=await client.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='recover' AND action_day=CURRENT_DATE",[user.id]);
           if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già gestito un recupero medico oggi.'});}
