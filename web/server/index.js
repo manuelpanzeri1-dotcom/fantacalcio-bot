@@ -2053,7 +2053,7 @@ async function route(req, res) {
             ]);
             if(Number(challengerSquad.rows[0].n)<11||Number(opponentSquad.rows[0].n)<11){await client.query('ROLLBACK');return send(res,409,{error:'Entrambi i club devono avere almeno 11 calciatori disponibili.'});}
             const [challengerStaff,opponentStaff]=await Promise.all([client.query('SELECT staff_role FROM fantahub.legends_world_staff WHERE user_id=$1',[ch.challenger_id]),client.query('SELECT staff_role FROM fantahub.legends_world_staff WHERE user_id=$1',[user.id])]),challengerStaffRoles=new Set(challengerStaff.rows.map(x=>x.staff_role)),opponentStaffRoles=new Set(opponentStaff.rows.map(x=>x.staff_role));
-            const challengerPower=Math.round(Number(challengerSquad.rows[0].avg_power)+Number(challenger.stadium_level)*1.5+Number(challenger.training_level)+Math.round(tactics[ch.challenger_tactic].bonus(challengerSquad.rows[0]))+(challengerStaffRoles.has('coach')?2:0)),opponentPower=Math.round(Number(opponentSquad.rows[0].avg_power)+Number(p.stadium_level)*1.5+Number(p.training_level)+Math.round(tactics[opponentTactic].bonus(opponentSquad.rows[0]))+(opponentStaffRoles.has('coach')?2:0));
+            const challengerPower=Math.round(Number(challengerSquad.rows[0].avg_power)+Number(challenger.stadium_level)*1.5+Number(challenger.training_level)+Math.round(tactics[ch.challenger_tactic].bonus(challengerSquad.rows[0]))+(challengerStaffRoles.has('coach')?2:0)),opponentPower=Math.round(Number(opponentSquad.rows[0].avg_power)+Number(p.stadium_level)*1.5+Number(p.training_level)+Math.round(tactics[opponentTactic].bonus(opponentSquad.rows[0]))+(Number((await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='coach'",[candidateClub.user_id])).rows[0]?.level||0)*2));
             const challengerScore=Math.max(0,Math.min(5,Math.round(1.25+(challengerPower-opponentPower)/13+Math.random()*1.6))),opponentScore=Math.max(0,Math.min(5,Math.round(1.2+(opponentPower-challengerPower)/13+Math.random()*1.6)));
             const challengerOutcome=challengerScore>opponentScore?'W':challengerScore===opponentScore?'D':'L',opponentOutcome=challengerOutcome==='W'?'L':challengerOutcome==='L'?'W':'D';
             const challengerCoins=(challengerOutcome==='W'?180:challengerOutcome==='D'?110:60)+Number(challenger.stadium_level)*5,opponentCoins=(opponentOutcome==='W'?180:opponentOutcome==='D'?110:60)+Number(p.stadium_level)*5;
@@ -2087,7 +2087,7 @@ async function route(req, res) {
             ? await client.query('SELECT id,player_name,overall,potential FROM fantahub.legends_world_players WHERE id=$1 AND owner_user_id=$2 AND injury_days=0 FOR UPDATE',[requestedPlayer,user.id])
             : await client.query('SELECT id,player_name,overall,potential FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0 ORDER BY fitness ASC,overall ASC LIMIT 1 FOR UPDATE',[user.id]);
           if(!target.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Calciatore non disponibile nella tua rosa o attualmente infortunato.'});}
-          const fitnessStaff=await client.query("SELECT 1 FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='fitness'",[user.id]),fitnessGain=fitnessStaff.rowCount?20:15;
+          const fitnessStaff=await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='fitness'",[user.id]),fitnessGain=fitnessStaff.rowCount?Math.min(40,15+5*Number(fitnessStaff.rows[0].level)):15;
           const developmentGain=Math.min(3,1+Math.floor((Number(p.training_level)-1)/7)),overallGain=Math.min(developmentGain,Math.max(0,Number(target.rows[0].potential)-Number(target.rows[0].overall)));
           await client.query('UPDATE fantahub.legends_world_players SET fitness=LEAST(100,fitness+$2),overall=LEAST(potential,overall+$3) WHERE id=$1',[target.rows[0].id,fitnessGain,overallGain]);
           coinsDelta=-25;repDelta=5;detail='Allenamento mirato: '+target.rows[0].player_name+' ha recuperato '+fitnessGain+' punti fitness'+(overallGain?' e guadagnato +'+overallGain+' OVR (potenziale '+target.rows[0].potential+').':' e ha già raggiunto il proprio potenziale.')+' +5 reputazione.';
@@ -2100,8 +2100,8 @@ async function route(req, res) {
           if(!target.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Il calciatore non è più disponibile sul mercato.'});}
           const previousReport=await client.query('SELECT report_level FROM fantahub.legends_world_scout_reports WHERE user_id=$1 AND player_id=$2 FOR UPDATE',[user.id,playerId]);
           const reportLevel=Math.min(3,Number(previousReport.rows[0]?.report_level||0)+1);
-          const scoutStaff=await client.query("SELECT 1 FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='scout'",[user.id]);
-          const cost=Math.max(20,70-Number(p.scouting_level)*2-(scoutStaff.rowCount?15:0));
+          const scoutStaff=await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='scout'",[user.id]);
+          const cost=Math.max(15,70-Number(p.scouting_level)*2-(scoutStaff.rowCount?15*Number(scoutStaff.rows[0].level):0));
           if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Monete insufficienti: servono '+cost+' per la sessione di scouting.'});}
           await client.query(`INSERT INTO fantahub.legends_world_scout_reports(user_id,player_id,report_level,scouted_at) VALUES($1,$2,$3,now())
             ON CONFLICT(user_id,player_id) DO UPDATE SET report_level=EXCLUDED.report_level,scouted_at=now()`,[user.id,playerId,reportLevel]);
@@ -2109,6 +2109,15 @@ async function route(req, res) {
           const potentialMin=Math.max(Number(target.rows[0].overall),Number(target.rows[0].potential)-(reportLevel===1?12:reportLevel===2?6:0));
           const potentialMax=Math.min(99,Number(target.rows[0].potential)+(reportLevel===1?4:reportLevel===2?2:0));
           detail='Scouting '+target.rows[0].player_name+': rapporto livello '+reportLevel+'/3. Potenziale '+(reportLevel===3?String(Number(target.rows[0].potential)):potentialMin+'–'+potentialMax)+' · '+cost+' monete. '+(reportLevel===3?'Valutazione completa verificata.':'Il rapporto è ancora parziale: altre osservazioni aumenteranno la precisione.');
+        }else if(action==='upgrade_staff'){
+          const role=String(body.role||''),member=await client.query('SELECT id,staff_name,staff_role,level,weekly_wage FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role=$2 FOR UPDATE',[user.id,role]);
+          if(!member.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Questa figura dello staff non è presente nel club.'});}
+          const current=member.rows[0],level=Number(current.level),cost=350*level;
+          if(level>=10){await client.query('ROLLBACK');return send(res,409,{error:'Questa figura dello staff ha già raggiunto il livello massimo.'});}
+          if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Servono '+cost+' monete per migliorare '+current.staff_name+'.'});}
+          const nextWage=Math.max(Number(current.weekly_wage)+5,Math.ceil(Number(current.weekly_wage)*1.2));
+          await client.query('UPDATE fantahub.legends_world_staff SET level=level+1,weekly_wage=$2 WHERE id=$1',[current.id,nextWage]);
+          coinsDelta=-cost;repDelta=5;detail=current.staff_name+' promosso al livello '+(level+1)+'. Stipendio settimanale aggiornato: '+nextWage+' monete.';actionCode='upgrade_staff_'+role;
         }else if(action==='hire_staff'){
           const role=String(body.role||''),staffTypes={coach:{name:'Allenatore tattico',cost:650,wage:30},scout:{name:'Direttore scouting',cost:550,wage:25},doctor:{name:'Medico sociale',cost:500,wage:25},fitness:{name:'Preparatore atletico',cost:600,wage:30}},staffType=staffTypes[role];
           if(!staffType){await client.query('ROLLBACK');return send(res,400,{error:'Ruolo dello staff non riconosciuto.'});}
@@ -2124,7 +2133,7 @@ async function route(req, res) {
           if(Number(size.rows[0].n)>=25){await client.query('ROLLBACK');return send(res,409,{error:'Rosa completa: libera un posto prima di promuovere un giovane.'});}
           const prospect=await client.query('SELECT id,player_name,role,age,overall,potential,market_value FROM fantahub.legends_world_players WHERE owner_user_id IS NULL AND age<=21 AND potential-overall>=10 ORDER BY potential DESC,overall ASC LIMIT 1 FOR UPDATE');
           if(!prospect.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Al momento non ci sono giovani talenti disponibili.'});}
-          const x=prospect.rows[0],scout=await client.query("SELECT 1 FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='scout'",[user.id]),cost=Math.max(60,240-(Number(p.academy_level)-1)*10-(scout.rowCount?40:0));
+          const x=prospect.rows[0],scout=await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='scout'",[user.id]),cost=Math.max(50,240-(Number(p.academy_level)-1)*10-(scout.rowCount?40*Number(scout.rows[0].level):0));
           if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Servono '+cost+' monete per promuovere il giovane.'});}
           await client.query('UPDATE fantahub.legends_world_players SET owner_user_id=$2 WHERE id=$1',[x.id,user.id]);
           coinsDelta=-cost;repDelta=6;detail='Accademia: promosso '+x.player_name+', '+x.age+' anni, '+x.role+', OVR '+x.overall+' e POT '+x.potential+'. Costo '+cost+' monete.';actionCode='academy';
@@ -2134,8 +2143,8 @@ async function route(req, res) {
           const playerId=String(body.playerId||'');
           const youth=await client.query('SELECT id,player_name,age,overall,potential,fitness FROM fantahub.legends_world_players WHERE id=$1 AND owner_user_id=$2 AND age<=21 AND overall<potential AND injury_days=0 FOR UPDATE',[playerId,user.id]);
           if(!youth.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Seleziona un giovane della tua rosa, disponibile e con margine di crescita.'});}
-          const academyLevel=Number(p.academy_level),scout=await client.query("SELECT 1 FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='scout'",[user.id]);
-          const cost=Math.max(35,90-(academyLevel-1)*3-(scout.rowCount?10:0));
+          const academyLevel=Number(p.academy_level),scout=await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='scout'",[user.id]);
+          const cost=Math.max(25,90-(academyLevel-1)*3-(scout.rowCount?10*Number(scout.rows[0].level):0));
           if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Monete insufficienti: servono '+cost+' per il programma di sviluppo.'});}
           const gain=Math.min(Number(youth.rows[0].potential)-Number(youth.rows[0].overall),1+Math.floor((academyLevel-1)/5));
           await client.query('UPDATE fantahub.legends_world_players SET overall=LEAST(potential,overall+$2),fitness=GREATEST(80,fitness-3) WHERE id=$1',[playerId,gain]);
@@ -2145,7 +2154,7 @@ async function route(req, res) {
           if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già gestito un recupero medico oggi.'});}
           const injured=await client.query('SELECT id,player_name,injury_days FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days>0 ORDER BY injury_days DESC LIMIT 1 FOR UPDATE',[user.id]);
           if(!injured.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Non ci sono calciatori infortunati da trattare.'});}
-          const x=injured.rows[0],doctor=await client.query("SELECT 1 FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='doctor'",[user.id]),cost=Math.max(40,60+Number(x.injury_days)*25-(doctor.rowCount?30:0)),recovery=1+Math.floor((Number(p.medical_level)-1)/5)+(doctor.rowCount?1:0);
+          const x=injured.rows[0],doctor=await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='doctor'",[user.id]),doctorLevel=Number(doctor.rows[0]?.level||0),cost=Math.max(30,60+Number(x.injury_days)*25-doctorLevel*15),recovery=1+Math.floor((Number(p.medical_level)-1)/5)+doctorLevel;
           if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Servono '+cost+' monete per il trattamento medico.'});}
           await client.query('UPDATE fantahub.legends_world_players SET injury_days=GREATEST(0,injury_days-$2) WHERE id=$1',[x.id,recovery]);
           coinsDelta=-cost;repDelta=2;detail='Staff medico: trattamento per '+x.player_name+'. Recuperati '+recovery+' giorni di prognosi per '+cost+' monete.';actionCode='recover';
@@ -2179,7 +2188,7 @@ async function route(req, res) {
           if(!tactics[tactic]){await client.query('ROLLBACK');return send(res,400,{error:'Tattica non riconosciuta.'});}
           const squad=await client.query("SELECT count(*)::int AS n,COALESCE(avg(overall*fitness/100.0),0)::numeric AS avg_power,count(*) FILTER(WHERE role='P')::int AS p,count(*) FILTER(WHERE role='D')::int AS d,count(*) FILTER(WHERE role='C')::int AS c,count(*) FILTER(WHERE role='A')::int AS a FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0",[user.id]);
           if(Number(squad.rows[0].n)<11){await client.query('ROLLBACK');return send(res,409,{error:'Servono almeno 11 calciatori disponibili per giocare.'});}
-          const tacticalBonus=Math.round(tactics[tactic].bonus(squad.rows[0])),staff=await client.query('SELECT staff_role FROM fantahub.legends_world_staff WHERE user_id=$1',[user.id]),staffRoles=new Set(staff.rows.map(x=>x.staff_role)),coachBonus=staffRoles.has('coach')?2:0,ownPower=Math.round(Number(squad.rows[0].avg_power)+Number(p.stadium_level)*1.5+Number(p.training_level)+tacticalBonus+coachBonus);
+          const tacticalBonus=Math.round(tactics[tactic].bonus(squad.rows[0])),staff=await client.query('SELECT staff_role FROM fantahub.legends_world_staff WHERE user_id=$1',[user.id]),staffRoles=new Set(staff.rows.map(x=>x.staff_role)),coachBonus=Number((await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='coach'",[user.id])).rows[0]?.level||0)*2,ownPower=Math.round(Number(squad.rows[0].avg_power)+Number(p.stadium_level)*1.5+Number(p.training_level)+tacticalBonus+coachBonus);
           const previous=await client.query("SELECT count(*)::int AS n FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2 AND match_type='league'",[user.id,p.season]);
           const matchday=Number(previous.rows[0].n)+1,fixture=await client.query('SELECT opponent_name,opponent_power FROM fantahub.legends_world_fixtures WHERE user_id=$1 AND season=$2 AND matchday=$3',[user.id,p.season,matchday]);
           if(!fixture.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Calendario non disponibile per questa giornata.'});}
@@ -2220,7 +2229,7 @@ async function route(req, res) {
           await client.query('UPDATE fantahub.legends_world_players SET fitness=GREATEST(45,fitness-$2),injury_days=GREATEST(0,injury_days-1) WHERE owner_user_id=$1',[user.id,staffRoles.has('fitness')?4:7]);
           let injuryNote='';
           const injuryTarget=await client.query('SELECT id,player_name FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0 ORDER BY random() LIMIT 1 FOR UPDATE',[user.id]);
-          const injuryChance=Math.max(0.005,0.08-(Number(p.medical_level)-1)*0.0035-(staffRoles.has('doctor')?0.02:0));
+          const doctorLevel=Number((await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='doctor'",[user.id])).rows[0]?.level||0),injuryChance=Math.max(0.005,0.08-(Number(p.medical_level)-1)*0.0035-doctorLevel*0.01);
           if(injuryTarget.rowCount&&Math.random()<injuryChance){const days=Math.max(1,5-Math.floor((Number(p.medical_level)-1)/4));await client.query('UPDATE fantahub.legends_world_players SET injury_days=$2 WHERE id=$1',[injuryTarget.rows[0].id,days]);injuryNote=' Infortunio: '+injuryTarget.rows[0].player_name+' resterà indisponibile per '+days+' giorni.';}
           detail='Giornata '+matchday+': '+p.club_name+' '+ownScore+'-'+awayScore+' '+opponentName+(opponentUserId?' · avversario manageriale':'')+'. Tattica: '+tactics[tactic].label+' (bonus +'+tacticalBonus+'). '+(outcome==='W'?'Vittoria':outcome==='D'?'Pareggio':'Sconfitta')+'. +'+coinsDelta+' monete e +'+repDelta+' reputazione.'+injuryNote;
           if(matchday>=36){
