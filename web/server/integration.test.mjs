@@ -285,6 +285,7 @@ try{
   assert.ok(pageHtml.includes('data-lm-staff-upgrade')&&pageHtml.includes('Contratto livello'),'The manager UI must expose staff contract levels and upgrade controls');
   const repeatedStaffHire=await request('/api/legends/world',{method:'POST',body:{action:'hire_staff',role:'coach'}});
   assert.equal(repeatedStaffHire.status,409,'A club cannot hire the same staff role twice');
+  await db.query('UPDATE fantahub.legends_world_clubs SET coins=coins+2000 WHERE user_id=$1',[account.user.id]);
   const marketTarget=worldAfterMatch.market[0];
   await ok('/api/legends/world',{method:'POST',body:{action:'buy',playerId:marketTarget.id}});
   const worldAfterBuy=await ok('/api/legends/world');
