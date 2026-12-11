@@ -122,6 +122,7 @@ try{
   assert.ok(pageHtml.includes('data-lm-sell')&&pageHtml.includes('data-lm-buy')&&pageHtml.includes('id="lm-match"'),'Legends must support transfers and daily match actions');
   assert.ok(pageHtml.includes('lm-facility-grid')&&pageHtml.includes('lm-activity'),'Legends must include upgradeable facilities and a persistent activity feed');
   assert.ok(pageHtml.includes('id="lm-recover"')&&pageHtml.includes('id="lm-academy"')&&pageHtml.includes('ACCADEMIA')&&pageHtml.includes('CENTRO MEDICO')&&pageHtml.includes('lm-injury'),'Legends must show injury status and a working medical recovery action');
+  assert.ok(pageHtml.includes('Coppa Legends')&&pageHtml.includes('data-lm-cup'),'Legends must expose the shared divisional cup interface');
   assert.ok(pageHtml.includes('Sfide tra manager')&&pageHtml.includes('data-lm-challenge')&&pageHtml.includes('data-lm-accept'),'Legends must expose the multiplayer challenge inbox and leaderboard actions');
   assert.ok(pageHtml.includes('STAFF TECNICO')&&pageHtml.includes('data-lm-hire'),'Legends must expose recruitable staff with gameplay effects');
   assert.ok(pageHtml.includes('Stagioni concluse')&&pageHtml.includes('seasonRows')&&pageHtml.includes('match_type===\'challenge\''),'Legends must show season history and distinguish PvP matches from league fixtures');
