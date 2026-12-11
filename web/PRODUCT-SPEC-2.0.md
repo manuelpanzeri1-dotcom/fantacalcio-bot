@@ -64,6 +64,13 @@ Una funzione è completa solo quando esiste UI, API autorizzata, persistenza cor
 - Test di integrazione per creazione mondo senza lega fantacalcio, mercato, allenamento, partite, tattiche, infortuni, accademia, staff, sfide tra due account e chiusura stagione.
 - Controllo sintattico del frontend e verifica che CSS e script siano effettivamente serviti dal backend.
 
+### Aggiornamento implementazione — scouting progressivo
+- Aggiunta persistenza dei rapporti scouting per manager e calciatore, con tre livelli di precisione.
+- Ogni manager può svolgere una sessione al giorno; il rapporto sullo stesso talento migliora nelle sessioni successive, fino alla valutazione completa.
+- Il costo dipende dal livello del centro scouting e dalla presenza del direttore scouting; i rapporti non sono visibili agli altri manager.
+- Il mercato mostra il livello del rapporto e la fascia di potenziale stimata; il backend controlla disponibilità del talento, limite giornaliero e saldo prima di registrare l'azione.
+- Test d'integrazione aggiunti per persistenza, stima, limite giornaliero e avanzamento da livello 1 a livello 2.
+
 ### Ancora da completare prima della pubblicazione
 - Legends: calendario round-robin condiviso con finestre/recuperi, coppe e supercoppe, scouting progressivo e sviluppo avanzato dei giovani. L'accoppiamento automatico attuale copre i manager della stessa divisione che arrivano alla stessa giornata, non ancora un tabellone completo di stagione.
 - Legends: contratti e costi ricorrenti dello staff, livelli/effetti completi di tutte le strutture, bilanciamento economico e test multiplayer su più account nel tempo.
