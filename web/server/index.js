@@ -2110,6 +2110,11 @@ async function route(req, res) {
           const potentialMin=Math.max(Number(target.rows[0].overall),Number(target.rows[0].potential)-(reportLevel===1?12:reportLevel===2?6:0));
           const potentialMax=Math.min(99,Number(target.rows[0].potential)+(reportLevel===1?4:reportLevel===2?2:0));
           detail='Scouting '+target.rows[0].player_name+': rapporto livello '+reportLevel+'/3. Potenziale '+(reportLevel===3?String(Number(target.rows[0].potential)):potentialMin+'–'+potentialMax)+' · '+cost+' monete. '+(reportLevel===3?'Valutazione completa verificata.':'Il rapporto è ancora parziale: altre osservazioni aumenteranno la precisione.');
+        }else if(action==='fire_staff'){
+          const role=String(body.role||''),member=await client.query('SELECT id,staff_name,weekly_wage FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role=$2 FOR UPDATE',[user.id,role]);
+          if(!member.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Questo contratto non è attivo.'});}
+          await client.query('DELETE FROM fantahub.legends_world_staff WHERE id=$1',[member.rows[0].id]);
+          detail='Contratto risolto: '+member.rows[0].staff_name+'. Da oggi non verranno più addebitati stipendi.';actionCode='fire_staff_'+role;
         }else if(action==='upgrade_staff'){
           const role=String(body.role||''),member=await client.query('SELECT id,staff_name,staff_role,level,weekly_wage FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role=$2 FOR UPDATE',[user.id,role]);
           if(!member.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Questa figura dello staff non è presente nel club.'});}
