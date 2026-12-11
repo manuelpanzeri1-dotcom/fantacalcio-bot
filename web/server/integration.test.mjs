@@ -276,6 +276,13 @@ try{
   assert.equal(Number(payrollState.profile.coins),coinsBeforeWage-30,'The manager must pay one week of the coach salary when due');
   assert.ok(payrollState.actions.some(item=>item.detail.includes('Stipendio pagato a Allenatore tattico')),'Staff payroll must be recorded in the club activity feed');
   assert.equal(Number(payrollState.staff.find(member=>member.staff_role==='coach').weekly_wage),30,'The staff contract must expose its weekly wage');
+  const staffUpgrade=await ok('/api/legends/world',{method:'POST',body:{action:'upgrade_staff',role:'coach'}});
+  assert.ok(staffUpgrade.detail.includes('livello 2'),'A club must be able to improve an existing staff contract');
+  const upgradedStaffState=await ok('/api/legends/world');
+  const upgradedCoach=upgradedStaffState.staff.find(member=>member.staff_role==='coach');
+  assert.equal(Number(upgradedCoach.level),2,'Staff level upgrades must persist');
+  assert.equal(Number(upgradedCoach.weekly_wage),36,'A staff upgrade must increase the weekly salary');
+  assert.ok(pageHtml.includes('data-lm-staff-upgrade')&&pageHtml.includes('Contratto livello'),'The manager UI must expose staff contract levels and upgrade controls');
   const repeatedStaffHire=await request('/api/legends/world',{method:'POST',body:{action:'hire_staff',role:'coach'}});
   assert.equal(repeatedStaffHire.status,409,'A club cannot hire the same staff role twice');
   const marketTarget=worldAfterMatch.market[0];
