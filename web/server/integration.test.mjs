@@ -243,6 +243,12 @@ try{
   assert.ok(staffHire.detail.includes('Allenatore tattico'),'The manager must be able to hire a tactical coach');
   const staffState=await ok('/api/legends/world');
   assert.ok(staffState.staff.some(member=>member.staff_role==='coach'),'Hired staff must persist on the club');
+  const coinsBeforeWage=Number(staffState.profile.coins);
+  await db.query("UPDATE fantahub.legends_world_staff SET last_paid_on=CURRENT_DATE-7 WHERE user_id=$1 AND staff_role='coach'",[account.user.id]);
+  const payrollState=await ok('/api/legends/world');
+  assert.equal(Number(payrollState.profile.coins),coinsBeforeWage-30,'The manager must pay one week of the coach salary when due');
+  assert.ok(payrollState.actions.some(item=>item.detail.includes('Stipendio pagato a Allenatore tattico')),'Staff payroll must be recorded in the club activity feed');
+  assert.equal(Number(payrollState.staff.find(member=>member.staff_role==='coach').weekly_wage),30,'The staff contract must expose its weekly wage');
   const repeatedStaffHire=await request('/api/legends/world',{method:'POST',body:{action:'hire_staff',role:'coach'}});
   assert.equal(repeatedStaffHire.status,409,'A club cannot hire the same staff role twice');
   const marketTarget=worldAfterMatch.market[0];
