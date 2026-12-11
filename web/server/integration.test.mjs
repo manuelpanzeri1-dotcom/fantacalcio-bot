@@ -238,6 +238,15 @@ try{
   assert.ok(academyAfter.players.some(player=>Number(player.age)<=21&&Number(player.potential)-Number(player.overall)>=10),'Academy prospects must be young players with high potential');
   const repeatedAcademy=await request('/api/legends/world',{method:'POST',body:{action:'academy'}});
   assert.equal(repeatedAcademy.status,409,'Youth promotion must be limited to one per day');
+  const youthCandidate=academyAfter.players.find(player=>Number(player.age)<=21&&Number(player.overall)<Number(player.potential)&&Number(player.injury_days)===0);
+  assert.ok(youthCandidate,'The initial youth prospect must have room to develop');
+  const youthDevelopment=await ok('/api/legends/world',{method:'POST',body:{action:'youth_development',playerId:youthCandidate.id}});
+  assert.ok(youthDevelopment.detail.includes('Programma giovani'),'The academy must provide a persistent youth development path');
+  const developedState=await ok('/api/legends/world');
+  assert.ok(Number(developedState.players.find(player=>player.id===youthCandidate.id).overall)>Number(youthCandidate.overall),'Youth development must increase the selected player OVR');
+  assert.equal(developedState.youthDoneToday,true,'Youth development must persist its daily completion state');
+  const repeatedYouthDevelopment=await request('/api/legends/world',{method:'POST',body:{action:'youth_development',playerId:youthCandidate.id}});
+  assert.equal(repeatedYouthDevelopment.status,409,'Youth development must be limited to one session per day');
 
   const scoutTarget=academyAfter.market.find(player=>player.id!==trainingTarget.id);
   assert.ok(scoutTarget,'The transfer market must contain a second prospect to scout');
