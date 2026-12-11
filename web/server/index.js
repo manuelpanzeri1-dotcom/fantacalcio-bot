@@ -2185,7 +2185,7 @@ async function route(req, res) {
           const relapseRisk=Math.max(0.05,0.3-Number(p.medical_level)*0.01-doctorLevel*0.03-Number(target.rows[0].rehab_progress)*0.001);
           if(Math.random()<relapseRisk){
             const extraDays=3+Math.ceil((100-Number(target.rows[0].rehab_progress))/25);
-            await client.query("UPDATE fantahub.legends_world_players SET injury_days=injury_days+$2,injury_severity='moderate',injury_type='Ricaduta: '+injury_type,rehab_progress=0 WHERE id=$1",[playerId,extraDays]);
+            await client.query("UPDATE fantahub.legends_world_players SET injury_days=injury_days+$2,injury_severity='moderate',injury_type='Ricaduta: '||injury_type,rehab_progress=0 WHERE id=$1",[playerId,extraDays]);
             detail='Rientro anticipato non riuscito: '+target.rows[0].player_name+' ha avuto una ricaduta. Nuova prognosi: '+(Number(target.rows[0].injury_days)+extraDays)+' giorni. Il recupero non era completo.';
           }else{
             await client.query("UPDATE fantahub.legends_world_players SET injury_days=0,injury_severity='none',injury_type='',rehab_progress=0 WHERE id=$1",[playerId]);
