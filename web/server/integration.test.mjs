@@ -329,6 +329,16 @@ try{
   assert.equal(incomingChallengeState.challenges.incoming.length,1,'The challenged manager must receive an inbox request');
   const acceptedChallenge=await ok('/api/legends/world',{method:'POST',body:{action:'respond_challenge',challengeId:incomingChallengeState.challenges.incoming[0].id,accept:true,tactic:'defence'}});
   assert.ok(acceptedChallenge.detail.includes('Sfida manageriale'),'Accepting a challenge must resolve a real manager-versus-manager match');
+  const cupStart=await ok('/api/legends/world',{method:'POST',body:{action:'cup'}});
+  assert.ok(cupStart.detail.includes('Coppa Legends'),'A manager must be able to start the shared divisional cup');
+  const cupState=await ok('/api/legends/world');
+  assert.ok(cupState.cup&&cupState.cupMatches.length>=1,'The divisional cup and its fixtures must persist');
+  assert.equal(cupState.cup.status,'completed','A two-club division must resolve its single-match cup final immediately');
+  assert.ok([account.user.id,outsider.id].includes(cupState.cup.champion_user_id),'The cup champion must be one of the registered division clubs');
+  cookie=outsiderCookie;
+  const outsiderCupState=await ok('/api/legends/world');
+  assert.equal(outsiderCupState.cup.champion_user_id,cupState.cup.champion_user_id,'All managers in a division must see the same saved cup champion');
+  cookie=ownerCookie;
   const outsiderWarmup=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'balanced'}});
   assert.ok(outsiderWarmup.detail.includes('Giornata 1:'),'A second manager can begin their own league season');
   await db.query("UPDATE fantahub.legends_world_actions SET action_day=CURRENT_DATE-1 WHERE user_id IN ($1,$2) AND action_code='match' AND action_day=CURRENT_DATE",[account.user.id,outsider.id]);
