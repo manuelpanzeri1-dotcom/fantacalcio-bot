@@ -324,8 +324,12 @@ async function ensureLegendsTables(){
     level integer NOT NULL DEFAULT 1 CHECK(level BETWEEN 1 AND 10),
     weekly_wage integer NOT NULL DEFAULT 20,
     hired_at timestamptz NOT NULL DEFAULT now(),
+    last_paid_on date NOT NULL DEFAULT CURRENT_DATE,
     UNIQUE(user_id,staff_role)
   )`);
+  await pool.query('ALTER TABLE fantahub.legends_world_staff ADD COLUMN IF NOT EXISTS last_paid_on date NOT NULL DEFAULT CURRENT_DATE');
+
+}
 
 }
 async function refreshLegendsForLeague(leagueId){
@@ -1851,6 +1855,20 @@ async function route(req, res) {
             for(const player of available.rows)await client.query('UPDATE fantahub.legends_world_players SET owner_user_id=$2 WHERE id=$1',[player.id,user.id]);
           }
         }
+        const payroll=await client.query("SELECT id,staff_name,staff_role,weekly_wage,last_paid_on,GREATEST(0,((CURRENT_DATE-last_paid_on)/7))::int AS weeks_due FROM fantahub.legends_world_staff WHERE user_id=$1 AND last_paid_on<=CURRENT_DATE-7 FOR UPDATE",[user.id]);
+        for(const member of payroll.rows){
+          const weeks=Number(member.weeks_due),due=Number(member.weekly_wage)*weeks;
+          if(!weeks)continue;
+          const balance=Number((await client.query('SELECT coins FROM fantahub.legends_world_clubs WHERE user_id=$1',[user.id])).rows[0].coins);
+          if(balance>=due){
+            await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins-$2,updated_at=now() WHERE user_id=$1',[user.id,due]);
+            await client.query('UPDATE fantahub.legends_world_staff SET last_paid_on=last_paid_on+($2::int*7) WHERE id=$1',[member.id,weeks]);
+            await client.query('INSERT INTO fantahub.legends_world_actions(user_id,action_code,detail,coins_delta,reputation_delta) VALUES($1,$2,$3,$4,0)',[user.id,'staff_wage_'+member.id,'Stipendio pagato a '+member.staff_name+': '+due+' monete per '+weeks+' settimana/e.',-due]);
+          }else{
+            await client.query('DELETE FROM fantahub.legends_world_staff WHERE id=$1',[member.id]);
+            await client.query('INSERT INTO fantahub.legends_world_actions(user_id,action_code,detail,coins_delta,reputation_delta) VALUES($1,$2,$3,0,0)',[user.id,'staff_unpaid_'+member.id,member.staff_name+' ha lasciato il club: fondi insufficienti per pagare '+due+' monete di stipendio arretrato.']);
+          }
+        }
         await client.query('COMMIT');
         const [profile,players,market,matches,actions,leaderboard]=await Promise.all([
           pool.query('SELECT * FROM fantahub.legends_world_clubs WHERE user_id=$1',[user.id]),
@@ -1862,7 +1880,7 @@ async function route(req, res) {
         ]);
         const incomingChallenges=await pool.query("SELECT ch.id,ch.created_at,c.club_name,u.display_name FROM fantahub.legends_world_challenges ch JOIN fantahub.legends_world_clubs c ON c.user_id=ch.challenger_id JOIN fantahub.users u ON u.id=ch.challenger_id WHERE ch.opponent_id=$1 AND ch.status='pending' ORDER BY ch.created_at DESC LIMIT 10",[user.id]);
         const sentChallenges=await pool.query("SELECT ch.id,ch.created_at,c.club_name,u.display_name FROM fantahub.legends_world_challenges ch JOIN fantahub.legends_world_clubs c ON c.user_id=ch.opponent_id JOIN fantahub.users u ON u.id=ch.opponent_id WHERE ch.challenger_id=$1 AND ch.status='pending' ORDER BY ch.created_at DESC LIMIT 10",[user.id]);
-        const staff=await pool.query('SELECT staff_role,staff_name,level,weekly_wage,hired_at FROM fantahub.legends_world_staff WHERE user_id=$1 ORDER BY staff_role',[user.id]);
+        const staff=await pool.query('SELECT staff_role,staff_name,level,weekly_wage,hired_at,last_paid_on FROM fantahub.legends_world_staff WHERE user_id=$1 ORDER BY staff_role',[user.id]);
         const seasonHistory=await pool.query('SELECT season,division_before,division_after,points,wins,draws,losses,reward_coins,ended_at FROM fantahub.legends_world_season_summaries WHERE user_id=$1 ORDER BY season DESC LIMIT 5',[user.id]);
         const p=profile.rows[0];
         const fixtureCount=await pool.query('SELECT count(*)::int AS n FROM fantahub.legends_world_fixtures WHERE user_id=$1 AND season=$2',[user.id,p.season]);
