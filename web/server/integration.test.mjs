@@ -198,6 +198,7 @@ try{
   assert.equal(renamedWorld.profile.club_name,'Nebula United','Club identity must persist independently of fantasy leagues');
   const trainingTarget=virtualStart.players.find(player=>Number(player.potential)>Number(player.overall));
   assert.ok(trainingTarget,'The starting squad must include a player with room to develop');
+  await db.query('UPDATE fantahub.legends_world_players SET fitness=60 WHERE id=$1',[trainingTarget.id]);
   const trainingBefore=await db.query('SELECT overall,fitness,potential FROM fantahub.legends_world_players WHERE id=$1',[trainingTarget.id]);
   const virtualTraining=await ok('/api/legends/world',{method:'POST',body:{action:'train',playerId:trainingTarget.id}});
   assert.equal(virtualTraining.coins,2475,'Daily training must deduct its virtual cost');
