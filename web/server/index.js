@@ -1949,11 +1949,15 @@ async function route(req, res) {
           const done=await client.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='train' AND action_day=CURRENT_DATE",[user.id]);
           if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già svolto l’allenamento quotidiano.'});}
           if(Number(p.coins)<25){await client.query('ROLLBACK');return send(res,409,{error:'Servono 25 monete per allenare la squadra.'});}
-          const target=await client.query('SELECT id,player_name FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0 ORDER BY fitness ASC,overall ASC LIMIT 1 FOR UPDATE',[user.id]);
-          if(!target.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Non hai calciatori disponibili per allenarsi.'});}
+          const requestedPlayer=String(body.playerId||'');
+          const target=requestedPlayer
+            ? await client.query('SELECT id,player_name,overall,potential FROM fantahub.legends_world_players WHERE id=$1 AND owner_user_id=$2 AND injury_days=0 FOR UPDATE',[requestedPlayer,user.id])
+            : await client.query('SELECT id,player_name,overall,potential FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0 ORDER BY fitness ASC,overall ASC LIMIT 1 FOR UPDATE',[user.id]);
+          if(!target.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Calciatore non disponibile nella tua rosa o attualmente infortunato.'});}
           const fitnessStaff=await client.query("SELECT 1 FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='fitness'",[user.id]),fitnessGain=fitnessStaff.rowCount?20:15;
-          await client.query('UPDATE fantahub.legends_world_players SET fitness=LEAST(100,fitness+$2),overall=LEAST(99,overall+CASE WHEN fitness>=90 THEN 1 ELSE 0 END) WHERE id=$1',[target.rows[0].id,fitnessGain]);
-          coinsDelta=-25;repDelta=5;detail='Seduta completata: '+target.rows[0].player_name+' ha guidato l’allenamento. Fitness recuperata e +5 reputazione.';
+          const developmentGain=Math.min(3,1+Math.floor((Number(p.training_level)-1)/7)),overallGain=Math.min(developmentGain,Math.max(0,Number(target.rows[0].potential)-Number(target.rows[0].overall)));
+          await client.query('UPDATE fantahub.legends_world_players SET fitness=LEAST(100,fitness+$2),overall=LEAST(potential,overall+$3) WHERE id=$1',[target.rows[0].id,fitnessGain,overallGain]);
+          coinsDelta=-25;repDelta=5;detail='Allenamento mirato: '+target.rows[0].player_name+' ha recuperato '+fitnessGain+' punti fitness'+(overallGain?' e guadagnato +'+overallGain+' OVR (potenziale '+target.rows[0].potential+').':' e ha già raggiunto il proprio potenziale.')+' +5 reputazione.';
           actionCode='train';
         }else if(action==='hire_staff'){
           const role=String(body.role||''),staffTypes={coach:{name:'Allenatore tattico',cost:650,wage:30},scout:{name:'Direttore scouting',cost:550,wage:25},doctor:{name:'Medico sociale',cost:500,wage:25},fitness:{name:'Preparatore atletico',cost:600,wage:30}},staffType=staffTypes[role];
