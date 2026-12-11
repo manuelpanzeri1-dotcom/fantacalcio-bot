@@ -2198,9 +2198,10 @@ async function route(req, res) {
           if(candidate.rowCount){
             const candidateClub=candidate.rows[0],candidateSquad=await client.query("SELECT count(*)::int AS n,COALESCE(avg(overall*fitness/100.0),0)::numeric AS avg_power FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0",[candidateClub.user_id]);
             if(Number(candidateSquad.rows[0].n)>=11){
-              const candidateStaff=await client.query("SELECT staff_role FROM fantahub.legends_world_staff WHERE user_id=$1",[candidateClub.user_id]);
+              const candidateStaff=await client.query("SELECT staff_role,level FROM fantahub.legends_world_staff WHERE user_id=$1",[candidateClub.user_id]);
               opponentStaffRoles=new Set(candidateStaff.rows.map(x=>x.staff_role));opponentUserId=candidateClub.user_id;opponentClub=candidateClub;opponentName=candidateClub.club_name;
-              opponentPower=Math.round(Number(candidateSquad.rows[0].avg_power)+Number(candidateClub.stadium_level)*1.5+Number(candidateClub.training_level)+(opponentStaffRoles.has('coach')?2:0));
+              const opponentCoachLevel=Number(candidateStaff.rows.find(x=>x.staff_role==='coach')?.level||0);
+              opponentPower=Math.round(Number(candidateSquad.rows[0].avg_power)+Number(candidateClub.stadium_level)*1.5+Number(candidateClub.training_level)+opponentCoachLevel*2);
               await client.query('UPDATE fantahub.legends_world_fixtures SET opponent_name=$4,opponent_power=$5 WHERE user_id=$1 AND season=$2 AND matchday=$3',[user.id,p.season,matchday,opponentName,opponentPower]);
               await client.query('UPDATE fantahub.legends_world_fixtures SET opponent_name=$4,opponent_power=$5 WHERE user_id=$1 AND season=$2 AND matchday=$3',[candidateClub.user_id,candidateClub.season,matchday,p.club_name,ownPower]);
             }
