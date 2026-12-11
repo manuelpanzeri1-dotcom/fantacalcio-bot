@@ -340,6 +340,7 @@ try{
   const outsiderCupState=await ok('/api/legends/world');
   assert.equal(outsiderCupState.cup.champion_user_id,cupState.cup.champion_user_id,'All managers in a division must see the same saved cup champion');
   cookie=outsiderCookie;
+  await db.query("UPDATE fantahub.legends_world_actions SET action_day=CURRENT_DATE-1 WHERE user_id=$1 AND action_code='match' AND action_day=CURRENT_DATE",[outsider.id]);
   const outsiderWarmup=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'balanced'}});
   assert.ok(outsiderWarmup.detail.includes('Giornata 1:'),'A second manager can begin their own league season');
   await db.query("UPDATE fantahub.legends_world_actions SET action_day=CURRENT_DATE-1 WHERE user_id IN ($1,$2) AND action_code='match' AND action_day=CURRENT_DATE",[account.user.id,outsider.id]);
