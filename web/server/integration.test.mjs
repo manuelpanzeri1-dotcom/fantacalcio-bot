@@ -221,7 +221,7 @@ try{
   assert.ok(worldAfterMatch.leaderboard.some(row=>row.user_id===account.user.id),'Independent clubs must appear in the manager leaderboard');
   const injuredPlayer=worldAfterMatch.players[0];
   await db.query('UPDATE fantahub.legends_world_players SET injury_days=0 WHERE owner_user_id=$1',[account.user.id]);
-  await db.query('UPDATE fantahub.legends_world_players SET injury_days=4 WHERE id=$1',[injuredPlayer.id]);
+  await db.query("UPDATE fantahub.legends_world_players SET injury_days=4,injury_type='Distorsione',injury_severity='moderate',rehab_progress=0 WHERE id=$1",[injuredPlayer.id]);
   const injuredWorld=await ok('/api/legends/world');
   assert.ok(injuredWorld.injuredCount>=1,'The manager world must report injured players');
   const medicalResult=await ok('/api/legends/world',{method:'POST',body:{action:'recover'}});
