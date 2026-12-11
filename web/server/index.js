@@ -242,6 +242,11 @@ async function ensureLegendsTables(){
     owner_user_id uuid REFERENCES fantahub.users(id) ON DELETE SET NULL,
     created_at timestamptz NOT NULL DEFAULT now()
   )`);
+  await pool.query('ALTER TABLE fantahub.legends_world_players ADD COLUMN IF NOT EXISTS injury_type text NOT NULL DEFAULT \'\'');
+  await pool.query("ALTER TABLE fantahub.legends_world_players ADD COLUMN IF NOT EXISTS injury_severity text NOT NULL DEFAULT 'none' CHECK(injury_severity IN ('none','mild','moderate','severe'))");
+  await pool.query('ALTER TABLE fantahub.legends_world_players ADD COLUMN IF NOT EXISTS rehab_progress integer NOT NULL DEFAULT 0 CHECK(rehab_progress BETWEEN 0 AND 100)');
+  await pool.query("UPDATE fantahub.legends_world_players SET injury_severity=CASE WHEN injury_days>=8 THEN 'severe' WHEN injury_days>=4 THEN 'moderate' WHEN injury_days>0 THEN 'mild' ELSE 'none' END WHERE injury_severity='none' AND injury_days>0");
+  await pool.query('ALTER TABLE fantahub.legends_world_clubs ADD COLUMN IF NOT EXISTS injury_prevention_until date');
   await pool.query('CREATE UNIQUE INDEX IF NOT EXISTS legends_world_player_name_idx ON fantahub.legends_world_players(player_name)');
   await pool.query('CREATE INDEX IF NOT EXISTS legends_world_players_owner_idx ON fantahub.legends_world_players(owner_user_id,role)');
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_matches(
@@ -1905,7 +1910,7 @@ async function route(req, res) {
         await client.query('COMMIT');
         const [profile,players,market,matches,actions,leaderboard]=await Promise.all([
           pool.query('SELECT * FROM fantahub.legends_world_clubs WHERE user_id=$1',[user.id]),
-          pool.query("SELECT id,player_name,role,age,overall,potential,market_value,weekly_wage,fitness,injury_days FROM fantahub.legends_world_players WHERE owner_user_id=$1 ORDER BY CASE role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 ELSE 4 END,overall DESC",[user.id]),
+          pool.query("SELECT id,player_name,role,age,overall,potential,market_value,weekly_wage,fitness,injury_days,injury_type,injury_severity,rehab_progress FROM fantahub.legends_world_players WHERE owner_user_id=$1 ORDER BY CASE role WHEN 'P' THEN 1 WHEN 'D' THEN 2 WHEN 'C' THEN 3 ELSE 4 END,overall DESC",[user.id]),
           pool.query('SELECT id,player_name,role,age,overall,potential,market_value,weekly_wage FROM fantahub.legends_world_players WHERE owner_user_id IS NULL ORDER BY overall DESC,potential DESC LIMIT 20'),
           pool.query('SELECT * FROM fantahub.legends_world_matches WHERE user_id=$1 ORDER BY played_at DESC LIMIT 8',[user.id]),
           pool.query('SELECT detail,coins_delta,reputation_delta,created_at FROM fantahub.legends_world_actions WHERE user_id=$1 ORDER BY created_at DESC LIMIT 10',[user.id]),
@@ -2155,6 +2160,38 @@ async function route(req, res) {
           const gain=Math.min(Number(youth.rows[0].potential)-Number(youth.rows[0].overall),1+Math.floor((academyLevel-1)/5));
           await client.query('UPDATE fantahub.legends_world_players SET overall=LEAST(potential,overall+$2),fitness=GREATEST(80,fitness-3) WHERE id=$1',[playerId,gain]);
           coinsDelta=-cost;repDelta=4;detail='Programma giovani: '+youth.rows[0].player_name+' ('+youth.rows[0].age+' anni) ha migliorato l’OVR di +'+gain+' grazie al lavoro dell’accademia livello '+academyLevel+'. Costo '+cost+' monete.';actionCode='youth_development';
+        }else if(action==='prevention'){
+          const done=await client.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='prevention' AND action_day=CURRENT_DATE",[user.id]);
+          if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Il programma di prevenzione è già attivo per oggi.'});}
+          const cost=Math.max(35,90-Number(p.medical_level)*5);
+          if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Servono '+cost+' monete per il programma di prevenzione.'});}
+          await client.query('UPDATE fantahub.legends_world_clubs SET injury_prevention_until=GREATEST(COALESCE(injury_prevention_until,CURRENT_DATE),CURRENT_DATE)+3 WHERE user_id=$1',[user.id]);
+          coinsDelta=-cost;repDelta=3;detail='Prevenzione infortuni attivata per i prossimi tre giorni. Il rischio di nuovi stop sarà ridotto del 50%. Costo '+cost+' monete.';actionCode='prevention';
+        }else if(action==='rehab'){
+          const playerId=String(body.playerId||''),target=await client.query('SELECT id,player_name,injury_days,injury_severity,rehab_progress FROM fantahub.legends_world_players WHERE id=$1 AND owner_user_id=$2 AND injury_days>0 FOR UPDATE',[playerId,user.id]);
+          if(!target.rowCount){await client.query('ROLLBACK');return send(res,404,{error:'Seleziona un calciatore infortunato della tua rosa.'});}
+          const actionKey='rehab_'+playerId,done=await client.query('SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code=$2 AND action_day=CURRENT_DATE',[user.id,actionKey]);
+          if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già svolto la riabilitazione di questo calciatore oggi.'});}
+          const doctor=await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='doctor'",[user.id]),doctorLevel=Number(doctor.rows[0]?.level||0);
+          const cost=Math.max(15,35+Number(target.rows[0].injury_days)*5-doctorLevel*5),gain=Math.min(100-Number(target.rows[0].rehab_progress),20+Number(p.medical_level)*5+doctorLevel*10);
+          if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Servono '+cost+' monete per la seduta di riabilitazione.'});}
+          const progress=Number(target.rows[0].rehab_progress)+gain,daysReduction=progress>=100?1:0,newDays=Math.max(0,Number(target.rows[0].injury_days)-daysReduction);
+          await client.query("UPDATE fantahub.legends_world_players SET injury_days=$2,rehab_progress=$3,injury_severity=CASE WHEN $2=0 THEN 'none' ELSE injury_severity END,injury_type=CASE WHEN $2=0 THEN '' ELSE injury_type END WHERE id=$1",[playerId,newDays,daysReduction?0:progress]);
+          coinsDelta=-cost;repDelta=2;detail='Riabilitazione: '+target.rows[0].player_name+' ha completato +'+gain+'% del programma'+(daysReduction?' e recuperato un giorno di prognosi.':' di recupero.')+' Costo '+cost+' monete.';actionCode=actionKey;
+        }else if(action==='early_return'){
+          const playerId=String(body.playerId||''),target=await client.query('SELECT id,player_name,injury_days,injury_severity,rehab_progress FROM fantahub.legends_world_players WHERE id=$1 AND owner_user_id=$2 AND injury_days BETWEEN 1 AND 2 FOR UPDATE',[playerId,user.id]);
+          if(!target.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Il rientro anticipato è disponibile solo negli ultimi due giorni di prognosi.'});}
+          const doctor=await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='doctor'",[user.id]),doctorLevel=Number(doctor.rows[0]?.level||0);
+          const relapseRisk=Math.max(0.05,0.3-Number(p.medical_level)*0.01-doctorLevel*0.03-Number(target.rows[0].rehab_progress)*0.001);
+          if(Math.random()<relapseRisk){
+            const extraDays=3+Math.ceil((100-Number(target.rows[0].rehab_progress))/25);
+            await client.query("UPDATE fantahub.legends_world_players SET injury_days=injury_days+$2,injury_severity='moderate',injury_type='Ricaduta: '+injury_type,rehab_progress=0 WHERE id=$1",[playerId,extraDays]);
+            detail='Rientro anticipato non riuscito: '+target.rows[0].player_name+' ha avuto una ricaduta. Nuova prognosi: '+(Number(target.rows[0].injury_days)+extraDays)+' giorni. Il recupero non era completo.';
+          }else{
+            await client.query("UPDATE fantahub.legends_world_players SET injury_days=0,injury_severity='none',injury_type='',rehab_progress=0 WHERE id=$1",[playerId]);
+            detail='Rientro anticipato autorizzato per '+target.rows[0].player_name+'. Il programma di riabilitazione e lo staff medico hanno ridotto il rischio.';
+          }
+          repDelta=1;actionCode='early_return_'+playerId;
         }else if(action==='recover'){
           const done=await client.query("SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='recover' AND action_day=CURRENT_DATE",[user.id]);
           if(done.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già gestito un recupero medico oggi.'});}
@@ -2162,7 +2199,7 @@ async function route(req, res) {
           if(!injured.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Non ci sono calciatori infortunati da trattare.'});}
           const x=injured.rows[0],doctor=await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='doctor'",[user.id]),doctorLevel=Number(doctor.rows[0]?.level||0),cost=Math.max(30,60+Number(x.injury_days)*25-doctorLevel*15),recovery=1+Math.floor((Number(p.medical_level)-1)/5)+doctorLevel;
           if(Number(p.coins)<cost){await client.query('ROLLBACK');return send(res,409,{error:'Servono '+cost+' monete per il trattamento medico.'});}
-          await client.query('UPDATE fantahub.legends_world_players SET injury_days=GREATEST(0,injury_days-$2) WHERE id=$1',[x.id,recovery]);
+          await client.query("UPDATE fantahub.legends_world_players SET injury_days=GREATEST(0,injury_days-$2),injury_severity=CASE WHEN injury_days<=$2 THEN 'none' ELSE injury_severity END,injury_type=CASE WHEN injury_days<=$2 THEN '' ELSE injury_type END,rehab_progress=CASE WHEN injury_days<=$2 THEN 0 ELSE rehab_progress END WHERE id=$1",[x.id,recovery]);
           coinsDelta=-cost;repDelta=2;detail='Staff medico: trattamento per '+x.player_name+'. Recuperati '+recovery+' giorni di prognosi per '+cost+' monete.';actionCode='recover';
         }else if(action==='upgrade'){
           const facility=String(body.facility||''),columns={stadium:'stadium_level',academy:'academy_level',training:'training_level',medical:'medical_level',scouting:'scouting_level'},column=columns[facility];
@@ -2236,8 +2273,12 @@ async function route(req, res) {
           await client.query('UPDATE fantahub.legends_world_players SET fitness=GREATEST(45,fitness-$2),injury_days=GREATEST(0,injury_days-1) WHERE owner_user_id=$1',[user.id,staffRoles.has('fitness')?4:7]);
           let injuryNote='';
           const injuryTarget=await client.query('SELECT id,player_name FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0 ORDER BY random() LIMIT 1 FOR UPDATE',[user.id]);
-          const doctorLevel=Number((await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='doctor'",[user.id])).rows[0]?.level||0),injuryChance=Math.max(0.005,0.08-(Number(p.medical_level)-1)*0.0035-doctorLevel*0.01);
-          if(injuryTarget.rowCount&&Math.random()<injuryChance){const days=Math.max(1,5-Math.floor((Number(p.medical_level)-1)/4));await client.query('UPDATE fantahub.legends_world_players SET injury_days=$2 WHERE id=$1',[injuryTarget.rows[0].id,days]);injuryNote=' Infortunio: '+injuryTarget.rows[0].player_name+' resterà indisponibile per '+days+' giorni.';}
+          const doctorLevel=Number((await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='doctor'",[user.id])).rows[0]?.level||0),preventionActive=p.injury_prevention_until&&new Date(p.injury_prevention_until)>=new Date(new Date().toISOString().slice(0,10)),injuryChance=Math.max(0.005,(0.08-(Number(p.medical_level)-1)*0.0035-doctorLevel*0.01)*(preventionActive?0.5:1));
+          if(injuryTarget.rowCount&&Math.random()<injuryChance){
+            const severityRoll=Math.random(),severity=severityRoll<0.65?'mild':severityRoll<0.92?'moderate':'severe',injuryTypes={mild:['Affaticamento muscolare','Contrattura','Contusione'],moderate:['Distorsione','Lesione muscolare','Problema tendineo'],severe:['Lesione di secondo grado','Infortunio articolare','Lesione importante']},typeList=injuryTypes[severity],injuryType=typeList[Math.floor(Math.random()*typeList.length)],baseDays=severity==='mild'?3:severity==='moderate'?6:10,days=Math.max(2,baseDays-Math.floor((Number(p.medical_level)-1)/4));
+            await client.query("UPDATE fantahub.legends_world_players SET injury_days=$2,injury_type=$3,injury_severity=$4,rehab_progress=0 WHERE id=$1",[injuryTarget.rows[0].id,days,injuryType,severity]);
+            injuryNote=' Infortunio: '+injuryTarget.rows[0].player_name+' · '+injuryType+' ('+severity+') · '+days+' giorni di prognosi.';
+          }
           detail='Giornata '+matchday+': '+p.club_name+' '+ownScore+'-'+awayScore+' '+opponentName+(opponentUserId?' · avversario manageriale':'')+'. Tattica: '+tactics[tactic].label+' (bonus +'+tacticalBonus+'). '+(outcome==='W'?'Vittoria':outcome==='D'?'Pareggio':'Sconfitta')+'. +'+coinsDelta+' monete e +'+repDelta+' reputazione.'+injuryNote;
           if(matchday>=36){
             const seasonStats=await client.query("SELECT count(*)::int AS played,count(*) FILTER(WHERE outcome='W')::int AS wins,count(*) FILTER(WHERE outcome='D')::int AS draws,count(*) FILTER(WHERE outcome='L')::int AS losses FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2 AND match_type='league'",[user.id,p.season]);
