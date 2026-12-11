@@ -239,6 +239,23 @@ try{
   const repeatedAcademy=await request('/api/legends/world',{method:'POST',body:{action:'academy'}});
   assert.equal(repeatedAcademy.status,409,'Youth promotion must be limited to one per day');
 
+  const scoutTarget=academyAfter.market.find(player=>player.id!==trainingTarget.id);
+  assert.ok(scoutTarget,'The transfer market must contain a second prospect to scout');
+  const firstScout=await ok('/api/legends/world',{method:'POST',body:{action:'scout',playerId:scoutTarget.id}});
+  assert.ok(firstScout.detail.includes('rapporto livello 1/3'),'The first scouting session must create a partial report');
+  const firstScoutState=await ok('/api/legends/world');
+  const firstReport=firstScoutState.scoutReports.find(report=>report.player_id===scoutTarget.id);
+  assert.equal(Number(firstReport.report_level),1,'Scouting report level one must persist');
+  assert.ok(Number(firstReport.potential_min)<=Number(firstReport.potential_max),'First scouting report must return a bounded potential estimate');
+  const repeatedScout=await request('/api/legends/world',{method:'POST',body:{action:'scout',playerId:scoutTarget.id}});
+  assert.equal(repeatedScout.status,409,'Only one scouting session may be completed per day');
+  await db.query("UPDATE fantahub.legends_world_actions SET action_day=CURRENT_DATE-1 WHERE user_id=$1 AND action_code='scout'",[account.user.id]);
+  const secondScout=await ok('/api/legends/world',{method:'POST',body:{action:'scout',playerId:scoutTarget.id}});
+  assert.ok(secondScout.detail.includes('rapporto livello 2/3'),'A later scouting session must improve the same report');
+  const secondScoutState=await ok('/api/legends/world');
+  assert.equal(Number(secondScoutState.scoutReports.find(report=>report.player_id===scoutTarget.id).report_level),2,'Scouting reports must progress across sessions');
+  assert.ok(pageHtml.includes('data-lm-scout')&&pageHtml.includes('Rapporto '),'The manager UI must expose progressive scouting reports on market prospects');
+
   const staffHire=await ok('/api/legends/world',{method:'POST',body:{action:'hire_staff',role:'coach'}});
   assert.ok(staffHire.detail.includes('Allenatore tattico'),'The manager must be able to hire a tactical coach');
   const staffState=await ok('/api/legends/world');
