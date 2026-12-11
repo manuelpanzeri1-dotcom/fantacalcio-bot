@@ -328,9 +328,6 @@ async function ensureLegendsTables(){
     UNIQUE(user_id,staff_role)
   )`);
   await pool.query('ALTER TABLE fantahub.legends_world_staff ADD COLUMN IF NOT EXISTS last_paid_on date NOT NULL DEFAULT CURRENT_DATE');
-
-}
-
 }
 async function refreshLegendsForLeague(leagueId){
   const client=await pool.connect();
