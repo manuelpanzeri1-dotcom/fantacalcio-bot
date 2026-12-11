@@ -80,3 +80,13 @@ Una funzione è completa solo quando esiste UI, API autorizzata, persistenza cor
 
 ### Gate di rilascio
 **Non pubblicare ancora questo branch.** Il test automatico attuale è verde, ma il ciclo Legends è una prima versione giocabile e non comprende ancora tutte le competizioni e l'intero calendario multiplayer richiesti. Il deploy va fatto solo dopo il completamento dei punti rimanenti e una verifica end-to-end su preview.
+
+
+### Aggiornamento implementazione — Coppa Legends condivisa
+- Aggiunte tabelle persistenti per coppe divisionali e singole partite del tabellone.
+- Una coppa per divisione e stagione, condivisa da tutti i club iscritti a quella divisione.
+- Tabellone a eliminazione diretta con teste di serie determinate da reputazione e forza della rosa; gestione automatica del bye quando il numero dei club è dispari.
+- I turni vengono simulati una sola volta e i risultati restano visibili a tutti i manager della divisione; i club ricevono premi in monete e il vincitore viene archiviato come campione.
+- La schermata Legends include la sezione Coppa, i risultati e il comando per avviare/avanzare il turno.
+- Test di integrazione: avvio coppa con due account, salvataggio del risultato, proclamazione del campione e visibilità identica per entrambi i manager.
+- Limite attuale: è la prima coppa divisionale a eliminazione diretta. Non sono ancora implementate coppe nazionali tra divisioni, supercoppe, tornei estivi, coppe giovanili o finestre/recuperi del calendario.
