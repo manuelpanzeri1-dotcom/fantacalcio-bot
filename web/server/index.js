@@ -1921,7 +1921,7 @@ async function route(req, res) {
           WHERE r.user_id=$1 AND p.owner_user_id IS NULL ORDER BY r.scouted_at DESC LIMIT 12`,[user.id]);
         const seasonHistory=await pool.query('SELECT season,division_before,division_after,points,wins,draws,losses,reward_coins,ended_at FROM fantahub.legends_world_season_summaries WHERE user_id=$1 ORDER BY season DESC LIMIT 5',[user.id]);
         const p=profile.rows[0];
-        const cupResult=await pool.query("SELECT id,season,division,current_round,status,champion_user_id FROM fantahub.legends_world_cups WHERE season=$1 AND division=$2",[p.season,p.division]);
+        const cupResult=await pool.query("SELECT cp.id,cp.season,cp.division,cp.current_round,cp.status,cp.champion_user_id,u.display_name AS champion_name,c.club_name AS champion_club FROM fantahub.legends_world_cups cp LEFT JOIN fantahub.users u ON u.id=cp.champion_user_id LEFT JOIN fantahub.legends_world_clubs c ON c.user_id=cp.champion_user_id WHERE cp.season=$1 AND cp.division=$2",[p.season,p.division]);
         const cupMatches= cupResult.rowCount ? await pool.query("SELECT round,match_no,home_name,away_name,home_score,away_score,winner_user_id,played_at FROM fantahub.legends_world_cup_matches WHERE cup_id=$1 ORDER BY round DESC,match_no",[cupResult.rows[0].id]) : {rows:[]};
         const fixtureCount=await pool.query('SELECT count(*)::int AS n FROM fantahub.legends_world_fixtures WHERE user_id=$1 AND season=$2',[user.id,p.season]);
         if(Number(fixtureCount.rows[0].n)<36){
@@ -1973,7 +1973,7 @@ async function route(req, res) {
               COALESCE(round(avg(pl.overall*pl.fitness/100.0)),0)::int+round(c.stadium_level*1.5)+c.training_level AS power
               FROM fantahub.legends_world_clubs c LEFT JOIN fantahub.legends_world_players pl ON pl.owner_user_id=c.user_id AND pl.injury_days=0
               WHERE c.division=$1 AND c.season=$2 GROUP BY c.user_id,c.club_name,c.reputation,c.stadium_level,c.training_level
-              ORDER BY c.reputation DESC,power DESC,c.created_at ASC`,[p.division,p.season]);
+              ORDER BY c.reputation DESC,power DESC,c.user_id ASC`,[p.division,p.season]);
             if(clubs.rowCount<2){await client.query('ROLLBACK');return send(res,409,{error:'La Coppa Legends richiede almeno due club nella tua divisione.'});}
             participants=clubs.rows;
           }
@@ -2013,7 +2013,7 @@ async function route(req, res) {
               const champion=await client.query('SELECT club_name FROM fantahub.legends_world_clubs WHERE user_id=$1',[winners.rows[0].winner_user_id]);
               detail='Coppa Legends conquistata da '+(champion.rows[0]?.club_name||'un club')+'. +80 monete al campione.';
               actionCode='cup_champion_'+cup.id;
-              coinsDelta=winners.rows[0].winner_user_id===user.id?80:0;
+              coinsDelta=0;
             }else{
               detail='Coppa Legends: turno '+round+' completato. '+winners.rowCount+' club qualificati. Premi di nuovo per giocare il turno successivo.';
               actionCode='cup_'+cup.id+'_round_'+round;
