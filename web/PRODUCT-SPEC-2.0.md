@@ -90,3 +90,13 @@ Una funzione è completa solo quando esiste UI, API autorizzata, persistenza cor
 - La schermata Legends include la sezione Coppa, i risultati e il comando per avviare/avanzare il turno.
 - Test di integrazione: avvio coppa con due account, salvataggio del risultato, proclamazione del campione e visibilità identica per entrambi i manager.
 - Limite attuale: è la prima coppa divisionale a eliminazione diretta. Non sono ancora implementate coppe nazionali tra divisioni, supercoppe, tornei estivi, coppe giovanili o finestre/recuperi del calendario.
+
+
+### Aggiornamento implementazione — Contratti e progressione dello staff
+- Le quattro figure dello staff hanno contratti persistenti con livello, stipendio settimanale e data dell'ultimo pagamento.
+- Aggiunta l'azione per promuovere ciascuna figura fino al livello 10: costo crescente, stipendio settimanale aggiornato e registrazione nel registro attività.
+- I livelli hanno effetti progressivi reali: allenatore sulla forza squadra, osservatore sul costo delle sessioni e dello sviluppo giovani, medico su recupero e rischio infortuni, preparatore sul recupero fitness.
+- La schermata mostra livello contrattuale, costo del prossimo upgrade e stipendio; il pulsante è collegato all'API.
+- Test di integrazione: ingaggio, addebito settimanale, upgrade livello 2, aumento stipendio, persistenza e verifica della UI.
+- Il mancato pagamento degli arretrati comporta la risoluzione automatica del contratto e una voce nel registro attività.
+- Limite attuale: non esistono ancora trattative contrattuali, durata negoziata, bonus fedeltà o rinnovi automatici; gli stipendi sono settimanali e le promozioni sono gestite dal club.
