@@ -106,3 +106,14 @@ Una funzione è completa solo quando esiste UI, API autorizzata, persistenza cor
 - Aggiunta la risoluzione volontaria dei contratti direttamente dalla schermata del club, con conferma esplicita.
 - Dopo la risoluzione lo staff viene rimosso dal libro paga e non maturano ulteriori stipendi.
 - Test di integrazione: risoluzione del contratto, aggiornamento della rosa staff e verifica che la figura non compaia più tra gli ingaggiati.
+
+
+### Aggiornamento implementazione — Sistema medico Legends
+- Ogni infortunio registra diagnosi, gravità (lieve, moderata, grave), prognosi e avanzamento della riabilitazione.
+- Gli infortuni generati dalle partite hanno tipologie e durate diverse; il livello del centro medico e del medico sociale riduce rischio e tempi.
+- Riabilitazione individuale per calciatore, con progresso persistente, costo e limite di una seduta al giorno per giocatore.
+- Rientro anticipato negli ultimi due giorni di prognosi: esito con rischio di ricaduta, nuova prognosi e azzeramento del percorso se il rientro è prematuro.
+- Programma di prevenzione acquistabile che riduce il rischio di nuovi infortuni per tre giorni.
+- L'infermeria mostra diagnosi, gravità, giorni residui, percentuale di riabilitazione e azioni disponibili.
+- Test di integrazione: diagnosi persistente, trattamento, progressione riabilitativa, limite giornaliero, esito del rientro anticipato e copertura preventiva.
+- Limite attuale: la diagnosi è simulata dal motore di gioco e non rappresenta una valutazione medica reale; non ci sono ancora protocolli specialistici distinti per tipo di lesione o storico clinico completo.
