@@ -282,7 +282,11 @@ try{
   const upgradedCoach=upgradedStaffState.staff.find(member=>member.staff_role==='coach');
   assert.equal(Number(upgradedCoach.level),2,'Staff level upgrades must persist');
   assert.equal(Number(upgradedCoach.weekly_wage),36,'A staff upgrade must increase the weekly salary');
-  assert.ok(pageHtml.includes('data-lm-staff-upgrade')&&pageHtml.includes('Contratto livello'),'The manager UI must expose staff contract levels and upgrade controls');
+  assert.ok(pageHtml.includes('data-lm-staff-upgrade')&&pageHtml.includes('data-lm-staff-fire')&&pageHtml.includes('Contratto livello'),'The manager UI must expose staff contract levels, upgrades and termination controls');
+  const staffRelease=await ok('/api/legends/world',{method:'POST',body:{action:'fire_staff',role:'coach'}});
+  assert.ok(staffRelease.detail.includes('Contratto risolto'),'A manager must be able to terminate a staff contract');
+  const afterStaffRelease=await ok('/api/legends/world');
+  assert.ok(!afterStaffRelease.staff.some(member=>member.staff_role==='coach'),'Terminated staff must no longer remain on the club payroll');
   const repeatedStaffHire=await request('/api/legends/world',{method:'POST',body:{action:'hire_staff',role:'coach'}});
   assert.equal(repeatedStaffHire.status,409,'A club cannot hire the same staff role twice');
   await db.query('UPDATE fantahub.legends_world_clubs SET coins=coins+2000 WHERE user_id=$1',[account.user.id]);
