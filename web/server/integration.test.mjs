@@ -50,6 +50,22 @@ try{
     created_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE(user_id,season,matchday)
   )`);
+  await db.query(`CREATE TABLE fantahub.legends_world_matches(
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    season integer NOT NULL,
+    matchday integer NOT NULL,
+    opponent_name text NOT NULL,
+    own_power integer NOT NULL,
+    opponent_power integer NOT NULL,
+    home_score integer NOT NULL,
+    away_score integer NOT NULL,
+    outcome text NOT NULL CHECK(outcome IN ('W','D','L')),
+    coins_delta integer NOT NULL,
+    reputation_delta integer NOT NULL,
+    played_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE(user_id,season,matchday)
+  )`);
   server=spawn(process.execPath,['web/server/index.js'],{
     cwd:process.cwd(),
     env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin,FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_ADMIN_EMAILS:'promo-admin@example.test',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',MAILJET_API_KEY:'',MAILJET_SECRET_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:'',API_FOOTBALL_KEY:''},
@@ -66,6 +82,8 @@ try{
   assert.ok(ready,'Server did not become healthy: '+serverError);
   const fixtureHomeMigration=await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='legends_world_fixtures' AND column_name='is_home'");
   assert.equal(fixtureHomeMigration.rowCount,1,'Startup must migrate earlier shared fixture tables to include the home and away flag');
+  const matchHomeMigration=await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='legends_world_matches' AND column_name='is_home'");
+  assert.equal(matchHomeMigration.rowCount,1,'Startup must migrate earlier match history to include the home and away flag');
   const portraitColumns=await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='roster_entries' AND column_name=ANY($1::text[])",[['photo_url','photo_credit','photo_license','photo_source_url','photo_checked_at','photo_attempts']]);
   assert.equal(portraitColumns.rowCount,6,'Roster entries must store licensed portrait URL, author, license, source, and lookup status');
   const availabilityTable=await db.query("SELECT 1 FROM information_schema.tables WHERE table_schema='fantahub' AND table_name='player_availability'");
