@@ -381,6 +381,14 @@ try{
   assert.ok(outsiderWarmup.detail.includes('Giornata 1:'),'A second manager can begin their own league season');
   await db.query("UPDATE fantahub.legends_world_actions SET action_day=CURRENT_DATE-1 WHERE user_id IN ($1,$2) AND action_code='match' AND action_day=CURRENT_DATE",[account.user.id,outsider.id]);
   cookie=ownerCookie;
+  const ownerNextFixture=await ok('/api/legends/world');
+  assert.equal(Number(ownerNextFixture.nextFixture.matchday),2,'The shared round-robin must preserve a two-leg season sequence after the first round');
+  assert.equal(ownerNextFixture.nextFixture.opponent_name,'Nuovo Club','The first manager must receive the other registered club as its scheduled return-leg opponent');
+  cookie=outsiderCookie;
+  const outsiderNextFixture=await ok('/api/legends/world');
+  assert.equal(Number(outsiderNextFixture.nextFixture.matchday),2,'The second manager must advance to the same shared round');
+  assert.equal(outsiderNextFixture.nextFixture.opponent_name,'Nebula United','Both clubs must see the same shared fixture from opposite perspectives');
+  cookie=ownerCookie;
   const sharedManagerMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'possession'}});
   assert.ok(sharedManagerMatch.detail.includes('avversario manageriale'),'Managers in the same division and matchday must be paired automatically');
   const ownerSharedWorld=await ok('/api/legends/world');
