@@ -139,8 +139,8 @@ Questa sezione sostituisce le descrizioni del precedente stato del calendario e 
 - L'endpoint `GET /api/leagues/:id/data-status` e la relativa interfaccia mostrano ultimo import, categorie e righe caricate. La fonte viene indicata come file forniti dall'utente; l'interfaccia chiarisce che non esiste accesso automatico all'account Leghe.it.
 
 ### Ultima verifica automatica
-- Commit verificato: `81702bdebab652f89b1de3988fd13ae8b228aacb`.
-- GitHub Actions `49019691795`: successo su sintassi, frontend, integrazione PostgreSQL, legal gate e prova backup/restore PostgreSQL 16.
+- Commit verificato: `46419d4b4d7c73b8e92a76f8d53c605e5145b501`.
+- GitHub Actions `49020228462`: successo su sintassi, frontend, Chromium browser smoke, integrazione PostgreSQL, legal gate e prova backup/restore PostgreSQL 16.
 - La suite automatica comprende ora regressioni per classifica storica stabile durante le promozioni/retrocessioni, Supercoppa bloccata finché tutti i manager non hanno completato le 36 giornate, rifiuto lato API delle richieste premature e occultamento di un eventuale campione provvisorio obsoleto.
 - Le competizioni Legends sono serializzate per divisione/stagione. La Coppa, Coppa Primavera, Supercoppa e Torneo Estivo hanno persistenza condivisa e test; i risultati estivi distinguono correttamente vittorie, pareggi e sconfitte, con premi e audit coerenti.
 - Il calendario è testato con due, tre e quattro manager. Le divisioni dispari assegnano un avversario virtuale al club in pausa e ripetono lo stesso avversario nel ritorno, invertendo casa/trasferta. Anche Coppa Legends e Coppa Primavera sono collaudate con tre manager e passaggio del bye.
@@ -150,6 +150,7 @@ Questa sezione sostituisce le descrizioni del precedente stato del calendario e 
 - Il rollout Free → Premium → Pro è ora esplicito: Render imposta `FANTAHUB_FREE_LAUNCH=true` e `FANTAHUB_PRO_ENABLED=false`; il backend rifiuta il checkout Pro finché non viene abilitato, i codici regalo concedono Premium Individuale senza sbloccare Pro e il controllo frontend impedisce che Pro venga mostrato come acquistabile prima dell'attivazione.
 - Il blueprint Render usa ora `/api/health/ready`, che verifica la connessione PostgreSQL e la presenza dello schema prima di dichiarare il servizio pronto.
 - Il controllo frontend verifica il caricamento del redesign arancione dopo gli stili legacy, la presenza del toggle tema e le regole del tema chiaro anche per i componenti Legends.
+- Playwright/Chromium verifica la shell desktop, il cambio tema, l'apertura del modale account, il messaggio del blocco legale e l'assenza di overflow orizzontale a 390 px. È uno smoke test locale, non sostituisce il collaudo del preview Render con database e file reali.
 - CI esegue anche un backup PostgreSQL in formato custom, lo ripristina in un database vuoto e confronta i conteggi di utenti, leghe, club, giocatori e partite. Il test è passato su PostgreSQL 16.
 - Il gate legale è collaudato anche con i campi legali valorizzati: finché `FANTAHUB_LEGAL_PUBLISHED=false`, gli utenti pubblici non possono registrarsi, mentre l'email amministratore può creare l'account di configurazione.
 - Questa verifica non equivale a una prova di backup/restore sul database effettivo di produzione né a una verifica visuale reale su dispositivi.
