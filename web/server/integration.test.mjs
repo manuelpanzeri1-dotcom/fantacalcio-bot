@@ -101,6 +101,8 @@ try{
   const readiness=await readinessResponse.json();
   assert.equal(readiness.database,'connected');
   assert.equal(readiness.schema,'ready');
+  assert.deepEqual(readiness.missingTables||[],[],'The deployment readiness check must verify all required FantaHub and Legends tables');
+  assert.deepEqual(readiness.missingColumns||[],[],'The deployment readiness check must verify required migrated columns');
   assert.equal(readiness.publicOriginConfigured,true,'The normalized public origin must be recognized as configured');
   assert.equal(readiness.launchMode,true,'The readiness endpoint must report the active free-launch mode');
   assert.equal(readiness.billingEnabled,false,'Checkout must remain disabled while the free launch is active and legal details are absent');
