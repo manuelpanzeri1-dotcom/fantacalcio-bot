@@ -57,7 +57,8 @@ jobs:
           SOURCE_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/fantahub_test
         run: |
           sudo apt-get update
-          sudo apt-get install -y postgresql-client
+          sudo apt-get install -y postgresql-client-16
+          pg_dump --version | grep -q ' 16\\.'
           pg_dump "$SOURCE_DATABASE_URL" --format=custom --no-owner --no-acl --file=/tmp/fantahub-backup.dump
           createdb --maintenance-db="$SOURCE_DATABASE_URL" fantahub_restore_test
           TARGET_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/fantahub_restore_test
