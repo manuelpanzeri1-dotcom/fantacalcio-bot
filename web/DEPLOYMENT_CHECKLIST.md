@@ -6,6 +6,11 @@ Questa checklist è il passaggio finale di configurazione. Il codice non contien
 - La CI esegue `pg_dump` e `pg_restore` su PostgreSQL 16 e confronta i conteggi delle tabelle principali dopo il ripristino.
 - Questo prova il formato e la procedura su un database di test, non crea backup del database reale. Prima del deploy definitivo serve comunque un backup del database collegato e una prova di ripristino su un target separato.
 
+## Pubblicazione legale
+- Il blueprint imposta `FANTAHUB_LEGAL_PUBLISHED=false`: le registrazioni pubbliche restano bloccate finché titolare, indirizzo, contatto privacy, termini e informativa non sono completati e verificati.
+- L'email amministratore configurata può creare l'account di setup; gli altri nuovi account ricevono un messaggio di registrazioni non ancora aperte.
+- Solo dopo la revisione dei testi pubblicati impostare `FANTAHUB_LEGAL_PUBLISHED=true`. I pagamenti restano comunque bloccati finché non sono completati Stripe e tutti i requisiti commerciali.
+
 ## Database persistente
 - Non collegare i dati reali a Render Free Postgres: scade dopo 30 giorni e non offre backup. Seguire [DATABASE-HOSTING.md](./DATABASE-HOSTING.md) e usare un PostgreSQL persistente esterno, per esempio Neon Free nella fase iniziale.
 - Verificare il provider e il piano effettivi dietro `FANTAHUB_DATABASE_URL`. La stringa non va condivisa in chat o committata.
