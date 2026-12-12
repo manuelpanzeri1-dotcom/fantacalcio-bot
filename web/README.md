@@ -93,7 +93,7 @@ Render Free Web può spegnersi dopo 15 minuti di inattività e richiedere circa 
 ## Verifiche automatiche
 
 Il workflow GitHub Actions **FantaHub Web Check** verifica:
-- sintassi backend e frontend e collegamento degli asset;
+- sintassi backend e frontend, collegamento degli asset e smoke test Playwright/Chromium su desktop, cambio tema, modale account, legal gate e viewport mobile;
 - parser XLSX isolato e correzioni specifiche limitate alla lega Fantafulcho;
 - autenticazione, CSRF, isolamento tra account, verifica email e recupero password;
 - import atomico, mercato, plusvalenze, report, Coach AI e limiti Premium;
