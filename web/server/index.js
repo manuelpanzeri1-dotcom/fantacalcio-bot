@@ -592,8 +592,16 @@ async function ensureSubscriptionTables(){
   finally{rosterMigration.release();}
 }
 
+const securityHeaders = () => ({
+  'x-content-type-options':'nosniff',
+  'x-frame-options':'DENY',
+  'referrer-policy':'strict-origin-when-cross-origin',
+  'permissions-policy':'camera=(), microphone=(), geolocation=()',
+  'cross-origin-opener-policy':'same-origin',
+  ...(process.env.NODE_ENV==='production'?{'strict-transport-security':'max-age=31536000'}:{})
+});
 const send = (res, status, data, headers = {}) => {
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...headers });
+  res.writeHead(status, { ...securityHeaders(), 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers });
   res.end(JSON.stringify(data));
 };
 const hash = value => crypto.createHash('sha256').update(value).digest('hex');
@@ -733,15 +741,15 @@ function limited(key, max = 12) {
 }
 async function route(req, res) {
   const url = new URL(req.url, 'http://localhost');
-  if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) { try { const html=await readFile(new URL('../index.html',import.meta.url)); res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'}); return res.end(html); } catch { return send(res,500,{error:'Frontend non disponibile.'}); } }
+  if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) { try { const html=await readFile(new URL('../index.html',import.meta.url)); const csp="default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; font-src 'self' data: https:; connect-src 'self'; upgrade-insecure-requests"; res.writeHead(200,{...securityHeaders(),'content-type':'text/html; charset=utf-8','cache-control':'no-cache','content-security-policy':csp}); return res.end(html); } catch { return send(res,500,{error:'Frontend non disponibile.'}); } }
   if(req.method==='GET'&&url.pathname.startsWith('/prototype')&&process.env.NODE_ENV==='production')return send(res,404,{error:'Risorsa non trovata.'});
   if(req.method==='GET'&&(url.pathname==='/prototype'||url.pathname==='/prototype/')){try{const html=await readFile(new URL('../prototype/index.html',import.meta.url));res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(html);}catch{return send(res,500,{error:'Prototipo non disponibile.'});}}
-  if(req.method==='GET'&&url.pathname==='/prototype/prototype.js'){try{const asset=await readFile(new URL('../prototype/prototype.js',import.meta.url));res.writeHead(200,{'content-type':'text/javascript; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(asset);}catch{return send(res,404,{error:'Risorsa non trovata.'});}}
-  if(req.method==='GET'&&url.pathname==='/prototype/prototype.css'){try{const asset=await readFile(new URL('../prototype/prototype.css',import.meta.url));res.writeHead(200,{'content-type':'text/css; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(asset);}catch{return send(res,404,{error:'Risorsa non trovata.'});}}
-  if(req.method==='GET'&&url.pathname==='/command-center.js'){try{const asset=await readFile(new URL('../command-center.js',import.meta.url));res.writeHead(200,{'content-type':'text/javascript; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(asset);}catch{return send(res,404,{error:'Risorsa non trovata.'});}}
-  if(req.method==='GET'&&url.pathname==='/command-center.css'){try{const asset=await readFile(new URL('../command-center.css',import.meta.url));res.writeHead(200,{'content-type':'text/css; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(asset);}catch{return send(res,404,{error:'Risorsa non trovata.'});}}
-  if(req.method==='GET'&&url.pathname==='/fantahub-2.css'){try{const asset=await readFile(new URL('../fantahub-2.css',import.meta.url));res.writeHead(200,{'content-type':'text/css; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(asset);}catch{return send(res,404,{error:'Risorsa non trovata.'});}}
-  if(req.method==='GET'&&url.pathname==='/fantahub-theme.js'){try{const asset=await readFile(new URL('../fantahub-theme.js',import.meta.url));res.writeHead(200,{'content-type':'text/javascript; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(asset);}catch{return send(res,404,{error:'Risorsa non trovata.'});}}
+  if(req.method==='GET'&&url.pathname==='/prototype/prototype.js'){try{const asset=await readFile(new URL('../prototype/prototype.js',import.meta.url));res.writeHead(200,{...securityHeaders(),'content-type':'text/javascript; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(asset);}catch{return send(res,404,{error:'Risorsa non trovata.'});}}
+  if(req.method==='GET'&&url.pathname==='/prototype/prototype.css'){try{const asset=await readFile(new URL('../prototype/prototype.css',import.meta.url));res.writeHead(200,{...securityHeaders(),'content-type':'text/css; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(asset);}catch{return send(res,404,{error:'Risorsa non trovata.'});}}
+  if(req.method==='GET'&&url.pathname==='/command-center.js'){try{const asset=await readFile(new URL('../command-center.js',import.meta.url));res.writeHead(200,{...securityHeaders(),'content-type':'text/javascript; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(asset);}catch{return send(res,404,{error:'Risorsa non trovata.'});}}
+  if(req.method==='GET'&&url.pathname==='/command-center.css'){try{const asset=await readFile(new URL('../command-center.css',import.meta.url));res.writeHead(200,{...securityHeaders(),'content-type':'text/css; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(asset);}catch{return send(res,404,{error:'Risorsa non trovata.'});}}
+  if(req.method==='GET'&&url.pathname==='/fantahub-2.css'){try{const asset=await readFile(new URL('../fantahub-2.css',import.meta.url));res.writeHead(200,{...securityHeaders(),'content-type':'text/css; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(asset);}catch{return send(res,404,{error:'Risorsa non trovata.'});}}
+  if(req.method==='GET'&&url.pathname==='/fantahub-theme.js'){try{const asset=await readFile(new URL('../fantahub-theme.js',import.meta.url));res.writeHead(200,{...securityHeaders(),'content-type':'text/javascript; charset=utf-8','cache-control':'no-cache','x-content-type-options':'nosniff'});return res.end(asset);}catch{return send(res,404,{error:'Risorsa non trovata.'});}}
   if(req.method==='POST'&&url.pathname==='/api/webhooks/stripe'){
     if(!pool||!stripeWebhookSecret())return send(res,503,{error:'Webhook pagamenti non configurato.'});
     let raw;try{raw=await readRaw(req);}catch{return send(res,413,{error:'Evento troppo grande.'});}
@@ -1439,7 +1447,7 @@ async function route(req, res) {
       if(!response.ok||!['image/jpeg','image/png','image/webp','image/avif'].includes(type))return send(res,502,{error:'La fonte non ha restituito una fotografia valida.'});
       const bytes=Buffer.from(await response.arrayBuffer());
       if(!bytes.length||bytes.length>5*1024*1024)return send(res,502,{error:'Dimensione immagine non valida.'});
-      res.writeHead(200,{'content-type':type,'content-length':bytes.length,'cache-control':'public, max-age=86400, stale-while-revalidate=604800','x-content-type-options':'nosniff'});
+      res.writeHead(200,{...securityHeaders(),'content-type':type,'content-length':bytes.length,'cache-control':'public, max-age=86400, stale-while-revalidate=604800','x-content-type-options':'nosniff'});
       return res.end(bytes);
     }catch(error){return send(res,502,{error:'Immagine temporaneamente non disponibile.'});}
   }
