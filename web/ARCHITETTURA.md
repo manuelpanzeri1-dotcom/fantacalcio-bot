@@ -1,63 +1,96 @@
-# FantaHub Web - architettura multi-lega
+# FantaHub Web 2.0 - architettura effettiva
 
-## Obiettivo prodotto
-Piattaforma pubblica per fantallenatori. Ogni account può creare o partecipare a più leghe e seguire una o più squadre in ciascuna lega. Il bot WhatsApp resta un canale separato e, per ora, non viene modificato.
+Questo documento descrive il codice presente nel branch `rebuild/fantahub-2-real-product`. La specifica funzionale e i blocchi di rilascio sono in [PRODUCT-SPEC-2.0.md](./PRODUCT-SPEC-2.0.md).
 
-## Regola fondamentale: isolamento dei dati
-Nessun dato di una lega deve essere visibile a un utente che non ne è membro. Ogni query applicativa deve essere vincolata all'identità autenticata e all'appartenenza alla lega. Non basta nascondere le pagine nel frontend.
+## Componenti
 
-## Modello dati proposto
-- users: account, email normalizzata, password hash (mai password in chiaro), stato e date.
-- leagues: nome, piattaforma di origine, stagione, impostazioni di gioco, proprietario, stato.
-- league_members: utente, lega, ruolo (owner/admin/member), stato invito; unique (league_id,user_id).
-- teams: squadre fantasy appartenenti a una lega e stagione.
-- team_memberships: collega un utente a una o più squadre, consente più allenatori per squadra e un utente su più squadre.
-- seasons: stagione e date, con vincolo di appartenenza alla lega.
-- players: anagrafica normalizzata del calciatore, distinta dai dati di rosa.
-- roster_entries: calciatore, squadra fantasy, ruolo, prezzo, stagione, validità temporale.
-- matchdays e matches: calendario e risultati della lega.
-- standings_snapshots e standings_rows: classifica importata con timestamp e storico.
-- imports: file/importazione, tipo, checksum, stato, errori di validazione, autore e data. Conservare solo i dati normalizzati necessari, non il file originale per impostazione predefinita.
-- transactions: scambi, svincoli, acquisti, crediti e storico con stato di conferma.
-- ai_usage: conteggio e costi per utente/lega per applicare limiti trasparenti.
+- **Frontend:** `web/index.html`, `web/command-center.js`, `web/command-center.css`, `web/fantahub-2.css`, `web/fantahub-theme.js`.
+- **Backend:** server Node.js HTTP in `web/server/index.js`, API JSON e sessioni server-side.
+- **Database:** PostgreSQL, schema applicativo `fantahub`, schema base in `web/server/schema.sql` e migrazioni idempotenti eseguite dal server.
+- **Deploy:** blueprint Render in `render.yaml`, servizio web separato dal bot WhatsApp.
+- **Test:** `web/server/integration.test.mjs`, `web/scripts/check-frontend.mjs` e workflow `.github/workflows/fintahub-web-check.yml`.
 
-## Importazione
-1. L'utente seleziona la lega e carica uno o più XLSX/CSV.
-2. Il backend riconosce i fogli e mostra un'anteprima.
-3. Controlla intestazioni, squadre duplicate, giocatori, ruoli, giornate, risultati e crediti.
-4. L'utente conferma l'import.
-5. Il backend salva tutto in una transazione; in caso di errore non lascia dati parziali.
-6. Ogni import genera uno snapshot e un audit log. Reimportare lo stesso file non deve duplicare partite o rose.
+## Separazione del prodotto
 
-## Account e sicurezza
-- Autenticazione con provider affidabile oppure password hash Argon2id e sessioni server-side sicure.
-- Cookie HttpOnly, Secure, SameSite; protezione CSRF dove necessaria.
-- Rate limit su login, upload e AI.
-- Validazione file e limiti di dimensione; niente esecuzione di macro o contenuti caricati.
-- Autorizzazione server-side su ogni lettura/scrittura per league_id.
-- Export e cancellazione dei dati dell'utente; privacy policy e termini prima del lancio pubblico.
-- Nessuna richiesta o memorizzazione delle password Leghe.it. Integrazioni solo tramite API ufficiali/autorizzate.
+FantaHub è un centro multi-lega per analisi e gestione. Leghe Fantacalcio resta la piattaforma ufficiale di gioco. Non viene richiesta o memorizzata la password Leghe.it e non esiste un'API automatica autorizzata: gli aggiornamenti reali arrivano dagli export caricati dagli amministratori o dalle modifiche manuali.
+
+Legends Manager è invece un mondo manageriale multiplayer autonomo, con club, calciatori, monete, mercato, partite e competizioni virtuali. Non usa le rose reali della lega come roster di gioco.
+
+## Isolamento e autorizzazioni
+
+- Gli account sono identificati da email normalizzata e password con hash scrypt.
+- Le sessioni sono conservate lato server e distribuite tramite cookie HttpOnly, SameSite e Secure in produzione.
+- Le query sulle leghe verificano l'appartenenza e il ruolo lato server. Nascondere una pagina nel frontend non costituisce autorizzazione.
+- Le operazioni proprietario/amministratore sono verificate sul backend.
+- CSRF/origin checks, rate limiting, audit delle modifiche, revoca sessioni e cancellazione account sono coperti dalla suite.
+- La registrazione pubblica resta bloccata finché `FANTAHUB_LEGAL_PUBLISHED=true` e i campi legali obbligatori non sono configurati. L'email amministratore configurata può creare l'account iniziale per il setup.
+
+## Dati principali
+
+Lo schema base include account, token, sessioni, leghe, membri, squadre, rose, movimenti, giornate, partite, snapshot classifica, importazioni, disponibilità giocatori, catalogo, transazioni, inviti, abbonamenti, eventi billing e contatori AI.
+
+Le migrazioni runtime aggiungono tabelle per:
+- codici regalo e riscatti Premium;
+- profili e progressi Legends;
+- mondo Legends: club, giocatori, partite, azioni, calendario, stagioni, campioni, coppe, Supercoppa, Torneo Estivo, sfide, staff e scouting.
+
+Le tabelle sono create/migrate in modo idempotente. Non eseguire `DROP SCHEMA` o reset sul database reale.
+
+## Importazione e provenienza
+
+1. L'amministratore seleziona la lega e il tipo di import.
+2. Il parser legge XLSX/XLS/CSV, riconosce fogli e intestazioni e mostra un'anteprima.
+3. Il backend valida i dati e applica l'import in transazione; in caso di errore non lascia dati parziali.
+4. Le modifiche che cambiano rose o mercato generano audit e storico.
+5. Le correzioni specifiche Fantafulcho sono limitate alla lega omonima e non alterano gli import di altre leghe.
+
+I test sintetici verificano il parser e l'isolamento delle correzioni; manca ancora il collaudo con export autentici Leghe.it rappresentativi.
+
+## AI e fonti esterne
+
+- Coach AI usa il contesto della sola lega selezionata e applica limiti per account e globali.
+- Il prompt vieta di inventare ruoli, prezzi, statistiche, indisponibilità e titolarità.
+- Il controllo news usa Google News RSS e conserva fonte/data; non è una garanzia di feed ufficiale o aggiornamento live.
+- I limiti di richiesta e i costi vanno monitorati prima di aumentare l'utilizzo.
+
+## Legends Manager
+
+Il mondo Legends è condiviso per divisione e stagione:
+- calendario round-robin con ritorno casa/trasferta e avversari virtuali quando una divisione è dispari o non ha un manager disponibile;
+- risultati condivisi e persistenti per i due club coinvolti;
+- promozioni/retrocessioni e campioni determinati dalla classifica completa della stagione;
+- Coppa Legends, Coppa Primavera, Supercoppa e Torneo Estivo;
+- staff, stipendi, scouting, sviluppo giovani, infortuni e riabilitazione;
+- archivio carriera e Albo d'Oro globale.
+
+Le azioni di competizione condivise sono serializzate con lock PostgreSQL per evitare doppie assegnazioni concorrenti. I test coprono divisioni con due, tre e quattro manager e progressione su due stagioni.
+
+**Limite attuale:** non è ancora configurato uno scheduler esterno per scadenze, recuperi e simulazione temporizzata quando tutti i manager sono offline. Render Free può spegnersi e non offre cron job.
 
 ## Piani
-### Free
-- Più leghe con limiti ragionevoli di squadre/importazioni.
-- Dashboard, rose, classifica, calendario, risultati.
-- Strumenti manuali di scambio e statistiche di base.
-### Premium (da definire dopo misurazione dei costi)
-- Maggiori limiti AI e analisi avanzate.
-- Report e simulazioni aggiuntive.
-- Storico esteso e strumenti evoluti.
-Non attivare pagamenti finché non sono chiari costi AI/hosting, fiscalità, privacy, età minima e requisiti del provider. Non promettere funzioni premium prima che esistano.
 
-## Fasi tecniche
-1. UI e flusso di import con anteprima (prototipo iniziale presente).
-2. Definizione schema PostgreSQL multi-tenant e migrazioni.
-3. Backend API, autenticazione e autorizzazione.
-4. Parser import robusto e test con esportazioni reali differenti.
-5. Dashboard collegata a dati reali.
-6. Riutilizzo sicuro delle funzioni AI del bot dietro API, con quote per utente.
-7. Deploy su hosting gratuito e test privati.
-8. Beta pubblica, osservabilità, backup, privacy e poi eventuale Premium.
+- Free: funzioni base.
+- Premium Individuale e Premium Lega: piani iniziali con capacità effettivamente implementate.
+- Pro: pacchetto completo previsto per una fase successiva; `FANTAHUB_PRO_ENABLED=false` di default.
+- `FANTAHUB_FREE_LAUNCH=true`: accesso avanzato gratuito per 12 mesi ai nuovi account creati durante la promozione.
+- `FANTAHUB_LEGAL_PUBLISHED=false`: blocca le registrazioni pubbliche.
+- Checkout resta disabilitato finché non terminano promozione gratuita, dati legali e configurazione del provider.
 
-## Stato
-Solo prototipo frontend e lettura locale dimostrativa dei file. Non ci sono ancora account, database web, upload server-side, AI multi-tenant, pagamenti o sito pubblico. Nessun deploy del bot è stato eseguito da questo ramo.
+## Hosting e rilascio
+
+- Render Free Web è usato come host applicativo iniziale, con cold start dopo inattività.
+- Non usare Render Free Postgres: scade dopo 30 giorni e non offre backup.
+- Il database deve essere PostgreSQL esterno persistente; la guida [DATABASE-HOSTING.md](./DATABASE-HOSTING.md) descrive Neon Free e la migrazione non distruttiva.
+- Il blueprint usa `PGSSL=require` e `/api/health/ready`.
+- La CI esegue test PostgreSQL, backup custom e restore in un database vuoto. Questo non sostituisce un backup/restore sul database effettivo di produzione.
+
+## Verifiche ancora necessarie
+
+- import con file reali Leghe.it;
+- preview separata e collaudo visuale/interattivo su Android e desktop;
+- scheduler esterno autenticato per finestre e recuperi Legends;
+- consegna reale delle email di verifica/recupero;
+- titolare, privacy, termini e pubblicazione legale;
+- provider effettivo del database, backup/restore e rollback di produzione.
+
+Il deploy definitivo non è stato eseguito. Il bot WhatsApp, il sito esistente e il database di produzione non sono stati modificati da questo branch.
