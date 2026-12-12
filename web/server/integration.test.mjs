@@ -552,6 +552,29 @@ try{
     }
   }
 
+  // Shared division table must decide promotion/relegation from rank, not absolute points.
+  await db.query("UPDATE fantahub.legends_world_clubs SET division='Silver',season=1 WHERE user_id=ANY($1::uuid[])",[roundRobinManagers.map(manager=>manager.id)]);
+  await db.query("UPDATE fantahub.legends_world_fixtures SET opponent_name='Rival-'||substr(user_id::text,1,8),opponent_power=65,is_home=true WHERE user_id=ANY($1::uuid[]) AND season=1 AND matchday=36",[roundRobinManagers.map(manager=>manager.id)]);
+  const seasonRecords=[{manager:roundRobinManagers[0],wins:35},{manager:roundRobinManagers[1],wins:0},{manager:roundRobinManagers[2],wins:18},{manager:roundRobinManagers[3],wins:17}];
+  for(const record of seasonRecords){
+    await db.query(`INSERT INTO fantahub.legends_world_matches(user_id,season,match_type,matchday,opponent_name,own_power,opponent_power,home_score,away_score,is_home,outcome,coins_delta,reputation_delta)
+      SELECT $1,1,'league',day,'Seeded table rival',70,60,
+        CASE WHEN day<=$2 THEN 3 ELSE 0 END,
+        CASE WHEN day<=$2 THEN 0 ELSE 3 END,
+        true,CASE WHEN day<=$2 THEN 'W' ELSE 'L' END,0,0
+      FROM generate_series(1,35) AS day`,[record.manager.id,record.wins]);
+  }
+  cookie=roundRobinManagers[1].cookie;
+  const lastPlaceFinal=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'balanced'}});
+  assert.ok(lastPlaceFinal.detail.includes('4° posto su 4'),'The season report must show the manager finishing bottom of the shared divisional standings');
+  const relegatedManager=await ok('/api/legends/world');
+  assert.equal(relegatedManager.profile.division,'Bronze','The last-placed manager must be relegated regardless of absolute points');
+  cookie=roundRobinManagers[0].cookie;
+  const firstPlaceFinal=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'balanced'}});
+  assert.ok(firstPlaceFinal.detail.includes('1° posto su 3'),'The season report must rank the first-placed manager in the remaining shared division table');
+  const promotedManager=await ok('/api/legends/world');
+  assert.equal(promotedManager.profile.division,'Gold','The first-placed manager must be promoted based on divisional rank');
+
   await db.query('UPDATE fantahub.users SET launch_access_until=NULL WHERE id=$1',[outsider.id]);
   cookie=outsiderCookie;
   const isolation=await request('/api/leagues/'+league.id+'/rosters');
