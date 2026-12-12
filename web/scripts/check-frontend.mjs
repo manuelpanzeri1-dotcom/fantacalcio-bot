@@ -66,7 +66,13 @@ globalThis.__parserResult = {
   ordinaryFazziniRole: ordinary.rows.find(row => row.player === "Fazzini")?.role,
   ordinaryTheateTeams: ordinary.rows.filter(row => row.player === "Theate").map(row => row.team).sort().join("|"),
   fantafulchoFazziniRole: fantafulcho.rows.find(row => row.player === "Fazzini")?.role,
-  fantafulchoTheate: fantafulcho.rows.filter(row => row.player === "Theate").map(row => row.team + ":" + row.role).join("|")
+  fantafulchoTheate: fantafulcho.rows.filter(row => row.player === "Theate").map(row => row.team + ":" + row.role).join("|"),
+  colorRoles: [
+    importRoleFromCell({s:{fill:{fgColor:{rgb:"FFF7DEAD"}}}}),
+    importRoleFromCell({s:{fill:{fgColor:{rgb:"FFA5C48D"}}}}),
+    importRoleFromCell({s:{fill:{fgColor:{rgb:"FF7CA8F0"}}}}),
+    importRoleFromCell({s:{fill:{fgColor:{rgb:"FFE48997"}}}})
+  ]
 };
 `;
 new vm.Script(parserSource + parserChecks, { filename: "web/import-parser-tests.js" }).runInContext(parserContext);
@@ -74,5 +80,6 @@ assert.equal(parserContext.__parserResult.ordinaryFazziniRole, "P", "Other leagu
 assert.equal(parserContext.__parserResult.ordinaryTheateTeams, "Super Barciolona|Team Z", "Other leagues must not receive Fantafulcho-specific roster ownership corrections");
 assert.equal(parserContext.__parserResult.fantafulchoFazziniRole, "C", "Fantafulcho's confirmed role correction must still apply in that league");
 assert.equal(parserContext.__parserResult.fantafulchoTheate, "Super Barciolona:D", "Fantafulcho's confirmed roster correction must remain scoped to that league");
-console.log("Import parser league-isolation checks passed.");
+assert.deepEqual(parserContext.__parserResult.colorRoles, ["P","D","C","A"], "Leghe roster cell colors must map yellow=P, green=D, blue=C and red=A");
+console.log("Import parser league-isolation and role-color checks passed.");
 
