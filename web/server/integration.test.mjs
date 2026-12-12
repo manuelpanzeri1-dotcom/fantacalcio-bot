@@ -447,6 +447,7 @@ try{
     (async()=>{cookie=ownerCookie;return request('/api/legends/world',{method:'POST',body:{action:'cup'}});})(),
     (async()=>{cookie=outsiderCookie;return request('/api/legends/world',{method:'POST',body:{action:'cup'}});})()
   ]);
+  cookie=ownerCookie;
   assert.deepEqual(concurrentCupStarts.map(result=>result.status).sort(),[200,409],'Concurrent managers must serialize shared cup actions: one completes the cup and the other receives an already-completed response, never a duplicate fixture or server error');
   const cupStart=concurrentCupStarts.find(result=>result.status===200).data;
   assert.ok(cupStart.detail.includes('Coppa Legends'),'A manager must be able to start the shared divisional cup');
