@@ -246,6 +246,8 @@ try{
   const account=await ok('/api/register',{method:'POST',body:{email:testEmail,displayName:'Test Coach',password:'test-password-123'}});
   assert.ok(lastSetCookie.includes('HttpOnly')&&lastSetCookie.includes('SameSite=Lax')&&lastSetCookie.includes('Secure'),'Production sessions must use HttpOnly, SameSite=Lax and Secure cookies');
   assert.equal(account.user.display_name,'Test Coach');
+  assert.equal(account.emailVerified,false,'Registration must clearly report that the address is not verified yet');
+  assert.equal(account.verificationSent,false,'Registration must not claim an email was sent when no provider is configured');
   assert.ok(account.user.launch_access_until&&new Date(account.user.launch_access_until)>new Date(),'New launch registrations must receive 12 months of access');
   const billing=await ok('/api/billing/status');
   assert.equal(billing.billingConfigured,false,'Payments must remain disabled during the free launch');
