@@ -1928,11 +1928,55 @@ async function route(req, res) {
         const p=profile.rows[0];
         const cupResult=await pool.query("SELECT cp.id,cp.season,cp.division,cp.current_round,cp.status,cp.champion_user_id,u.display_name AS champion_name,c.club_name AS champion_club FROM fantahub.legends_world_cups cp LEFT JOIN fantahub.users u ON u.id=cp.champion_user_id LEFT JOIN fantahub.legends_world_clubs c ON c.user_id=cp.champion_user_id WHERE cp.season=$1 AND cp.division=$2",[p.season,p.division]);
         const cupMatches= cupResult.rowCount ? await pool.query("SELECT round,match_no,home_name,away_name,home_score,away_score,winner_user_id,played_at FROM fantahub.legends_world_cup_matches WHERE cup_id=$1 ORDER BY round DESC,match_no",[cupResult.rows[0].id]) : {rows:[]};
-        const fixtureCount=await pool.query('SELECT count(*)::int AS n FROM fantahub.legends_world_fixtures WHERE user_id=$1 AND season=$2',[user.id,p.season]);
-        if(Number(fixtureCount.rows[0].n)<36){
-          const opponents=['Atletico Nebula','Sporting Aurora','Dynamo Solaris','Real Vesper','FC Orion','Union Aether','Olympia Nova','Racing Comet'];
-          for(let day=1;day<=36;day++)await pool.query('INSERT INTO fantahub.legends_world_fixtures(user_id,season,matchday,opponent_name,opponent_power) VALUES($1,$2,$3,$4,$5) ON CONFLICT(user_id,season,matchday) DO NOTHING',[user.id,p.season,day,opponents[(day-1)%opponents.length],55+((day*7)%25)]);
+        const divisionClubs=await pool.query(`SELECT c.user_id,c.club_name,c.stadium_level,c.training_level,
+          COALESCE(round(avg(pl.overall*pl.fitness/100.0)),55)::int AS average_power,
+          COALESCE((SELECT st.level FROM fantahub.legends_world_staff st WHERE st.user_id=c.user_id AND st.staff_role='coach'),0)::int AS coach_level
+          FROM fantahub.legends_world_clubs c
+          LEFT JOIN fantahub.legends_world_players pl ON pl.owner_user_id=c.user_id AND pl.injury_days=0
+          WHERE c.division=$1 AND c.season=$2
+          GROUP BY c.user_id,c.club_name,c.stadium_level,c.training_level
+          ORDER BY c.created_at,c.user_id`,[p.division,p.season]);
+        const clubsById=new Map(divisionClubs.rows.map(club=>[club.user_id,club]));
+        const participants=divisionClubs.rows.map(club=>club.user_id);
+        if(participants.length%2)participants.push(null);
+        const firstHalf=[];
+        if(participants.length>=2){
+          const fixed=participants[0];
+          let rotating=participants.slice(1);
+          for(let round=0;round<participants.length-1;round++){
+            const pairings=[];
+            const arranged=[fixed,...rotating];
+            for(let index=0;index<arranged.length/2;index++){
+              const left=arranged[index],right=arranged[arranged.length-1-index];
+              if(left&&right)pairings.push(round%2===0?{home:left,away:right}:{home:right,away:left});
+            }
+            firstHalf.push(pairings);
+            rotating=[rotating[rotating.length-1],...rotating.slice(0,-1)];
+          }
         }
+        const roundRobin=[...firstHalf,...firstHalf.map(round=>round.map(pair=>({home:pair.away,away:pair.home})))];
+        const virtualOpponents=['Atletico Nebula','Sporting Aurora','Dynamo Solaris','Real Vesper','FC Orion','Union Aether','Olympia Nova','Racing Comet'];
+        const fixtureUsers=[],fixtureDays=[],fixtureNames=[],fixturePowers=[];
+        for(const club of divisionClubs.rows){
+          const clubId=club.user_id;
+          for(let day=1;day<=36;day++){
+            const pairing=roundRobin[day-1]?.find(pair=>pair.home===clubId||pair.away===clubId);
+            const opponentId=pairing?(pairing.home===clubId?pairing.away:pairing.home):null;
+            const opponent=opponentId?clubsById.get(opponentId):null;
+            const opponentName=opponent?.club_name||virtualOpponents[(day-1)%virtualOpponents.length];
+            const opponentPower=opponent
+              ?Math.round(Number(opponent.average_power)+Number(opponent.stadium_level)*1.5+Number(opponent.training_level)+Number(opponent.coach_level)*2)
+              :55+((day*7)%25);
+            fixtureUsers.push(clubId);fixtureDays.push(day);fixtureNames.push(opponentName);fixturePowers.push(opponentPower);
+          }
+        }
+        if(fixtureUsers.length)await pool.query(`INSERT INTO fantahub.legends_world_fixtures(user_id,season,matchday,opponent_name,opponent_power)
+          SELECT x.user_id,$1,x.matchday,x.opponent_name,x.opponent_power
+          FROM unnest($2::uuid[],$3::int[],$4::text[],$5::int[]) AS x(user_id,matchday,opponent_name,opponent_power)
+          ON CONFLICT(user_id,season,matchday) DO UPDATE SET opponent_name=EXCLUDED.opponent_name,opponent_power=EXCLUDED.opponent_power
+          WHERE NOT EXISTS(SELECT 1 FROM fantahub.legends_world_matches m
+            WHERE m.user_id=EXCLUDED.user_id AND m.season=EXCLUDED.season AND m.match_type='league' AND m.matchday=EXCLUDED.matchday)`,
+          [p.season,fixtureUsers,fixtureDays,fixtureNames,fixturePowers]);
         const playedLeague=await pool.query("SELECT count(*)::int AS n FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2 AND match_type='league'",[user.id,p.season]);
         const fixtures=await pool.query("SELECT f.matchday,f.opponent_name,f.opponent_power FROM fantahub.legends_world_fixtures f WHERE f.user_id=$1 AND f.season=$2 AND f.matchday>$3 AND NOT EXISTS(SELECT 1 FROM fantahub.legends_world_matches m WHERE m.user_id=f.user_id AND m.season=f.season AND m.match_type='league' AND m.matchday=f.matchday) ORDER BY f.matchday LIMIT 5",[user.id,p.season,Number(playedLeague.rows[0].n)]);
         const divisionTable=await pool.query("SELECT c.user_id,c.club_name,c.level,c.reputation,c.division,COALESCE(count(m.id),0)::int AS played,count(m.id) FILTER(WHERE m.outcome='W')::int AS wins,count(m.id) FILTER(WHERE m.outcome='D')::int AS draws,count(m.id) FILTER(WHERE m.outcome='L')::int AS losses,COALESCE(sum(CASE WHEN m.outcome='W' THEN 3 WHEN m.outcome='D' THEN 1 ELSE 0 END),0)::int AS points FROM fantahub.legends_world_clubs c JOIN fantahub.users u ON u.id=c.user_id LEFT JOIN fantahub.legends_world_matches m ON m.user_id=c.user_id AND m.season=c.season AND m.match_type='league' WHERE c.division=$1 GROUP BY c.user_id,c.club_name,c.level,c.reputation,c.division ORDER BY points DESC,wins DESC,c.reputation DESC LIMIT 20",[p.division]);
@@ -1951,8 +1995,13 @@ async function route(req, res) {
       if(req.method==='POST'){
         await client.query('BEGIN');
         await client.query("INSERT INTO fantahub.legends_world_clubs(user_id,club_name) VALUES($1,$2) ON CONFLICT(user_id) DO NOTHING",[user.id,'Nuovo Club']);
+        const action=String(body.action||'');
+        if(action==='match'){
+          const state=await client.query('SELECT division,season FROM fantahub.legends_world_clubs WHERE user_id=$1',[user.id]);
+          if(state.rowCount)await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[('legends-world-match:'+state.rows[0].division+':'+state.rows[0].season)]);
+        }
         const q=await client.query('SELECT * FROM fantahub.legends_world_clubs WHERE user_id=$1 FOR UPDATE',[user.id]),p=q.rows[0];
-        const action=String(body.action||''),rep=Number(p.reputation);
+        const rep=Number(p.reputation);
         let coinsDelta=0,repDelta=0,detail='',actionCode=action,seasonDelta=0,divisionOverride=null;
         if(action==='cup'){
           await client.query("INSERT INTO fantahub.legends_world_cups(season,division) VALUES($1,$2) ON CONFLICT(season,division) DO NOTHING",[p.season,p.division]);
@@ -2236,7 +2285,7 @@ async function route(req, res) {
           const matchday=Number(previous.rows[0].n)+1,fixture=await client.query('SELECT opponent_name,opponent_power FROM fantahub.legends_world_fixtures WHERE user_id=$1 AND season=$2 AND matchday=$3',[user.id,p.season,matchday]);
           if(!fixture.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Calendario non disponibile per questa giornata.'});}
           let opponentName=fixture.rows[0].opponent_name,opponentPower=Number(fixture.rows[0].opponent_power),opponentUserId=null,opponentClub=null,opponentStaffRoles=new Set();
-          const candidate=await client.query("SELECT c.* FROM fantahub.legends_world_clubs c WHERE c.user_id<>$1 AND c.division=$2 AND c.season=$3 AND (SELECT count(*) FROM fantahub.legends_world_matches m WHERE m.user_id=c.user_id AND m.season=c.season AND m.match_type='league')=$4 AND NOT EXISTS(SELECT 1 FROM fantahub.legends_world_actions a WHERE a.user_id=c.user_id AND a.action_code='match' AND a.action_day=CURRENT_DATE) ORDER BY c.reputation DESC LIMIT 1 FOR UPDATE SKIP LOCKED",[user.id,p.division,p.season,Number(previous.rows[0].n)]);
+          const candidate=await client.query("SELECT c.* FROM fantahub.legends_world_clubs c WHERE c.user_id<>$1 AND c.division=$2 AND c.season=$3 AND c.club_name=$5 AND (SELECT count(*) FROM fantahub.legends_world_matches m WHERE m.user_id=c.user_id AND m.season=c.season AND m.match_type='league')=$4 AND EXISTS(SELECT 1 FROM fantahub.legends_world_fixtures f WHERE f.user_id=c.user_id AND f.season=c.season AND f.matchday=$4+1 AND f.opponent_name=$6) AND NOT EXISTS(SELECT 1 FROM fantahub.legends_world_actions a WHERE a.user_id=c.user_id AND a.action_code='match' AND a.action_day=CURRENT_DATE) ORDER BY c.reputation DESC LIMIT 1 FOR UPDATE SKIP LOCKED",[user.id,p.division,p.season,Number(previous.rows[0].n),fixture.rows[0].opponent_name,p.club_name]);
           if(candidate.rowCount){
             const candidateClub=candidate.rows[0],candidateSquad=await client.query("SELECT count(*)::int AS n,COALESCE(avg(overall*fitness/100.0),0)::numeric AS avg_power FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0",[candidateClub.user_id]);
             if(Number(candidateSquad.rows[0].n)>=11){
