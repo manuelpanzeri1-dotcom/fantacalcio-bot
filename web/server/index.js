@@ -828,7 +828,8 @@ async function route(req, res) {
           'fantahub.standings_rows','fantahub.matchdays','fantahub.matches','fantahub.legends_world_clubs',
           'fantahub.legends_world_players','fantahub.legends_world_fixtures','fantahub.legends_world_matches',
           'fantahub.legends_world_cups','fantahub.legends_world_cup_matches','fantahub.legends_world_youth_cups',
-          'fantahub.legends_world_youth_cup_matches'
+          'fantahub.legends_world_youth_cup_matches','fantahub.legends_world_division_champions',
+          'fantahub.legends_world_supercups'
         ];
         const tables=await pool.query('SELECT required.table_name FROM unnest($1::text[]) AS required(table_name) WHERE to_regclass(required.table_name) IS NULL',[requiredTables]);
         const requiredColumns=[['legends_world_fixtures','is_home'],['legends_world_matches','is_home'],['users','email_verified_at']];
