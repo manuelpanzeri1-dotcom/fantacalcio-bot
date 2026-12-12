@@ -2683,9 +2683,10 @@ async function resolveLegendsDivisionPlacement(client,userId,division,season,fal
     else if(rank>total-relegationPlaces&&currentIndex>0){nextDivision=divisions[currentIndex-1];decision='Retrocessione';}
   }else{
     // Keep solo/two-manager divisions playable until a real divisional table exists.
-    nextDivision=Number(fallbackPoints)>=65?divisions[Math.min(divisions.length-1,currentIndex+1)]
-      :Number(fallbackPoints)<=30?divisions[Math.max(0,currentIndex-1)]:division;
-    decision=nextDivision===division?'Conferma':nextDivision>division?'Promozione':'Retrocessione';
+    const nextIndex=Number(fallbackPoints)>=65?Math.min(divisions.length-1,currentIndex+1)
+      :Number(fallbackPoints)<=30?Math.max(0,currentIndex-1):currentIndex;
+    nextDivision=divisions[nextIndex];
+    decision=nextIndex>currentIndex?'Promozione':nextIndex<currentIndex?'Retrocessione':'Conferma';
   }
   return {division:nextDivision,rank,total,played:Number(table.rows[rankIndex]?.played||0),decision,sharedTable:total>=3};
 }
