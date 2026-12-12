@@ -806,14 +806,14 @@ async function route(req, res) {
           'fantahub.legends_world_cups','fantahub.legends_world_cup_matches','fantahub.legends_world_youth_cups',
           'fantahub.legends_world_youth_cup_matches'
         ];
-        const tables=await pool.query('SELECT name FROM unnest($1::text[]) AS name WHERE to_regclass(name) IS NULL',[requiredTables]);
+        const tables=await pool.query('SELECT required.table_name FROM unnest($1::text[]) AS required(table_name) WHERE to_regclass(required.table_name) IS NULL',[requiredTables]);
         const requiredColumns=[['legends_world_fixtures','is_home'],['legends_world_matches','is_home'],['users','email_verified_at']];
         const columns=await pool.query(`SELECT required.table_name,required.column_name
           FROM unnest($1::text[],$2::text[]) AS required(table_name,column_name)
           LEFT JOIN information_schema.columns actual
             ON actual.table_schema='fantahub' AND actual.table_name=required.table_name AND actual.column_name=required.column_name
           WHERE actual.column_name IS NULL`,[requiredColumns.map(x=>x[0]),requiredColumns.map(x=>x[1])]);
-        const missingTables=tables.rows.map(x=>x.name),missingColumns=columns.rows.map(x=>x.table_name+'.'+x.column_name);
+        const missingTables=tables.rows.map(x=>x.table_name),missingColumns=columns.rows.map(x=>x.table_name+'.'+x.column_name);
         if(missingTables.length||missingColumns.length)return send(res,503,{ok:false,service:'fantahub-api',database:'connected',schema:'not_ready',missingTables,missingColumns});
         return send(res,200,{ok:true,service:'fantahub-api',database:'connected',schema:'ready',emailConfigured:emailReady(),aiConfigured:!!process.env.OPENAI_API_KEY,billingEnabled:billingConfigured(),launchMode:freeLaunchOpen(),publicOriginConfigured:!!APP_ORIGIN});
       }
