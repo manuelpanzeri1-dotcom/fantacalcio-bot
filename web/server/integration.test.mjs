@@ -624,9 +624,14 @@ try{
   cookie=roundRobinManagers[0].cookie;
   const firstPlaceFinal=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'balanced'}});
   assert.ok(firstPlaceFinal.detail.includes('1° posto su 4'),'The season report must retain already-finalized managers in the stable historical division table');
+  await db.query(`INSERT INTO fantahub.legends_world_division_champions(season,division,champion_user_id,points,played)
+    VALUES(1,'Silver',$1,108,36)
+    ON CONFLICT(season,division) DO UPDATE SET champion_user_id=EXCLUDED.champion_user_id,points=EXCLUDED.points,played=EXCLUDED.played`,
+    [roundRobinManagers[1].id]);
   const promotedManager=await ok('/api/legends/world');
   assert.equal(promotedManager.profile.division,'Gold','The first-placed manager must be promoted based on divisional rank');
   assert.equal(promotedManager.superCup.seasonComplete,false,'The divisional season must remain open while other managers have not finished');
+  assert.equal(promotedManager.superCup.leagueChampion,null,'A stale provisional champion must not be presented as the final division champion');
   assert.equal(promotedManager.superCup.available,false,'The Supercoppa must stay locked until every division manager completes the season');
   const prematureSuperCup=await request('/api/legends/world',{method:'POST',body:{action:'supercup'}});
   assert.equal(prematureSuperCup.status,409,'The API must reject direct Supercoppa attempts before every manager finishes');
