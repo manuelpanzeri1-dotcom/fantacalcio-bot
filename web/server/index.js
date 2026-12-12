@@ -782,7 +782,8 @@ async function route(req, res) {
   }
   if (['POST','PUT','PATCH','DELETE'].includes(req.method)) { const expected=APP_ORIGIN || ((req.headers['x-forwarded-proto'] || 'http') + '://' + req.headers.host); if(req.headers.origin && req.headers.origin !== expected)return send(res,403,{error:'Origine non autorizzata.'}); if(process.env.NODE_ENV==='production'&&getToken(req)&&!req.headers.origin)return send(res,403,{error:'Richiesta senza origine verificabile.'}); }
   const ip = req.socket.remoteAddress || 'unknown';
-  if (req.method === 'POST' && ['/api/register','/api/login'].includes(url.pathname) && limited(ip + url.pathname, 8)) return send(res, 429, { error: 'Troppi tentativi. Riprova tra qualche minuto.' });
+  const requestLimits={'/api/register':8,'/api/login':8,'/api/account/password-reset':10,'/api/account/password-reset/confirm':8,'/api/account/verification':5};
+  if(req.method==='POST'&&Object.hasOwn(requestLimits,url.pathname)&&limited(ip+url.pathname,requestLimits[url.pathname]))return send(res,429,{error:'Troppi tentativi. Riprova tra qualche minuto.'});
   let body = {};
   if (['POST','PUT','PATCH'].includes(req.method)) { try { body = await readBody(req); } catch (e) { return send(res, e.message === 'BODY_TOO_LARGE' ? 413 : 400, { error: e.message === 'BODY_TOO_LARGE' ? 'Richiesta troppo grande.' : 'JSON non valido.' }); } }
 
