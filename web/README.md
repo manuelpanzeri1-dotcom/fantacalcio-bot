@@ -1,91 +1,118 @@
-# FantaHub Web
+# FantaHub Web 2.0
 
-Piattaforma web multi-lega per gestire un campionato di fantacalcio. Il bot WhatsApp resta separato e non viene modificato da questo progetto.
+FantaHub è un centro multi-lega per analisi, gestione, statistiche e strategia del fantacalcio. **Leghe Fantacalcio resta la piattaforma ufficiale in cui si gioca la lega**: FantaHub non la sostituisce e non chiede né conserva la password Leghe.it.
 
-## Funzioni presenti
+Il bot WhatsApp è un progetto separato e non viene modificato da questa applicazione.
 
-- Dashboard con posizione, punti, fantapunti, prossima giornata, risultati e riepiloghi.
-- Gestione rose per squadra, con ruoli P/D/C/A e prezzi in crediti interi.
-- Modifica manuale delle rose: aggiunta, modifica e rimozione dei calciatori.
-- Classifica con posizione, punti, fantapunti, partite giocate, vittorie, pareggi, sconfitte, gol fatti/subiti, differenza reti e forma recente.
-- Modifica manuale di posizione, punti e fantapunti con creazione di uno snapshot storico.
-- Calendario diviso per giornata, filtro giornata, inserimento partite, modifica risultati e cancellazione.
-- Mercato con acquisti, scambi, svincoli e plusvalenze; ogni operazione che modifica una rosa aggiorna anche lo storico audit. La plusvalenza registra la cessione, rimuove il calciatore dalla rosa e calcola utile/perdita confrontando incasso e prezzo d'acquisto storico, quando disponibile. Lo storico distingue incasso, costo storico e risultato netto.
-- Centro analisi con strumenti equivalenti alle funzioni statistiche del bot: classifica, rose, calendario, ultimi risultati, attacco, difesa, forma, confronto, giornata e stato della lega.
-- Gestione squadre, rinomina, stemma emoji, colori e stile maglia (tinta unita, righe verticali/orizzontali o diagonale) salvati nel database, inviti e importazione di file XLSX/XLS/CSV.
-- Legends con missioni automatiche basate su risultati, sequenze, classifica e mercato, XP, livelli, trofei e classifica personale. Le sfide includono prima vittoria, riscossa dopo una sconfitta, serie di tre e cinque vittorie, imbattibilità, fortezza casalinga, podio, miglior attacco/difesa, colpi in trasferta, scambi ripetuti e traguardi di plusvalenza.
-- Analisi comparativa delle rose con conteggio per ruolo, crediti investiti e calciatori a costo zero, usando esclusivamente i dati caricati.
-- Interfaccia responsive, con navigazione ottimizzata per telefono, avatar grafici personalizzati per ogni calciatore, con iniziali e reparto (senza fingere fotografie ufficiali), stati missione leggibili e micro-interazioni sulle schede.
-- Sicurezza account: verifica email e recupero password tramite Resend configurato, cambio password autenticato, cancellazione account con trasferimento della proprietà delle leghe e revoca delle sessioni.
+## Prodotto
 
-## Dati e permessi
+### FantaHub
+- Account con verifica email, recupero password, sessioni e ruoli per lega.
+- Più leghe e più squadre per account, inviti e permessi proprietario/amministratore/membro.
+- Import guidato XLSX/XLS/CSV con anteprima, controlli, conferma atomica e audit. Supporta rose, listone, classifica, calendario e risultati quando presenti nel file.
+- Rose con ruoli ufficiali P/D/C/A, club, prezzo d'acquisto e storico dei movimenti.
+- Classifica, calendario, risultati, forma, attacco/difesa e confronti basati sui dati importati.
+- Mercato con acquisti, scambi, svincoli, crediti e plusvalenze. Le operazioni sono registrate nello storico e il simulatore di scambi non modifica le rose.
+- Formazione consigliata con nomi presenti nella rosa, ruoli, alternative e motivazioni basate sui dati disponibili.
+- FantaRadar, scouting avversari e report dettagliati.
+- Coach AI contestuale alla lega selezionata, con limiti per account e globali. L'AI non deve inventare ruoli, prezzi, statistiche, infortuni o titolarità.
+- Controlli notizie/indisponibilità basati su fonti esterne, con indicazione della provenienza e della freschezza. Non sono un feed ufficiale né una garanzia di aggiornamento live.
 
-- I dati sono separati per lega e ogni lettura richiede un account membro della lega.
-- Solo proprietario e amministratori possono importare dati o modificare rose, calendario, classifica e mercato.
-- Modifiche manuali, importazioni e movimenti di mercato che cambiano le rose generano un registro di audit in `fantahub.roster_changes`, consultabile nell'area Mercato.
-- Le modifiche manuali alla classifica creano nuovi snapshot, senza sovrascrivere quelli precedenti.
-- Prezzi di acquisto e crediti sono gestiti come numeri interi.
-- Non è prevista alcuna integrazione automatizzata con Leghe Fantacalcio: il servizio ha negato l'autorizzazione. I dati vanno importati da file o aggiornati manualmente.
+### Legends Manager
+Legends è un gioco manageriale multiplayer separato dal fantacalcio reale e non richiede una lega Leghe.it:
+- club virtuale, rosa di calciatori fittizi, mercato, monete e progressione;
+- allenamento, tattiche, staff, strutture e gestione economica;
+- scouting progressivo e accademia giovani;
+- infortuni e riabilitazione riferiti esclusivamente ai personaggi virtuali;
+- partite condivise, divisioni, promozioni/retrocessioni, coppe, Supercoppa e Torneo Estivo;
+- archivio carriera e Albo d'Oro globale.
 
-## Account e sicurezza
+Monete, giocatori, risultati e premi Legends sono elementi simulati e non hanno valore monetario reale.
 
-L'endpoint `POST /api/account/delete` richiede password attuale e conferma esplicita. Prima di eliminare l'account cancella gli abbonamenti attivi; trasferisce le leghe ai membri rimasti oppure elimina le leghe senza altri partecipanti, quindi rimuove i dati personali e revoca le sessioni. L'endpoint `POST /api/account/password` richiede la sessione autenticata, la password attuale e una nuova password di almeno 10 caratteri. Il cambio aggiorna l'hash scrypt, ruota il cookie della sessione corrente e revoca le altre sessioni dell'account. Il flusso è coperto dai test d'integrazione.
+## Dati, fonti e limiti
 
-Verifica email e recupero password sono implementati ma richiedono `RESEND_API_KEY`, un mittente verificato in `FANTAHUB_EMAIL_FROM` e `FANTAHUB_APP_ORIGIN`. Senza queste variabili, il servizio dichiara che l'email non è configurata e non finge di inviare messaggi.
+- Non esiste un'integrazione automatica autorizzata con Leghe Fantacalcio. I dati si aggiornano tramite file esportati dall'amministratore o modifiche manuali.
+- Non inserire credenziali Leghe.it o chiavi segrete nel repository o nelle chat.
+- Ogni dato importato deve mantenere provenienza e data di aggiornamento; non presentare stime o simulazioni come dati reali.
+- I file devono essere esportati da una lega che l'utente è autorizzato a gestire.
+- I test sintetici del parser non sostituiscono il collaudo con esportazioni autentiche Leghe.it.
 
-## Premium, AI Coach e pagamenti
+## Interfaccia e sicurezza
 
-Il Coach AI usa esclusivamente rose, classifica e risultati registrati nella lega selezionata. Non fornisce infortuni, titolarità o probabili formazioni live. Durante il lancio, ogni nuovo account creato mentre `FANTAHUB_FREE_LAUNCH=true` riceve tutte le funzioni avanzate per 12 mesi dalla registrazione; gli account precedenti non vengono inclusi retroattivamente. La promozione include Coach AI, simulatore scambi, Legends avanzata e report condivisi. Restano attivi 20 richieste AI al giorno per account e un tetto globale configurabile (default 100 richieste/giorno). Alla scadenza non parte alcun addebito automatico. Impostando `FANTAHUB_FREE_LAUNCH=false` si chiudono le nuove adesioni, senza revocare gli accessi già concessi. Richiede `OPENAI_API_KEY`; senza la chiave il servizio dichiara che non è configurato.
+- Interfaccia FantaHub 2.0 responsive, ottimizzata per telefono e desktop, identità arancione e temi chiaro/scuro.
+- I dati sono separati per lega e ogni lettura richiede un account membro autorizzato.
+- Le operazioni amministrative sono protette lato server.
+- Password protette con hash scrypt; cookie di sessione HttpOnly, SameSite e Secure in produzione; controlli CSRF/origin, rate limiting, audit e revoca delle sessioni.
+- Le registrazioni pubbliche restano bloccate finché i documenti legali non sono pubblicati e il flag `FANTAHUB_LEGAL_PUBLISHED=true` non è attivato. L'email amministratore configurata può creare l'account iniziale.
+- Le bozze in `web/legal/` sono modelli da completare e far verificare: non sono informative o termini pronti per la pubblicazione.
 
-Stripe è integrato lato server: checkout ricorrente mensile, portale di gestione e webhook firmati con protezione dagli eventi duplicati. I prezzi proposti sono €2,99/mese Individuale, €5,99/mese Lega e €1,49 per partecipante/mese per FantaHub Complete. Complete combina tutte le funzioni Individual e Lega; ogni membro della lega Complete ottiene anche l'accesso Individual nelle altre leghe. Il conteggio usa i membri effettivi della lega e la quantità dell'abbonamento viene aggiornata quando un partecipante entra o esce. I prezzi sono configurabili tramite `FANTAHUB_INDIVIDUAL_PRICE_CENTS`, `FANTAHUB_LEAGUE_PRICE_CENTS` e `FANTAHUB_COMPLETE_PRICE_PER_PARTICIPANT_CENTS`. Gli incassi restano disattivati finché Stripe, webhook e dati legali obbligatori non sono configurati. Configurare il webhook Stripe su `/api/webhooks/stripe` per gli eventi indicati in `.env.example`.
+## Piani e rollout
 
-Questa integrazione tecnica non sostituisce termini, privacy, informazioni fiscali, titolarità del servizio o verifica dei requisiti legali del venditore. Prima di attivare pagamenti reali, il titolare dell'attività deve completare l'onboarding del gestore pagamenti. Se il titolare ha meno di 18 anni, Stripe richiede che un genitore o tutore legale assuma il ruolo di titolare dell'account prima di poter accettare addebiti e trasferire fondi ([requisiti ufficiali](https://support.stripe.com/questions/age-requirement-to-create-a-stripe-account?locale=it-IT)). e validare prezzo, rinnovo, cancellazione e rimborsi.
+- **Free:** funzioni base sempre disponibili.
+- **Premium Individuale:** strumenti personali avanzati e Coach AI.
+- **Premium Lega:** funzioni condivise e strumenti avanzati a livello di lega.
+- **Pro:** pacchetto completo previsto per una fase successiva. Rimane nascosto/non acquistabile finché `FANTAHUB_PRO_ENABLED=true` non viene attivato.
 
-## Configurazione per un unico deploy
+Durante il lancio, `FANTAHUB_FREE_LAUNCH=true` concede le funzioni avanzate per 12 mesi agli account creati nel periodo promozionale. Non vengono creati addebiti automatici alla scadenza. I codici regalo concedono Premium Individuale e non sbloccano Pro.
 
-Prima del deploy finale, inserisci su Render le variabili indicate in `.env.example`. Non inserire mai le chiavi in GitHub.
+Stripe è integrato tecnicamente ma il checkout resta bloccato durante il lancio gratuito e finché non sono completati titolare, documenti legali, provider e onboarding commerciale. Non attivare pagamenti senza un titolare idoneo e una verifica legale/fiscale.
 
-- Database: `FANTAHUB_DATABASE_URL`, `PGSSL=require`, `NODE_ENV=production`, `FANTAHUB_APP_ORIGIN`.
-- Email: `RESEND_API_KEY` e `FANTAHUB_EMAIL_FROM`. Il dominio mittente deve essere verificato su Resend.
-- AI: `OPENAI_API_KEY` e, facoltativamente, `OPENAI_MODEL`.
-- Pagamenti: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`; configura un webhook su `/api/webhooks/stripe` per customer.subscription.created/updated/deleted e invoice.payment_failed/paid.
-- Venditore e documenti: `FANTAHUB_LEGAL_NAME`, `FANTAHUB_PRIVACY_EMAIL`, `FANTAHUB_LEGAL_ADDRESS`, `FANTAHUB_TERMS_URL`, `FANTAHUB_PRIVACY_URL`.
+## Configurazione
 
-Checkout resta bloccato finché non sono presenti tutte le chiavi e le informazioni legali. I prezzi iniziali proposti sono €2,99/mese Individuale e €5,99/mese Lega, modificabili con le variabili in centesimi. Non sono un'approvazione commerciale o fiscale: il titolare deve validarli prima di incassare.
+Il blueprint Render è in `render.yaml`:
+- servizio web gratuito con `node web/server/index.js`;
+- `/api/health/ready` come health check;
+- PostgreSQL esterno tramite `FANTAHUB_DATABASE_URL`;
+- `PGSSL=require`;
+- lancio gratuito attivo, Pro e registrazioni pubbliche disattivati per impostazione iniziale.
 
-## Avvio
+Variabili richieste/configurate in Render:
+- `FANTAHUB_DATABASE_URL`, `FANTAHUB_APP_ORIGIN`, `FANTAHUB_ADMIN_EMAILS`;
+- `FANTAHUB_FREE_LAUNCH`, `FANTAHUB_PRO_ENABLED`, `FANTAHUB_LEGAL_PUBLISHED`;
+- `FANTAHUB_LEGAL_NAME`, `FANTAHUB_LEGAL_ADDRESS`, `FANTAHUB_PRIVACY_EMAIL`, `FANTAHUB_TERMS_URL`, `FANTAHUB_PRIVACY_URL`;
+- `FANTAHUB_EMAIL_FROM`, `MAILJET_API_KEY`, `MAILJET_SECRET_KEY`, `MAILJET_FROM_EMAIL`;
+- `OPENAI_API_KEY`, `OPENAI_MODEL`, `FANTAHUB_AI_GLOBAL_DAILY_LIMIT`;
+- `NODE_ENV=production`, `PGSSL=require`.
 
-1. Configura un database PostgreSQL dedicato.
-2. Applica `web/server/schema.sql`.
-3. Imposta `FANTAHUB_DATABASE_URL`.
+Il blueprint usa `sync:false` per i segreti: inserire i valori nella dashboard Render, mai nei file Git.
+
+### Database
+
+**Non usare Render Free Postgres per i dati reali**: scade dopo 30 giorni e non offre backup. La guida [DATABASE-HOSTING.md](./DATABASE-HOSTING.md) descrive un PostgreSQL esterno, con Neon Free come possibile opzione iniziale, i suoi limiti e una procedura di migrazione non distruttiva.
+
+Render Free Web può spegnersi dopo 15 minuti di inattività e richiedere circa un minuto per riattivarsi. Per il piano di hosting gratuito non è configurato un cron job affidabile: l'automazione temporizzata delle giornate Legends resta un punto da completare con uno scheduler esterno autenticato.
+
+## Avvio locale
+
+1. Crea un database PostgreSQL dedicato.
+2. Configura le variabili da `.env.example`.
+3. Applica `web/server/schema.sql` oppure avvia il server, che esegue le migrazioni previste.
 4. Avvia `node web/server/index.js`.
-5. Apri la porta HTTP configurata (default 3100).
+5. Apri la porta configurata da `PORT` (default 3100).
 
-Variabili opzionali: `PORT`, `FANTAHUB_PORT`, `FANTAHUB_APP_ORIGIN`, `NODE_ENV=production`, `PGSSL=require`.
+## Verifiche automatiche
 
-## Verifiche
+Il workflow GitHub Actions **FantaHub Web Check** verifica:
+- sintassi backend e frontend e collegamento degli asset;
+- parser XLSX isolato e correzioni specifiche limitate alla lega Fantafulcho;
+- autenticazione, CSRF, isolamento tra account, verifica email e recupero password;
+- import atomico, mercato, plusvalenze, report, Coach AI e limiti Premium;
+- Legends multiplayer, calendario con divisioni pari/dispari, coppe, Supercoppa, Torneo Estivo, promozioni/retrocessioni, Albo d'Oro e carriera su più stagioni;
+- stipendi staff, insolvenza e gestione degli infortuni;
+- blocco registrazioni pubbliche prima della pubblicazione legale;
+- backup PostgreSQL 16, ripristino in database vuoto e confronto dei conteggi principali.
 
-Il workflow GitHub Actions `FantaHub Web Check` controlla la sintassi del backend e del frontend e avvia test d'integrazione con PostgreSQL 16: registrazione, protezione CSRF, isolamento tra account, recupero email non configurato, cambio password, cancellazione account e trasferimento proprietà, import batch con rollback, plusvalenza, accesso Premium, report, simulatore scambi, audit e missioni Legends idempotenti.
+Il test backup/restore in CI non equivale a una prova sul database reale di produzione.
 
-## Funzioni e limiti prima della pubblicazione
+## Blocchi prima del rilascio definitivo
 
-- La personalizzazione salva simbolo, colori e motivo della maglia con anteprima casa/trasferta; non è ancora disponibile l'upload di stemmi o immagini kit personalizzate.
-- Le tre missioni base Legends restano gratuite; le missioni avanzate (imbattibilità, vittorie, trasferta, podio, attacco, difesa e scambi) e i report giornata su richiesta richiedono Premium Lega. Rivalità, eventi speciali e report automatici programmati non sono ancora attivi.
-- Checkout e incassi restano disattivati finché non vengono configurati Stripe, webhook, mittente email e dati legali del venditore. I prezzi nel codice sono proposte da confermare, non un listino già attivo. Le funzioni gratuite principali restano utilizzabili.
-- L'importazione delle rose valida tutte le righe prima della sostituzione, rifiuta duplicati e registra le righe rimosse/aggiunte nello storico delle modifiche.
+Non pubblicare finché non sono verificati:
+1. import con file autentici e rappresentativi esportati da Leghe.it;
+2. preview collegata a database separato e collaudo browser su Android e desktop;
+3. finestre calendario, recuperi e scheduler autenticato per simulare le giornate quando tutti sono offline;
+4. bilanciamento Legends su più stagioni e con più configurazioni di manager;
+5. consegna reale delle email di verifica e recupero su caselle esterne;
+6. titolare, privacy, termini, regole minori e configurazione legale/fiscale;
+7. provider effettivo di `FANTAHUB_DATABASE_URL`, backup/restore sul database reale e rollback.
 
-## Limiti da completare prima di una beta pubblica
-
-- Test aggiuntivi su più leghe e su tutti i ruoli (la suite attuale verifica già l'isolamento tra un membro e un account esterno).
-- Configurazione e test reali di Resend per verifica email e recupero password.
-- Backup automatici PostgreSQL e prova documentata di ripristino.
-- Informativa privacy, termini, contatti del titolare e procedure GDPR con dati reali.
-- Revisione finale di tutte le autorizzazioni, soprattutto sui flussi amministrativi e sulla gestione dei dati personali.
-- Configurazione del provider AI, budget API, test di costo e di isolamento prima di attivare il Coach.
-- Configurazione dell'account Stripe e del portale clienti; validazione dei prezzi, rinnovi, cancellazione, IVA e rimborsi da parte del titolare.
-- Revisione di sicurezza e test di carico prima dell'apertura pubblica.
-Non inserire credenziali Leghe.it o chiavi segrete nel repository o nelle chat.
-
-
-### Codici regalo Premium
-Impostare `FANTAHUB_ADMIN_EMAILS` con l'indirizzo email dell'account amministratore FantaHub (più indirizzi separati da virgola, se necessario). Nella pagina Premium l'amministratore può creare codici regalo da 1 a 24 mesi, con limite di utilizzi e scadenza del codice configurabili. Il codice sblocca tutte le funzioni Premium per l'account che lo riscatta; è utilizzabile una sola volta per account. Il token completo viene mostrato solo al momento della creazione, nel database viene conservato esclusivamente il suo hash. I codici possono essere disattivati dall'amministratore. Il riscatto non crea pagamenti né abbonamenti Stripe.
+**Il deploy di produzione non è stato eseguito.** Il branch di sviluppo è separato dal bot WhatsApp e dal sito esistente. Seguire [DEPLOYMENT_CHECKLIST.md](./DEPLOYMENT_CHECKLIST.md) solo dopo il superamento dei blocchi sopra.
