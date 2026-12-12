@@ -389,6 +389,35 @@ async function ensureLegendsTables(){
     played_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE(cup_id,round,match_no)
   )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_summer_tournaments(
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    season integer NOT NULL,
+    division text NOT NULL,
+    current_round integer NOT NULL DEFAULT 1 CHECK(current_round BETWEEN 1 AND 36),
+    total_rounds integer NOT NULL DEFAULT 1 CHECK(total_rounds BETWEEN 1 AND 36),
+    status text NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed')),
+    champion_user_id uuid REFERENCES fantahub.users(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE(season,division)
+  )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_summer_matches(
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    tournament_id uuid NOT NULL REFERENCES fantahub.legends_world_summer_tournaments(id) ON DELETE CASCADE,
+    round integer NOT NULL CHECK(round BETWEEN 1 AND 36),
+    match_no integer NOT NULL,
+    home_user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    away_user_id uuid REFERENCES fantahub.users(id) ON DELETE SET NULL,
+    home_name text NOT NULL,
+    away_name text NOT NULL,
+    home_power integer NOT NULL,
+    away_power integer NOT NULL DEFAULT 0,
+    home_score integer NOT NULL,
+    away_score integer NOT NULL,
+    winner_user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    played_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE(tournament_id,round,match_no)
+  )`);
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_challenges(
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     challenger_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
