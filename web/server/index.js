@@ -2197,11 +2197,14 @@ async function route(req, res) {
             const pairing=roundRobin[day-1]?.find(pair=>pair.home===clubId||pair.away===clubId);
             const opponentId=pairing?(pairing.home===clubId?pairing.away:pairing.home):null;
             const opponent=opponentId?clubsById.get(opponentId):null;
-            const opponentName=opponent?.club_name||virtualOpponents[(day-1)%virtualOpponents.length];
+            const roundsPerLeg=firstHalf.length;
+            const virtualIndex=day<=roundsPerLeg?day-1:day<=roundsPerLeg*2?day-roundsPerLeg-1:day-roundsPerLeg*2-1;
+            const opponentName=opponent?.club_name||virtualOpponents[virtualIndex%virtualOpponents.length];
             const opponentPower=opponent
               ?Math.round(Number(opponent.average_power)+Number(opponent.stadium_level)*1.5+Number(opponent.training_level)+Number(opponent.coach_level)*2)
-              :55+((day*7)%25);
-            fixtureUsers.push(clubId);fixtureDays.push(day);fixtureNames.push(opponentName);fixturePowers.push(opponentPower);fixtureHomes.push(pairing?pairing.home===clubId:day%2===1);
+              :55+(((virtualIndex+1)*7)%25);
+            const virtualHome=day<=roundsPerLeg?day%2===1:day<=roundsPerLeg*2?(day-roundsPerLeg)%2===0:day%2===1;
+            fixtureUsers.push(clubId);fixtureDays.push(day);fixtureNames.push(opponentName);fixturePowers.push(opponentPower);fixtureHomes.push(pairing?pairing.home===clubId:virtualHome);
           }
         }
         if(fixtureUsers.length)await pool.query(`INSERT INTO fantahub.legends_world_fixtures(user_id,season,matchday,opponent_name,opponent_power,is_home)
