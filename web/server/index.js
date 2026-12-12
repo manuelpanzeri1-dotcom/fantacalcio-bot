@@ -5,7 +5,7 @@ import { Pool } from 'pg';
 
 const PORT = Number(process.env.PORT || process.env.FANTAHUB_PORT || 3100);
 const DATABASE_URL = process.env.FANTAHUB_DATABASE_URL || process.env.DATABASE_URL;
-const APP_ORIGIN = process.env.FANTAHUB_APP_ORIGIN || '';
+const APP_ORIGIN = String(process.env.FANTAHUB_APP_ORIGIN || '').replace(/\\/+$/,'');
 const freeLaunchOpen = () => process.env.FANTAHUB_FREE_LAUNCH !== 'false';
 const promoAdmin = user => (process.env.FANTAHUB_ADMIN_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean).includes(String(user?.email||'').toLowerCase());
 const pool = DATABASE_URL ? new Pool({ connectionString: DATABASE_URL, ssl: process.env.PGSSL === 'require' ? { rejectUnauthorized: false } : undefined, max: 5 }) : null;
@@ -644,7 +644,7 @@ async function createAccountToken(userId,purpose,expiresHours){
   return token;
 }
 function safeEmailHtml(value){return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
-const appOrigin = () => APP_ORIGIN || process.env.RENDER_EXTERNAL_URL || ('https://' + (process.env.RENDER_EXTERNAL_HOSTNAME || 'localhost'));
+const appOrigin = () => String(APP_ORIGIN || process.env.RENDER_EXTERNAL_URL || ('https://' + (process.env.RENDER_EXTERNAL_HOSTNAME || 'localhost'))).replace(/\\/+$/,'');
 const stripeSecret = () => process.env.STRIPE_SECRET_KEY || '';
 const stripeWebhookSecret = () => process.env.STRIPE_WEBHOOK_SECRET || '';
 const stripePrices = () => ({
