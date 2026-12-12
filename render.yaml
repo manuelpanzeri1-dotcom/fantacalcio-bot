@@ -15,6 +15,7 @@ services:
         value: "false"
       - key: PGSSL
         value: "require"
+      # Use a persistent external PostgreSQL provider (e.g. Neon); never Render Free Postgres.
       - key: FANTAHUB_DATABASE_URL
         sync: false
       - key: FANTAHUB_APP_ORIGIN
