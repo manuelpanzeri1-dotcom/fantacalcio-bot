@@ -184,6 +184,7 @@ try{
   assert.ok(pageHtml.includes('const preventionCost=Math.max(35,90-Number(p.medical_level||1)*5)')&&pageHtml.includes("id=\"lm-prevention\">Attiva · '+preventionCost+' monete"),'The prevention button must display the exact medical-level-adjusted cost charged by the API');
   assert.ok(pageHtml.includes('Coppa Legends')&&pageHtml.includes('data-lm-cup'),'Legends must expose the shared divisional cup interface');
   assert.ok(pageHtml.includes('Coppa Primavera')&&pageHtml.includes('data-lm-youth-cup')&&pageHtml.includes("action:'youth_cup'"),'Legends must expose the shared under-22 knockout competition');
+  assert.ok(pageHtml.includes('division_rank')&&pageHtml.includes('division_size')&&pageHtml.includes('Zona promozione')&&pageHtml.includes('Zona retrocessione'),'The division table must show shared promotion and relegation places');
   assert.ok(pageHtml.includes('Sfide tra manager')&&pageHtml.includes('data-lm-challenge')&&pageHtml.includes('data-lm-accept'),'Legends must expose the multiplayer challenge inbox and leaderboard actions');
   assert.ok(pageHtml.includes('STAFF TECNICO')&&pageHtml.includes('data-lm-hire'),'Legends must expose recruitable staff with gameplay effects');
   assert.ok(pageHtml.includes('Stagioni concluse')&&pageHtml.includes('seasonRows')&&pageHtml.includes('match_type===\'challenge\''),'Legends must show season history and distinguish PvP matches from league fixtures');
@@ -428,6 +429,7 @@ try{
   const sentChallengeState=await ok('/api/legends/world');
   assert.equal(sentChallengeState.challenges.sent.length,1,'Outgoing manager challenges must persist');
   assert.ok(sentChallengeState.divisionTable.length>=2,'The division table must include both active managers before promotion');
+  assert.ok(Number(sentChallengeState.divisionTable[0].division_rank)===1&&Number(sentChallengeState.divisionTable[0].division_size)>=2,'The shared division table must expose deterministic rank and participant count');
   cookie=outsiderCookie;
   const incomingChallengeState=await ok('/api/legends/world');
   assert.equal(incomingChallengeState.challenges.incoming.length,1,'The challenged manager must receive an inbox request');
