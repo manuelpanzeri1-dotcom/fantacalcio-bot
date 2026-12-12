@@ -656,7 +656,7 @@ function detectImportKind(file,workbook,override){
  }
  return'';
 }
-function parseImportWorkbook(workbook,kind){
+function parseImportWorkbook(workbook,kind,leagueName=''){
  let rows=[],sheetUsed='',excludedZero=0,autoLoansCount=0;
  const parseNum=importNumber,norm=importNorm;
  if(kind==='listone'){
@@ -747,14 +747,15 @@ function parseImportWorkbook(workbook,kind){
   // In the Fantafulcho export, a loan is represented twice: the owner's row
   // keeps the positive purchase price, while the receiving team's copy is 0 CR.
   // Explicit Classic role corrections for the Fantafulcho roster source.
-  const knownRoleOverrides={skorupski:'P',terracciano:'P',fazzini:'C',alajbegovic:'C',theate:'D',marcandalli:'D'};
+  const isFantafulcho=norm(leagueName)==='fantafulcho';
+  const knownRoleOverrides=isFantafulcho?{skorupski:'P',terracciano:'P',fazzini:'C',alajbegovic:'C',theate:'D',marcandalli:'D'}:{};
   rows=rows.map(row=>({...row,role:knownRoleOverrides[norm(row.player)]||row.role}));
   // Infer only unambiguous pairs (same name exactly twice, one positive and one zero).
   const duplicateGroups=new Map();
   rows.forEach(row=>{const key=norm(row.player);if(!duplicateGroups.has(key))duplicateGroups.set(key,[]);duplicateGroups.get(key).push(row);});
   // Explicit roster corrections confirmed for Fantafulcho: these two players
   // belong to the paid-price squad row, not to the zero-credit duplicate.
-  const confirmedRosterOwners={theate:'super barciolona',marcandalli:'cacca italiana fc'};
+  const confirmedRosterOwners=isFantafulcho?{theate:'super barciolona',marcandalli:'cacca italiana fc'}:{};
   const excludedDuplicateRows=new Set();
   for(const [playerKey,group] of duplicateGroups){
    if(group.length!==2||group.some(row=>row.loanTo))continue;
@@ -1399,7 +1400,7 @@ $('#files').addEventListener('change',async e=>{
  if(!isAdmin()){alert('Solo il proprietario o un amministratore può importare.');e.target.value='';return;}
  const status=$('#import-status'),override=$('#import-kind').value,prepared=[];status.textContent='Analizzo i file selezionati…';
  try{
-  for(const file of files){const wb=await readImportWorkbook(file),kind=detectImportKind(file,wb,override);if(!kind)throw new Error('Non riconosco il file '+file.name+'. Scegli il tipo manualmente.');prepared.push({...parseImportWorkbook(wb,kind),fileName:file.name});}
+  for(const file of files){const wb=await readImportWorkbook(file),kind=detectImportKind(file,wb,override);if(!kind)throw new Error('Non riconosco il file '+file.name+'. Scegli il tipo manualmente.');prepared.push({...parseImportWorkbook(wb,kind,leagueInfo?.name||''),fileName:file.name});}
   const kinds=prepared.map(x=>x.kind);if(new Set(kinds).size!==kinds.length)throw new Error('Hai selezionato più file dello stesso tipo.');
   const labels={listone:'Listone giocatori',rosters:'Rose',standings:'Classifica',calendar:'Calendario',results:'Risultati'};
   const previewFields={
