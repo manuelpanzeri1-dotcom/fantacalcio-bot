@@ -2417,6 +2417,20 @@ async function route(req, res) {
           if(!history.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Completa la prima stagione per qualificarti alla Supercoppa.'});}
           const season=Number(history.rows[0].season),division=history.rows[0].division_before;
           await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[('legends-supercup:'+season+':'+division)]);
+          const completion=await client.query(`SELECT count(*)::int AS total,
+              count(*) FILTER(WHERE ss.user_id IS NOT NULL)::int AS finalized
+            FROM (
+              SELECT user_id FROM fantahub.legends_world_clubs WHERE division=$1 AND season=$2
+              UNION
+              SELECT user_id FROM fantahub.legends_world_season_summaries WHERE division_before=$1 AND season=$2
+            ) cohort
+            LEFT JOIN fantahub.legends_world_season_summaries ss
+              ON ss.user_id=cohort.user_id AND ss.season=$2 AND ss.division_before=$1`,
+            [division,season]);
+          if(Number(completion.rows[0]?.total||0)===0||
+             Number(completion.rows[0].total)!==Number(completion.rows[0].finalized)){
+            await client.query('ROLLBACK');return send(res,409,{error:'La Supercoppa si sblocca quando tutti i manager della divisione hanno completato la stagione.'});
+          }
           const [league,cup,existing]=await Promise.all([
             client.query(`SELECT dc.champion_user_id,dc.points,dc.played,c.club_name
               FROM fantahub.legends_world_division_champions dc
