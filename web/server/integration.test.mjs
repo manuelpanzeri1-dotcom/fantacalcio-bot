@@ -620,6 +620,9 @@ try{
   assert.equal(summerSaved.summerTournament.matches.length,6,'Four clubs must play a complete three-round round robin');
   assert.equal(summerSaved.summerTournament.table.length,4,'The summer table must include every division club');
   assert.equal(summerSaved.summerTournament.table[0].user_id,summerSaved.summerTournament.champion_user_id,'The champion must be the first team in the final tournament standings');
+  const triggeringPosition=summerSaved.summerTournament.table.findIndex(row=>row.user_id===summerManagers[0].id)+1;
+  assert.equal(Number(summerPlayed.coins),2500+(triggeringPosition===1?250:triggeringPosition===2?120:0),'The manager starting the tournament must retain the reward if their club places first or second');
+  assert.equal(Number(summerPlayed.reputation),triggeringPosition===1?15:triggeringPosition===2?8:0,'The manager starting the tournament must retain the matching reputation reward');
   assert.equal(Number(summerSaved.summerTournament.current_round),Number(summerSaved.summerTournament.total_rounds),'A completed summer tournament must persist its final round number');
   for(const manager of summerManagers){
     const opponents=summerSaved.summerTournament.matches.flatMap(match=>{
@@ -638,6 +641,8 @@ try{
     const finalPosition=sharedSummer.summerTournament.table.findIndex(row=>row.user_id===manager.id)+1;
     assert.equal(Number(summerAudit.coins_delta),finalPosition===1?250:finalPosition===2?120:0,'Summer tournament reward audit must match the manager final position');
     assert.equal(Number(summerAudit.reputation_delta),finalPosition===1?15:finalPosition===2?8:0,'Summer tournament reputation audit must match the manager final position');
+    assert.equal(Number(sharedSummer.profile.coins),2500+(finalPosition===1?250:finalPosition===2?120:0),'Each manager balance must include exactly the earned summer tournament prize');
+    assert.equal(Number(sharedSummer.profile.reputation),finalPosition===1?15:finalPosition===2?8:0,'Each manager reputation must include exactly the earned summer tournament prize');
   }
   cookie=summerManagers[0].cookie;
   const repeatedSummerTournament=await request('/api/legends/world',{method:'POST',body:{action:'summer_tournament'}});
