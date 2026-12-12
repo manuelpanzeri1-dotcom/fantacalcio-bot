@@ -309,3 +309,11 @@ html[data-theme="light"] .fh-data-source-label{background:#fff0e4;color:#9c4a13}
 .lm-table-zone{display:inline-flex;align-items:center;justify-content:center;justify-self:start;padding:4px 7px;border-radius:999px;background:#ffffff0b;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.02em}
 .lm-rank-row .lm-table-zone{white-space:nowrap}
 .lm-rank-row:has(.lm-table-zone:first-of-type){min-width:0}
+
+.lm-supercup-contenders{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:14px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface2)}
+.lm-supercup-contenders>div{display:grid;gap:5px;min-width:0}
+.lm-supercup-contenders small{font-size:9px;font-weight:850;letter-spacing:.07em;color:var(--muted)}
+.lm-supercup-contenders strong{font-size:14px;overflow-wrap:anywhere}
+.lm-supercup-contenders em{font-size:10px;font-style:normal;color:var(--muted)}
+.lm-supercup-contenders>b{font-size:12px;color:var(--accent);letter-spacing:.12em}
+@media(max-width:600px){.lm-supercup-contenders{grid-template-columns:1fr;gap:9px}.lm-supercup-contenders>b{text-align:center}}
