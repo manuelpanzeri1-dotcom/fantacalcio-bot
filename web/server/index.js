@@ -2128,7 +2128,10 @@ async function route(req, res) {
         const summerTournamentMatches=summerTournamentResult.rowCount?await pool.query("SELECT round,match_no,home_user_id,away_user_id,home_name,away_name,home_power,away_power,home_score,away_score,winner_user_id,played_at FROM fantahub.legends_world_summer_matches WHERE tournament_id=$1 ORDER BY round,match_no",[summerTournamentResult.rows[0].id]):{rows:[]};
         const summerTable=summerTournamentResult.rowCount?await pool.query(`WITH table_rows AS (
           SELECT c.user_id,c.club_name,count(m.id)::int AS played,
-            count(m.id) FILTER(WHERE m.winner_user_id=c.user_id)::int AS wins,
+            count(m.id) FILTER(WHERE
+              (m.home_user_id=c.user_id AND m.home_score>m.away_score)
+              OR (m.away_user_id=c.user_id AND m.away_score>m.home_score)
+            )::int AS wins,
             count(m.id) FILTER(WHERE m.home_score=m.away_score)::int AS draws,
             COALESCE(sum(CASE WHEN m.home_user_id=c.user_id THEN m.home_score-m.away_score WHEN m.away_user_id=c.user_id THEN m.away_score-m.home_score ELSE 0 END),0)::int AS goal_difference,
             COALESCE(sum(CASE WHEN m.home_user_id=c.user_id THEN m.home_score WHEN m.away_user_id=c.user_id THEN m.away_score ELSE 0 END),0)::int AS goals_for
