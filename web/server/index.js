@@ -2129,6 +2129,7 @@ async function route(req, res) {
         const summerTable=summerTournamentResult.rowCount?await pool.query(`WITH table_rows AS (
           SELECT c.user_id,c.club_name,count(m.id)::int AS played,
             count(m.id) FILTER(WHERE m.winner_user_id=c.user_id)::int AS wins,
+            count(m.id) FILTER(WHERE m.home_score=m.away_score)::int AS draws,
             COALESCE(sum(CASE WHEN m.home_user_id=c.user_id THEN m.home_score-m.away_score WHEN m.away_user_id=c.user_id THEN m.away_score-m.home_score ELSE 0 END),0)::int AS goal_difference,
             COALESCE(sum(CASE WHEN m.home_user_id=c.user_id THEN m.home_score WHEN m.away_user_id=c.user_id THEN m.away_score ELSE 0 END),0)::int AS goals_for
           FROM fantahub.legends_world_clubs c
@@ -2137,7 +2138,7 @@ async function route(req, res) {
           WHERE c.division=$2 AND c.season=$3
           GROUP BY c.user_id,c.club_name
         )
-        SELECT table_rows.*,wins*3 AS points,row_number() OVER(ORDER BY wins DESC,goal_difference DESC,goals_for DESC,user_id ASC)::int AS rank
+        SELECT table_rows.*,wins*3+draws AS points,row_number() OVER(ORDER BY wins*3+draws DESC,goal_difference DESC,goals_for DESC,user_id ASC)::int AS rank
         FROM table_rows ORDER BY rank`,[summerTournamentResult.rows[0].id,p.division,p.season]):{rows:[]};
         const currentDivisionActivity=await pool.query("SELECT count(m.id)::int AS n FROM fantahub.legends_world_clubs c JOIN fantahub.legends_world_matches m ON m.user_id=c.user_id AND m.season=c.season AND m.match_type='league' WHERE c.division=$1 AND c.season=$2",[p.division,p.season]);
         const summerTournament={...(summerTournamentResult.rows[0]||{}),
