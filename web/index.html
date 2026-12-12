@@ -1384,7 +1384,7 @@ $('#auth-form').onsubmit=async e=>{
    const message=result.emailVerified
     ?'Account creato e indirizzo email già verificato.'
     :result.verificationSent
-      ?'Account creato. Ti abbiamo inviato un’email: apri il messaggio e conferma l’indirizzo. Puoi usare le funzioni gratuite; la verifica serve per Premium.'
+      ?'Account creato. Ti abbiamo inviato un’email: apri il messaggio e conferma l’indirizzo email. Puoi usare le funzioni gratuite; la verifica serve per Premium.'
       :'Account creato. Non è stato possibile inviare l’email di verifica. Apri Impostazioni → Verifica email e riprova quando il servizio email è disponibile.';
    alert(message);
   }
