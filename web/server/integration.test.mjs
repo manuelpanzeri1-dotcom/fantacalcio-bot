@@ -188,6 +188,7 @@ try{
   assert.ok(pageHtml.includes('Coppa Legends')&&pageHtml.includes('data-lm-cup'),'Legends must expose the shared divisional cup interface');
   assert.ok(pageHtml.includes('Coppa Primavera')&&pageHtml.includes('data-lm-youth-cup')&&pageHtml.includes("action:'youth_cup'"),'Legends must expose the shared under-22 knockout competition');
   assert.ok(pageHtml.includes('Supercoppa')&&pageHtml.includes('data-lm-supercup')&&pageHtml.includes("action:'supercup'"),'Legends must expose the final between the divisional and cup champions');
+  assert.ok(pageHtml.includes('Torneo Estivo')&&pageHtml.includes('data-lm-summer-tournament')&&pageHtml.includes("action:'summer_tournament'"),'Legends must expose the shared summer round-robin tournament');
   assert.ok(pageHtml.includes('division_rank')&&pageHtml.includes('division_size')&&pageHtml.includes('Zona promozione')&&pageHtml.includes('Zona retrocessione'),'The division table must show shared promotion and relegation places');
   assert.ok(pageHtml.includes('Sfide tra manager')&&pageHtml.includes('data-lm-challenge')&&pageHtml.includes('data-lm-accept'),'Legends must expose the multiplayer challenge inbox and leaderboard actions');
   assert.ok(pageHtml.includes('STAFF TECNICO')&&pageHtml.includes('data-lm-hire'),'Legends must expose recruitable staff with gameplay effects');
@@ -598,7 +599,45 @@ try{
   assert.ok(superCupSaved.superCup.result,'The Supercoppa result must persist for the division');
   assert.equal(superCupSaved.superCup.available,false,'A completed Supercoppa must no longer be playable');
   assert.ok([roundRobinManagers[0].id,roundRobinManagers[2].id].includes(superCupSaved.superCup.result.winner_user_id),'The Supercoppa winner must be one of the qualified champions');
-  const repeatedSuperCup=await request('/api/legends/world',{method:'POST',body:{action:'supercup'}});
+  const summerManagers=[];
+  for(let index=0;index<4;index++){
+    const manager=(await ok('/api/register',{method:'POST',body:{email:'summer-manager-'+index+'-'+Date.now()+'@example.test',displayName:'Summer Manager '+index,password:'summer-manager-password-123'}})).user;
+    const managerCookie=cookie;
+    await ok('/api/legends/world',{method:'POST',body:{action:'rename',clubName:'Summer Club '+index}});
+    summerManagers.push({id:manager.id,cookie:managerCookie,name:'Summer Club '+index});
+  }
+  await db.query("UPDATE fantahub.legends_world_clubs SET division='SummerTest',season=2 WHERE user_id=ANY($1::uuid[])",[summerManagers.map(manager=>manager.id)]);
+  for(const manager of summerManagers){
+    await db.query("INSERT INTO fantahub.legends_world_season_summaries(user_id,season,division_before,division_after,points,wins,draws,losses,reward_coins) VALUES($1,1,'Silver','SummerTest',45,14,3,19,525) ON CONFLICT(user_id,season) DO NOTHING",[manager.id]);
+  }
+  cookie=summerManagers[0].cookie;
+  const summerReady=await ok('/api/legends/world');
+  assert.equal(summerReady.summerTournament.available,true,'The summer tournament must unlock at the start of the season after a completed previous season');
+  const summerPlayed=await ok('/api/legends/world',{method:'POST',body:{action:'summer_tournament'}});
+  assert.ok(summerPlayed.detail.includes('Torneo Estivo')&&summerPlayed.detail.includes('campione'),'The shared summer tournament must simulate and announce a champion');
+  const summerSaved=await ok('/api/legends/world');
+  assert.equal(summerSaved.summerTournament.status,'completed','The tournament must persist a completed state');
+  assert.equal(summerSaved.summerTournament.matches.length,6,'Four clubs must play a complete three-round round robin');
+  assert.equal(summerSaved.summerTournament.table.length,4,'The summer table must include every division club');
+  assert.equal(summerSaved.summerTournament.table[0].user_id,summerSaved.summerTournament.champion_user_id,'The champion must be the first team in the final tournament standings');
+  for(const manager of summerManagers){
+    const opponents=summerSaved.summerTournament.matches.flatMap(match=>{
+      if(match.home_user_id===manager.id)return [match.away_name];
+      if(match.away_user_id===manager.id)return [match.home_name];
+      return [];
+    });
+    assert.equal(opponents.length,3,'Every club must play exactly three summer fixtures');
+    assert.equal(new Set(opponents).size,3,'Every club must face each other club exactly once');
+    cookie=manager.cookie;
+    const sharedSummer=await ok('/api/legends/world');
+    assert.equal(sharedSummer.summerTournament.champion_user_id,summerSaved.summerTournament.champion_user_id,'Every division manager must see the same summer champion');
+    assert.equal(sharedSummer.summerTournament.matches.length,6,'Every division manager must see the identical summer fixture list');
+  }
+  cookie=summerManagers[0].cookie;
+  const repeatedSummerTournament=await request('/api/legends/world',{method:'POST',body:{action:'summer_tournament'}});
+  assert.equal(repeatedSummerTournament.status,409,'A completed summer tournament must not be replayed');
+
+  await db.query('UPDATE fantahub.users SET launch_access_until=NULL WHERE id=$1',[outsider.id]);  const repeatedSuperCup=await request('/api/legends/world',{method:'POST',body:{action:'supercup'}});
   assert.equal(repeatedSuperCup.status,409,'The same divisional Supercoppa must not be replayed');
 
   await db.query('UPDATE fantahub.users SET launch_access_until=NULL WHERE id=$1',[outsider.id]);
