@@ -1087,6 +1087,13 @@ function organizePageSections(){
 const pages={dashboard:loadDashboard,rose:commandPages.loadRoster,listone:loadPlayerCatalog,standings:loadStandings,calendar:commandPages.loadCalendar,radar:commandPages.loadRadarPage,formation:loadRecommendedLineupPage,opponent:loadOpponentStudyPage,market:loadMarket,analysis:loadAnalysis,league:loadLeaguePage,legends:loadLegendsPage,premium:loadPremiumPage};
  await (pages[page]||loadDashboard)();
  organizePageSections(page);
+ if(selectedLeague&&page!=='legends'){
+  try{
+   const status=await api('/api/leagues/'+selectedLeague+'/data-status');
+   const host=$('#page-content');
+   if(host&&!host.querySelector('.fh-data-provenance'))host.insertAdjacentHTML('afterbegin',dataProvenance(status));
+  }catch(error){console.warn('Provenienza dati non disponibile:',error.message);}
+ }
 }
 document.addEventListener('click',e=>{if($('#mobile-more-menu')?.classList.contains('open')&&!e.target.closest('#mobile-more-menu')&&!e.target.closest('#mobile-more-toggle')){$('#mobile-more-menu').classList.remove('open');$('#mobile-more-toggle')?.setAttribute('aria-expanded','false');}const more=e.target.closest('#mobile-more-toggle');if(more){const menu=$('#mobile-more-menu'),open=!menu.classList.contains('open');menu.classList.toggle('open',open);more.setAttribute('aria-expanded',String(open));return;}const b=e.target.closest('[data-page]');if(b){e.preventDefault();$('#mobile-more-menu')?.classList.remove('open');$('#mobile-more-toggle')?.setAttribute('aria-expanded','false');showPage(b.dataset.page);}});
 function computeStats(standings,matches,teamList=[]){
