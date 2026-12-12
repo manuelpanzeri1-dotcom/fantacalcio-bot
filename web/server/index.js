@@ -1194,7 +1194,7 @@ async function route(req, res) {
     const member=await pool.query("SELECT role FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2",[leagueId,user.id]);
     if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
     if(!['owner','admin'].includes(member.rows[0].role))return send(res,403,{error:'Solo il proprietario o un amministratore può importare dati.'});
-    if(!Array.isArray(items)||items.length<1||items.length>5)return send(res,400,{error:'Seleziona da 1 a 4 file, uno per categoria.'});
+    if(!Array.isArray(items)||items.length<1||items.length>5)return send(res,400,{error:'Seleziona da 1 a 5 file, uno per categoria.'});
     const kinds=items.map(x=>String(x?.kind||''));
     if(new Set(kinds).size!==kinds.length||kinds.some(k=>!['rosters','standings','calendar','results','listone'].includes(k)))return send(res,400,{error:'Categorie duplicate o non riconosciute.'});
     for(const item of items)if(!Array.isArray(item.rows)||item.rows.length<1||item.rows.length>1000)return send(res,400,{error:'Ogni file deve contenere da 1 a 1.000 righe.'});
