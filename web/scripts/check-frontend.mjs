@@ -26,7 +26,7 @@ if (!server.includes("const legalPublished = () => process.env.FANTAHUB_LEGAL_PU
 if (!renderConfig.includes("healthCheckPath: /api/health/ready")) throw new Error("Render must use the database-aware readiness endpoint");
 if (/^databases:/m.test(renderConfig)) throw new Error("Do not provision expiring Render Free Postgres for FantaHub data");
 if (!renderConfig.includes('key: PGSSL\n        value: "require"')) throw new Error("Render must require SSL for the PostgreSQL connection");
-for (const key of ["FANTAHUB_DATABASE_URL","FANTAHUB_APP_ORIGIN","FANTAHUB_ADMIN_EMAILS","FANTAHUB_AI_GLOBAL_DAILY_LIMIT","FANTAHUB_EMAIL_FROM","MAILJET_API_KEY","MAILJET_SECRET_KEY","MAILJET_FROM_EMAIL","OPENAI_API_KEY","OPENAI_MODEL"]) {
+for (const key of ["FANTAHUB_DATABASE_URL","FANTAHUB_APP_ORIGIN","FANTAHUB_ADMIN_EMAILS","FANTAHUB_AI_GLOBAL_DAILY_LIMIT","FANTAHUB_EMAIL_FROM","MAILJET_API_KEY","MAILJET_SECRET_KEY","MAILJET_FROM_EMAIL","OPENAI_API_KEY","OPENAI_MODEL","FANTAHUB_LEGAL_NAME","FANTAHUB_LEGAL_ADDRESS","FANTAHUB_PRIVACY_EMAIL","FANTAHUB_TERMS_URL","FANTAHUB_PRIVACY_URL"]) {
   if (!renderConfig.includes("key: "+key)) throw new Error("Render blueprint is missing required environment variable "+key);
 }
 console.log("FantaHub frontend syntax and wiring checks passed.");
