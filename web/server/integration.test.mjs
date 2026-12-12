@@ -626,6 +626,8 @@ try{
   assert.ok(firstPlaceFinal.detail.includes('1° posto su 4'),'The season report must retain already-finalized managers in the stable historical division table');
   const promotedManager=await ok('/api/legends/world');
   assert.equal(promotedManager.profile.division,'Gold','The first-placed manager must be promoted based on divisional rank');
+  assert.equal(promotedManager.superCup.seasonComplete,false,'The divisional season must remain open while other managers have not finished');
+  assert.equal(promotedManager.superCup.available,false,'The Supercoppa must stay locked until every division manager completes the season');
   for(const manager of [roundRobinManagers[2],roundRobinManagers[3]]){
     cookie=manager.cookie;
     const finalManagerMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'balanced'}});
