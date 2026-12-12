@@ -9,7 +9,7 @@ Il bot WhatsApp è un progetto separato e non viene modificato da questa applica
 ### FantaHub
 - Account con verifica email, recupero password, sessioni e ruoli per lega.
 - Più leghe e più squadre per account, inviti e permessi proprietario/amministratore/membro.
-- Import guidato XLSX/XLS/CSV con anteprima, controlli, conferma atomica e audit. Supporta rose, listone, classifica, calendario e risultati quando presenti nel file.
+- Import guidato XLSX/XLS/CSV con anteprima, controlli, conferma atomica e audit. Supporta rose, listone, classifica, calendario e risultati quando presenti nel file. Per le rose Leghe, la mappatura colori testata è giallo=P, verde=D, blu=C e rosso=A.
 - Rose con ruoli ufficiali P/D/C/A, club, prezzo d'acquisto e storico dei movimenti.
 - Classifica, calendario, risultati, forma, attacco/difesa e confronti basati sui dati importati.
 - Mercato con acquisti, scambi, svincoli, crediti e plusvalenze. Le operazioni sono registrate nello storico e il simulatore di scambi non modifica le rose.
