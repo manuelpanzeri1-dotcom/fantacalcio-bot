@@ -13,5 +13,7 @@ services:
         value: "true"
       - key: FANTAHUB_PRO_ENABLED
         value: "false"
+      - key: PGSSL
+        value: "require"
       - key: FANTAHUB_DATABASE_URL
         sync: false
