@@ -628,6 +628,8 @@ try{
   assert.equal(promotedManager.profile.division,'Gold','The first-placed manager must be promoted based on divisional rank');
   assert.equal(promotedManager.superCup.seasonComplete,false,'The divisional season must remain open while other managers have not finished');
   assert.equal(promotedManager.superCup.available,false,'The Supercoppa must stay locked until every division manager completes the season');
+  const prematureSuperCup=await request('/api/legends/world',{method:'POST',body:{action:'supercup'}});
+  assert.equal(prematureSuperCup.status,409,'The API must reject direct Supercoppa attempts before every manager finishes');
   for(const manager of [roundRobinManagers[2],roundRobinManagers[3]]){
     cookie=manager.cookie;
     const finalManagerMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'balanced'}});
