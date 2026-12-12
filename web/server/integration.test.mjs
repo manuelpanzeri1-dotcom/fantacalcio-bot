@@ -384,6 +384,9 @@ try{
   await db.query("UPDATE fantahub.legends_world_actions SET action_day=CURRENT_DATE-1 WHERE user_id=$1 AND action_code='rename' AND action_day=CURRENT_DATE",[account.user.id]);
   const unpaidPayroll=await ok('/api/legends/world',{method:'POST',body:{action:'rename',clubName:'Nebula United'}});
   assert.ok(unpaidPayroll.detail.includes('Nebula United'),'The manager must still be able to act after unpaid payroll processing');
+  const repeatedRename=await request('/api/legends/world',{method:'POST',body:{action:'rename',clubName:'Nebula United II'}});
+  assert.equal(repeatedRename.status,409,'A daily unique-action constraint must reject a repeated rename');
+  assert.match(repeatedRename.data.error,/azione/i,'A duplicate rename must not be mislabeled as a pending challenge');
   const unpaidStaffState=await ok('/api/legends/world');
   assert.ok(!unpaidStaffState.staff.some(member=>member.staff_role==='coach'),'A staff member with unpaid arrears must leave when the club cannot pay');
   assert.ok(unpaidStaffState.actions.some(item=>item.detail.includes('fondi insufficienti per pagare')),'Unpaid staff termination must be recorded in the activity feed');
