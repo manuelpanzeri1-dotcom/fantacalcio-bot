@@ -510,6 +510,30 @@ try{
   assert.equal(promotedWorld.profile.division,'Silver','A high-points season must promote a Bronze club to Silver');
   assert.ok(Number(promotedWorld.seasonHistory[0].wins)>=33,'The completed season record must persist all 36 match outcomes');
 
+  // A manager who already finalized and changed division must remain in the
+  // historical table while the other clubs finish their season.
+  const snapshotManagers=[];
+  for(let index=0;index<4;index++){
+    const manager=(await ok('/api/register',{method:'POST',body:{email:'season-snapshot-'+index+'-'+Date.now()+'@example.test',displayName:'Season Snapshot '+index,password:'season-snapshot-password-123'}})).user;
+    const managerCookie=cookie;
+    await ok('/api/legends/world');
+    snapshotManagers.push({id:manager.id,cookie:managerCookie,name:'Season Snapshot '+index});
+  }
+  await db.query("UPDATE fantahub.legends_world_clubs SET division='Bronze',season=1 WHERE user_id=ANY($1::uuid[])",[snapshotManagers.map(manager=>manager.id)]);
+  await db.query("UPDATE fantahub.legends_world_clubs SET division='Silver',season=2 WHERE user_id=$1",[snapshotManagers[0].id]);
+  await db.query("INSERT INTO fantahub.legends_world_season_summaries(user_id,season,division_before,division_after,points,wins,draws,losses,reward_coins) VALUES($1,1,'Bronze','Silver',108,36,0,0,480)",[snapshotManagers[0].id]);
+  await db.query("INSERT INTO fantahub.legends_world_matches(user_id,season,match_type,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) SELECT $1,1,'league',day,'Snapshot Rival',80,40,3,0,'W',0,0 FROM generate_series(1,36) AS day",[snapshotManagers[0].id]);
+  await db.query("INSERT INTO fantahub.legends_world_matches(user_id,season,match_type,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) SELECT $1,1,'league',day,'Snapshot Rival',80,40,3,0,'W',0,0 FROM generate_series(1,35) AS day",[snapshotManagers[1].id]);
+  cookie=snapshotManagers[1].cookie;
+  await ok('/api/legends/world');
+  const snapshotFinalMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'balanced'}});
+  assert.ok(snapshotFinalMatch.detail.includes('Stagione completata'),'The second manager must be able to finalize while another manager has already advanced');
+  const snapshotFinalState=await ok('/api/legends/world');
+  assert.equal(snapshotFinalState.profile.division,'Bronze','A previously promoted 36-win club must remain in the historical table and prevent the second-place club from taking the promotion slot');
+  assert.equal(snapshotFinalState.seasonHistory[0].division_after,'Bronze','The persisted season summary must preserve the stable shared-table placement');
+  await db.query('DELETE FROM fantahub.users WHERE id=ANY($1::uuid[])',[snapshotManagers.map(manager=>manager.id)]);
+  cookie=ownerCookie;
+
   // Verify a full multi-club round robin, not only a two-manager pairing.
   const roundRobinManagers=[];
   for(let index=0;index<4;index++){
