@@ -18,7 +18,7 @@ try{
   page.on('pageerror',error=>pageErrors.push(error.message));
   await page.route('**/api/me',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({error:'Sessione non attiva'})}));
   await page.route('**/api/register',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Le registrazioni pubbliche saranno aperte dopo la pubblicazione dei termini e dell’informativa privacy.'})}));
-  await page.goto(origin+'/',{waitUntil:'load'});
+  await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
   assert.equal(await page.title(),'FantaHub | Fantasy Intelligence');
   assert.equal(await page.locator('.brand').innerText().then(x=>x.includes('FantaHub')),true,'The FantaHub brand must render');
   await page.locator('#theme-toggle').click();
