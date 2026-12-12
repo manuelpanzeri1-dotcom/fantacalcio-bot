@@ -2,7 +2,7 @@
 
 ## Scelta importante
 
-**Non usare Render Free Postgres per i dati reali di FantaHub.** Il database gratuito Render scade 30 giorni dopo la creazione, resta recuperabile per altri 14 giorni solo con upgrade e non supporta backup. Il servizio web gratuito può invece essere usato per il lancio iniziale, accettando il risveglio dopo inattività.
+**Non usare Render Free Postgres per i dati reali di FantaHub.** Il database gratuito Render scade 30 giorni dopo la creazione, resta recuperabile per altri 14 giorni solo con upgrade e non supporta backup. Anche il servizio web gratuito va considerato una soluzione di lancio: si spegne dopo 15 minuti senza traffico e può richiedere circa un minuto per riattivarsi.
 
 Fonti ufficiali:
 - [Render: limiti dei servizi gratuiti](https://render.com/docs/free)
