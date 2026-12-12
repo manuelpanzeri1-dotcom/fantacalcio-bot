@@ -677,8 +677,12 @@ try{
   cookie=roundRobinManagers[2].cookie;
   const ongoingDivision=await ok('/api/legends/world');
   assert.equal(ongoingDivision.divisionTable.length,4,'Managers who already advanced must remain visible in the live division table');
-  assert.ok(ongoingDivision.divisionTable.some(row=>row.user_id===roundRobinManagers[0].id&&row.season_completed),'The live division table must retain the completed champion candidate and mark the season as finalized');
-  assert.ok(ongoingDivision.divisionTable.some(row=>row.user_id===roundRobinManagers[1].id&&row.season_completed),'The live division table must retain already-relegated managers');
+  const historicalChampionRow=ongoingDivision.divisionTable.find(row=>row.user_id===roundRobinManagers[0].id);
+  const historicalRelegationRow=ongoingDivision.divisionTable.find(row=>row.user_id===roundRobinManagers[1].id);
+  assert.ok(historicalChampionRow?.season_completed,'The live division table must retain the completed champion candidate and mark the season as finalized');
+  assert.equal(historicalChampionRow.division_after,'Gold','The live table must expose the completed promotion destination');
+  assert.ok(historicalRelegationRow?.season_completed,'The live division table must retain already-relegated managers');
+  assert.equal(historicalRelegationRow.division_after,'Bronze','The live table must expose the completed relegation destination');
   cookie=roundRobinManagers[0].cookie;
   const promotedManager=await ok('/api/legends/world');
   assert.equal(promotedManager.profile.division,'Gold','The first-placed manager must be promoted based on divisional rank');
