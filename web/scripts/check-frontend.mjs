@@ -18,7 +18,7 @@ if (!(html.indexOf('href="/fantahub-2.css"') > html.lastIndexOf("</style>"))) th
 if (!html.includes('id="theme-toggle"') || !html.includes('src="/fantahub-theme.js"')) throw new Error("Theme switch is not wired into the page");
 if (!html.includes("async function loadLegendsPage()") || !html.includes("/api/legends/world")) throw new Error("Independent Legends Manager UI is missing");
 if (!html.includes("proEnabled=!!d.proEnabled") || !html.includes("!proEnabled?'Pro in arrivo'")) throw new Error("The later Pro tier must remain visibly gated by its rollout flag");
-if (!renderConfig.includes("key: FANTAHUB_FREE_LAUNCH\n        value: true") || !renderConfig.includes("key: FANTAHUB_PRO_ENABLED\n        value: false")) throw new Error("Render must launch with the free promotion open and Pro disabled");
+if (!renderConfig.includes('key: FANTAHUB_FREE_LAUNCH\n        value: "true"') || !renderConfig.includes('key: FANTAHUB_PRO_ENABLED\n        value: "false"')) throw new Error("Render must launch with the free promotion open and Pro disabled");
 console.log("FantaHub frontend syntax and wiring checks passed.");
 
 // Exercise the real workbook parser in isolation with a deterministic XLSX adapter.
