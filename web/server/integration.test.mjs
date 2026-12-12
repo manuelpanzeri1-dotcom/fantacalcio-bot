@@ -1107,7 +1107,7 @@ try{
   const legalPort=port+1,legalOrigin='http://127.0.0.1:'+legalPort,legalAdminEmail='legal-admin-'+Date.now()+'@example.test';
   server=spawn(process.execPath,['web/server/index.js'],{
     cwd:process.cwd(),
-    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(legalPort),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:legalOrigin+'/',FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_LEGAL_PUBLISHED:'false',FANTAHUB_ADMIN_EMAILS:legalAdminEmail,STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',MAILJET_API_KEY:'',MAILJET_SECRET_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:'',API_FOOTBALL_KEY:''},
+    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(legalPort),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:legalOrigin+'/',FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_LEGAL_PUBLISHED:'false',FANTAHUB_LEGAL_NAME:'Test Titolare',FANTAHUB_LEGAL_ADDRESS:'Test Address',FANTAHUB_PRIVACY_EMAIL:'privacy@example.test',FANTAHUB_TERMS_URL:'https://example.test/terms',FANTAHUB_PRIVACY_URL:'https://example.test/privacy',FANTAHUB_ADMIN_EMAILS:legalAdminEmail,STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',MAILJET_API_KEY:'',MAILJET_SECRET_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:'',API_FOOTBALL_KEY:''},
     stdio:['ignore','pipe','pipe']
   });
   let legalReady=false;
