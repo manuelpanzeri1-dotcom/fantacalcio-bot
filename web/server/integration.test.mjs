@@ -829,6 +829,11 @@ try{
   cookie=summerManagers[0].cookie;
   const repeatedSummerTournament=await request('/api/legends/world',{method:'POST',body:{action:'summer_tournament'}});
   assert.equal(repeatedSummerTournament.status,409,'A completed summer tournament must not be replayed');
+  const globalHall=await ok('/api/legends/world');
+  const hallAwards=new Set(globalHall.hallOfFame.map(item=>item.competition));
+  for(const award of ['Campionato','Coppa Legends','Coppa Primavera','Supercoppa','Torneo Estivo']){
+    assert.ok(hallAwards.has(award),'The global Hall of Fame must include '+award+' winners from persistent competitions');
+  }
 
   await db.query('UPDATE fantahub.users SET launch_access_until=NULL WHERE id=$1',[outsider.id]);  const repeatedSuperCup=await request('/api/legends/world',{method:'POST',body:{action:'supercup'}});
   assert.equal(repeatedSuperCup.status,409,'The same divisional Supercoppa must not be replayed');
