@@ -636,8 +636,9 @@ try{
     const sharedSummer=await ok('/api/legends/world');
     assert.equal(sharedSummer.summerTournament.champion_user_id,summerSaved.summerTournament.champion_user_id,'Every division manager must see the same summer champion');
     assert.equal(sharedSummer.summerTournament.matches.length,6,'Every division manager must see the identical summer fixture list');
-    const summerAudit=sharedSummer.actions.find(item=>item.action_code==='summer_tournament');
-    assert.ok(summerAudit,'Every division club must receive a persistent summer tournament activity entry');
+    const summerAuditResult=await db.query("SELECT coins_delta,reputation_delta FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code='summer_tournament' ORDER BY created_at DESC LIMIT 1",[manager.id]);
+    const summerAudit=summerAuditResult.rows[0];
+    assert.ok(summerAudit,'Every division club must receive a persistent summer tournament activity entry in the database');
     const finalPosition=sharedSummer.summerTournament.table.findIndex(row=>row.user_id===manager.id)+1;
     assert.equal(Number(summerAudit.coins_delta),finalPosition===1?250:finalPosition===2?120:0,'Summer tournament reward audit must match the manager final position');
     assert.equal(Number(summerAudit.reputation_delta),finalPosition===1?15:finalPosition===2?8:0,'Summer tournament reputation audit must match the manager final position');
