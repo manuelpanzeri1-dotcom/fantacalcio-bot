@@ -2029,6 +2029,31 @@ async function route(req, res) {
         const p=profile.rows[0];
         const cupResult=await pool.query("SELECT cp.id,cp.season,cp.division,cp.current_round,cp.status,cp.champion_user_id,u.display_name AS champion_name,c.club_name AS champion_club FROM fantahub.legends_world_cups cp LEFT JOIN fantahub.users u ON u.id=cp.champion_user_id LEFT JOIN fantahub.legends_world_clubs c ON c.user_id=cp.champion_user_id WHERE cp.season=$1 AND cp.division=$2",[p.season,p.division]);
         const cupMatches= cupResult.rowCount ? await pool.query("SELECT round,match_no,home_name,away_name,home_score,away_score,winner_user_id,played_at FROM fantahub.legends_world_cup_matches WHERE cup_id=$1 ORDER BY round DESC,match_no",[cupResult.rows[0].id]) : {rows:[]};
+        let superCup=null;
+        const previousSeason=seasonHistory.rows[0];
+        if(previousSeason){
+          const [leagueChampion,cupChampion,superCupMatch]=await Promise.all([
+            pool.query(`SELECT dc.champion_user_id,dc.points,dc.played,u.display_name,c.club_name
+              FROM fantahub.legends_world_division_champions dc
+              JOIN fantahub.users u ON u.id=dc.champion_user_id
+              JOIN fantahub.legends_world_clubs c ON c.user_id=dc.champion_user_id
+              WHERE dc.season=$1 AND dc.division=$2`,[previousSeason.season,previousSeason.division_before]),
+            pool.query(`SELECT cp.champion_user_id,cp.status,u.display_name,c.club_name
+              FROM fantahub.legends_world_cups cp
+              LEFT JOIN fantahub.users u ON u.id=cp.champion_user_id
+              LEFT JOIN fantahub.legends_world_clubs c ON c.user_id=cp.champion_user_id
+              WHERE cp.season=$1 AND cp.division=$2`,[previousSeason.season,previousSeason.division_before]),
+            pool.query(`SELECT sc.*,winner.display_name AS winner_name,winner_club.club_name AS winner_club
+              FROM fantahub.legends_world_supercups sc
+              JOIN fantahub.users winner ON winner.id=sc.winner_user_id
+              JOIN fantahub.legends_world_clubs winner_club ON winner_club.user_id=sc.winner_user_id
+              WHERE sc.season=$1 AND sc.division=$2`,[previousSeason.season,previousSeason.division_before])
+          ]);
+          const league=leagueChampion.rows[0]||null,cup=cupChampion.rows[0]||null,result=superCupMatch.rows[0]||null;
+          superCup={season:Number(previousSeason.season),division:previousSeason.division_before,
+            leagueChampion:league,cupChampion:cup,result,
+            available:!!league&&!!cup&&cup.status==='completed'&&!result};
+        }
         const youthCupResult=await pool.query("SELECT cp.id,cp.season,cp.division,cp.current_round,cp.status,cp.champion_user_id,u.display_name AS champion_name,c.club_name AS champion_club FROM fantahub.legends_world_youth_cups cp LEFT JOIN fantahub.users u ON u.id=cp.champion_user_id LEFT JOIN fantahub.legends_world_clubs c ON c.user_id=cp.champion_user_id WHERE cp.season=$1 AND cp.division=$2",[p.season,p.division]);
         const youthCupMatches=youthCupResult.rowCount?await pool.query("SELECT round,match_no,home_user_id,away_user_id,home_name,away_name,home_score,away_score,winner_user_id,played_at FROM fantahub.legends_world_youth_cup_matches WHERE cup_id=$1 ORDER BY round DESC,match_no",[youthCupResult.rows[0].id]):{rows:[]};
         const divisionClubs=await pool.query(`SELECT c.user_id,c.club_name,c.stadium_level,c.training_level,
@@ -2111,7 +2136,7 @@ async function route(req, res) {
         const youthAvailable=await pool.query("SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND age<=21 AND overall<potential AND injury_days=0",[user.id]);
         const academyPotential=await pool.query("SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id IS NULL AND age<=21 AND potential-overall>=10");
         const injuredCount=squad.filter(x=>Number(x.injury_days)>0).length;
-        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,divisionTable:divisionTable.rows,staff:staff.rows,seasonHistory:seasonHistory.rows,fixtures:fixtures.rows,nextFixture:fixtures.rows.find(fixture=>!fixture.played)||null,counts,power,injuredCount,academyAvailable:Number(academyPotential.rows[0].n)>0,academyDoneToday:!!academyDoneToday.rowCount,youthDoneToday:!!youthDoneToday.rowCount,youthAvailable:Number(youthAvailable.rows[0].n)>0,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,challenges:{incoming:incomingChallenges.rows,sent:sentChallenges.rows},cup:cupResult.rows[0]||null,cupMatches:cupMatches.rows,youthCup:youthCupResult.rows[0]||null,youthCupMatches:youthCupMatches.rows,universe:'fictional-independent',scoutReports:scoutReports.rows});
+        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,divisionTable:divisionTable.rows,staff:staff.rows,seasonHistory:seasonHistory.rows,fixtures:fixtures.rows,nextFixture:fixtures.rows.find(fixture=>!fixture.played)||null,counts,power,injuredCount,academyAvailable:Number(academyPotential.rows[0].n)>0,academyDoneToday:!!academyDoneToday.rowCount,youthDoneToday:!!youthDoneToday.rowCount,youthAvailable:Number(youthAvailable.rows[0].n)>0,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,challenges:{incoming:incomingChallenges.rows,sent:sentChallenges.rows},cup:cupResult.rows[0]||null,cupMatches:cupMatches.rows,superCup,youthCup:youthCupResult.rows[0]||null,youthCupMatches:youthCupMatches.rows,universe:'fictional-independent',scoutReports:scoutReports.rows});
       }
       if(req.method==='POST'){
         await client.query('BEGIN');
