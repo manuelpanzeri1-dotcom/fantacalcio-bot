@@ -2042,7 +2042,26 @@ async function route(req, res) {
             WHERE m.user_id=EXCLUDED.user_id AND m.season=EXCLUDED.season AND m.match_type='league' AND m.matchday=EXCLUDED.matchday)`,
           [p.season,fixtureUsers,fixtureDays,fixtureNames,fixturePowers,fixtureHomes]);
         const fixtures=await pool.query("SELECT f.matchday,f.opponent_name,f.opponent_power,f.is_home,(m.id IS NOT NULL) AS played,m.home_score,m.away_score,m.outcome FROM fantahub.legends_world_fixtures f LEFT JOIN fantahub.legends_world_matches m ON m.user_id=f.user_id AND m.season=f.season AND m.match_type='league' AND m.matchday=f.matchday WHERE f.user_id=$1 AND f.season=$2 ORDER BY f.matchday",[user.id,p.season]);
-        const divisionTable=await pool.query("SELECT c.user_id,c.club_name,c.level,c.reputation,c.division,COALESCE(count(m.id),0)::int AS played,count(m.id) FILTER(WHERE m.outcome='W')::int AS wins,count(m.id) FILTER(WHERE m.outcome='D')::int AS draws,count(m.id) FILTER(WHERE m.outcome='L')::int AS losses,COALESCE(sum(CASE WHEN m.outcome='W' THEN 3 WHEN m.outcome='D' THEN 1 ELSE 0 END),0)::int AS points FROM fantahub.legends_world_clubs c JOIN fantahub.users u ON u.id=c.user_id LEFT JOIN fantahub.legends_world_matches m ON m.user_id=c.user_id AND m.season=c.season AND m.match_type='league' WHERE c.division=$1 GROUP BY c.user_id,c.club_name,c.level,c.reputation,c.division ORDER BY points DESC,wins DESC,c.reputation DESC LIMIT 20",[p.division]);
+        const divisionTable=await pool.query(`WITH standings AS (
+          SELECT c.user_id,c.club_name,c.level,c.reputation,c.division,c.created_at,
+            count(m.id)::int AS played,
+            count(m.id) FILTER(WHERE m.outcome='W')::int AS wins,
+            count(m.id) FILTER(WHERE m.outcome='D')::int AS draws,
+            count(m.id) FILTER(WHERE m.outcome='L')::int AS losses,
+            COALESCE(sum(CASE WHEN m.outcome='W' THEN 3 WHEN m.outcome='D' THEN 1 ELSE 0 END),0)::int AS points,
+            COALESCE(sum(CASE WHEN m.is_home THEN m.home_score-m.away_score ELSE m.away_score-m.home_score END),0)::int AS goal_difference,
+            COALESCE(sum(CASE WHEN m.is_home THEN m.home_score ELSE m.away_score END),0)::int AS goals_for
+          FROM fantahub.legends_world_clubs c
+          JOIN fantahub.users u ON u.id=c.user_id
+          LEFT JOIN fantahub.legends_world_matches m ON m.user_id=c.user_id AND m.season=c.season AND m.match_type='league'
+          WHERE c.division=$1 AND c.season=$2
+          GROUP BY c.user_id,c.club_name,c.level,c.reputation,c.division,c.created_at
+        )
+        SELECT standings.*,
+          row_number() OVER(ORDER BY points DESC,wins DESC,goal_difference DESC,goals_for DESC,created_at ASC,user_id ASC)::int AS division_rank,
+          count(*) OVER()::int AS division_size
+        FROM standings
+        ORDER BY division_rank LIMIT 20`,[p.division,p.season]);
         const squad=players.rows,counts={P:0,D:0,C:0,A:0};
         for(const x of squad)if(counts[x.role]!==undefined)counts[x.role]++;
         const power=squad.length?Math.round(squad.reduce((n,x)=>n+Number(x.overall)*Number(x.fitness)/100,0)/squad.length+Number(p.stadium_level)*1.5+Number(p.training_level)):0;
