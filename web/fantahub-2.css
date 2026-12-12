@@ -317,3 +317,9 @@ html[data-theme="light"] .fh-data-source-label{background:#fff0e4;color:#9c4a13}
 .lm-supercup-contenders em{font-size:10px;font-style:normal;color:var(--muted)}
 .lm-supercup-contenders>b{font-size:12px;color:var(--accent);letter-spacing:.12em}
 @media(max-width:600px){.lm-supercup-contenders{grid-template-columns:1fr;gap:9px}.lm-supercup-contenders>b{text-align:center}}
+
+.lm-summer-table{display:grid;gap:6px;margin-top:12px}
+.lm-summer-table .lm-rank-row{display:grid;grid-template-columns:26px minmax(0,1fr) auto auto;align-items:center;gap:9px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface2)}
+.lm-summer-table .lm-rank-row strong{min-width:0;overflow-wrap:anywhere}
+.lm-summer-table .lm-rank-row em,.lm-summer-table .lm-rank-row span{font-size:10px;font-style:normal;color:var(--muted);white-space:nowrap}
+@media(max-width:520px){.lm-summer-table .lm-rank-row{grid-template-columns:24px minmax(0,1fr) auto}.lm-summer-table .lm-rank-row span{grid-column:2}}
