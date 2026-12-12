@@ -80,6 +80,14 @@ try{
     await sleep(250);
   }
   assert.ok(ready,'Server did not become healthy: '+serverError);
+  const publicPage=await fetch(origin+'/');
+  assert.equal(publicPage.status,200,'The real FantaHub application must be served from the root');
+  assert.equal(publicPage.headers.get('x-frame-options'),'DENY','The application must refuse third-party iframe embedding');
+  assert.equal(publicPage.headers.get('x-content-type-options'),'nosniff','The application must set nosniff');
+  assert.equal(publicPage.headers.get('referrer-policy'),'strict-origin-when-cross-origin','The application must apply a restrictive referrer policy');
+  assert.ok(publicPage.headers.get('content-security-policy')?.includes("frame-ancestors 'none'")&&publicPage.headers.get('content-security-policy')?.includes('https://cdn.jsdelivr.net'),'The application CSP must prevent framing and explicitly allow only the required XLSX script CDN');
+  const secureApi=await fetch(origin+'/api/me');
+  assert.equal(secureApi.headers.get('x-frame-options'),'DENY','API responses must share the security headers');
   const fixtureHomeMigration=await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='legends_world_fixtures' AND column_name='is_home'");
   assert.equal(fixtureHomeMigration.rowCount,1,'Startup must migrate earlier shared fixture tables to include the home and away flag');
   const matchHomeMigration=await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='legends_world_matches' AND column_name='is_home'");
