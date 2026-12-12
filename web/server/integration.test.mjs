@@ -546,6 +546,36 @@ try{
   await db.query('DELETE FROM fantahub.users WHERE id=ANY($1::uuid[])',[snapshotManagers.map(manager=>manager.id)]);
   cookie=ownerCookie;
 
+  // A persistent manager career must advance across multiple seasons without
+  // overwriting the previous season's history.
+  const careerUser=(await ok('/api/register',{method:'POST',body:{email:'multi-season-career-'+Date.now()+'@example.test',displayName:'Multi Season Career',password:'multi-season-career-password-123'}})).user;
+  const careerCookie=cookie;
+  await ok('/api/legends/world');
+  await db.query("UPDATE fantahub.legends_world_clubs SET division='Bronze',season=1 WHERE user_id=$1",[careerUser.id]);
+  await db.query("INSERT INTO fantahub.legends_world_matches(user_id,season,match_type,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) SELECT $1,1,'league',day,'Career Virtual Rival',80,40,3,0,'W',0,0 FROM generate_series(1,35) AS day",[careerUser.id]);
+  await db.query('DELETE FROM fantahub.legends_world_fixtures WHERE user_id=$1',[careerUser.id]);
+  const careerSeasonOne=await ok('/api/legends/world');
+  assert.equal(careerSeasonOne.fixtures.length,36,'A new career must receive a complete first-season calendar');
+  const careerFinishOne=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'balanced'}});
+  assert.ok(careerFinishOne.detail.includes('Stagione completata'),'The first career season must be finalized');
+  const careerAfterOne=await ok('/api/legends/world');
+  assert.equal(Number(careerAfterOne.profile.season),2,'Completing a season must advance the manager to the next season');
+  assert.equal(careerAfterOne.seasonHistory.length,1,'The first season must be archived');
+  assert.equal(careerAfterOne.seasonHistory[0].season,1,'The archived record must retain the original season number');
+  await db.query("INSERT INTO fantahub.legends_world_matches(user_id,season,match_type,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) SELECT $1,2,'league',day,'Career Virtual Rival',80,40,1,0,'W',0,0 FROM generate_series(1,35) AS day",[careerUser.id]);
+  await db.query("UPDATE fantahub.legends_world_actions SET action_day=CURRENT_DATE-1 WHERE user_id=$1 AND action_code='match' AND action_day=CURRENT_DATE",[careerUser.id]);
+  await db.query('DELETE FROM fantahub.legends_world_fixtures WHERE user_id=$1 AND season=2',[careerUser.id]);
+  const careerSeasonTwo=await ok('/api/legends/world');
+  assert.equal(careerSeasonTwo.fixtures.length,36,'The second season must generate its own complete calendar');
+  const careerFinishTwo=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'balanced'}});
+  assert.ok(careerFinishTwo.detail.includes('Stagione completata'),'The second career season must be finalized');
+  const careerAfterTwo=await ok('/api/legends/world');
+  assert.equal(Number(careerAfterTwo.profile.season),3,'The manager must advance into a third season');
+  assert.equal(careerAfterTwo.seasonHistory.length,2,'Both completed seasons must remain in the career archive');
+  assert.deepEqual(careerAfterTwo.seasonHistory.map(row=>Number(row.season)),[2,1],'Career history must retain both seasons in reverse chronological order');
+  await db.query('DELETE FROM fantahub.users WHERE id=$1',[careerUser.id]);
+  cookie=ownerCookie;
+
   // Odd-sized divisions must pair the bye with the same virtual opponent
   // in the return leg and reverse the home/away designation.
   const oddManagers=[];
