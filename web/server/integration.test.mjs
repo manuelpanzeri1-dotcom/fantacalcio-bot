@@ -524,6 +524,7 @@ try{
   await db.query("INSERT INTO fantahub.legends_world_season_summaries(user_id,season,division_before,division_after,points,wins,draws,losses,reward_coins) VALUES($1,1,'Bronze','Silver',108,36,0,0,480)",[snapshotManagers[0].id]);
   await db.query("INSERT INTO fantahub.legends_world_matches(user_id,season,match_type,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) SELECT $1,1,'league',day,'Snapshot Rival',80,40,3,0,'W',0,0 FROM generate_series(1,36) AS day",[snapshotManagers[0].id]);
   await db.query("INSERT INTO fantahub.legends_world_matches(user_id,season,match_type,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) SELECT $1,1,'league',day,'Snapshot Rival',80,40,3,0,'W',0,0 FROM generate_series(1,35) AS day",[snapshotManagers[1].id]);
+  await db.query('DELETE FROM fantahub.legends_world_fixtures WHERE user_id=ANY($1::uuid[])',[snapshotManagers.map(manager=>manager.id)]);
   cookie=snapshotManagers[1].cookie;
   await ok('/api/legends/world');
   const snapshotFinalMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'balanced'}});
