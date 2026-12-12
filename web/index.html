@@ -1369,8 +1369,20 @@ $('#files').addEventListener('change',async e=>{
   for(const file of files){const wb=await readImportWorkbook(file),kind=detectImportKind(file,wb,override);if(!kind)throw new Error('Non riconosco il file '+file.name+'. Scegli il tipo manualmente.');prepared.push({...parseImportWorkbook(wb,kind),fileName:file.name});}
   const kinds=prepared.map(x=>x.kind);if(new Set(kinds).size!==kinds.length)throw new Error('Hai selezionato più file dello stesso tipo.');
   const labels={listone:'Listone giocatori',rosters:'Rose',standings:'Classifica',calendar:'Calendario',results:'Risultati'};
-  const preview=prepared.map(x=>labels[x.kind]+': '+x.rows.length+' righe ('+x.fileName+')'+(x.autoLoansCount?' · '+x.autoLoansCount+' prestiti ricostruiti dai doppioni a 0 CR':'')+(x.loansCount?' · '+x.loansCount+' prestiti totali riconosciuti':'')+(x.excludedZero?' · '+x.excludedZero+' giocatori a zero esclusi':'')).join('\n');
-  if(!confirm('ANTEPRIMA IMPORTAZIONE\n\n'+preview+'\n\nConfermi?')){status.textContent='Importazione annullata.';return;}
+  const previewFields={
+   listone:[['Calciatore','player'],['Ruolo','role'],['Club','club'],['Quotazione','quotation'],['FVM','fvm']],
+   rosters:[['Squadra','team'],['Calciatore','player'],['Ruolo','role'],['Prezzo','price'],['Prestito a','loanTo']],
+   standings:[['Squadra','team'],['Posizione','position'],['Punti','points'],['Fantapunti','fantasyPoints']],
+   calendar:[['Giornata','matchday'],['Casa','home'],['Ospite','away']],
+   results:[['Giornata','matchday'],['Casa','home'],['Risultato casa','homeScore'],['Ospite','away'],['Risultato ospite','awayScore']]
+  };
+  const cleanPreview=value=>String(value??'').replace(/[\r\n\t]+/g,' ').replace(/\s+/g,' ').trim().slice(0,55);
+  const preview=prepared.map(x=>{
+   const header=labels[x.kind]+': '+x.rows.length+' righe ('+x.fileName+')'+(x.autoLoansCount?' · '+x.autoLoansCount+' prestiti ricostruiti dai doppioni a 0 CR':'')+(x.loansCount?' · '+x.loansCount+' prestiti totali riconosciuti':'')+(x.excludedZero?' · '+x.excludedZero+' giocatori a zero esclusi':'');
+   const examples=x.rows.slice(0,4).map((row,index)=>'  '+(index+1)+'. '+previewFields[x.kind].map(([label,key])=>row[key]===undefined||row[key]===null||row[key]===''?'':label+': '+cleanPreview(row[key])).filter(Boolean).join(' · ')).join('\n');
+   return header+'\nEsempi delle prime '+Math.min(4,x.rows.length)+' righe:\n'+examples+(x.rows.length>4?'\n  … altre '+(x.rows.length-4)+' righe':'');
+  }).join('\n\n');
+  if(!confirm('ANTEPRIMA IMPORTAZIONE\nControlla tipo, contenuto e valori prima di confermare.\n\n'+preview+'\n\nL’importazione viene applicata in un’unica transazione. Confermi?')){status.textContent='Importazione annullata.';return;}
   status.textContent='Importo il pacchetto in un’unica operazione…';const batch=await api('/api/leagues/'+selectedLeague+'/import/batch',methodBody('POST',{imports:prepared.map(({kind,rows})=>({kind,rows}))}));
   status.textContent='Importazione completata senza movimenti parziali: '+batch.totalSaved+' righe salvate. '+preview.replace(/\n/g,' · ');await loadTeams();await showPage(kinds.includes('listone')?'listone':activePage);
  }catch(err){status.textContent='Errore: '+err.message;status.classList.add('error');}
