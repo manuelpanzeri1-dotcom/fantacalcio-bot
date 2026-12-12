@@ -2388,7 +2388,9 @@ async function route(req, res) {
               CASE WHEN x.user_id=$3::uuid THEN 250 WHEN $4::uuid IS NOT NULL AND x.user_id=$4::uuid THEN 120 ELSE 0 END,
               CASE WHEN x.user_id=$3::uuid THEN 15 WHEN $4::uuid IS NOT NULL AND x.user_id=$4::uuid THEN 8 ELSE 0 END
             FROM unnest($1::uuid[]) AS x(user_id)
-            ON CONFLICT(user_id,action_code,action_day) DO NOTHING`,
+            ON CONFLICT(user_id,action_code,action_day) DO UPDATE
+              SET detail=EXCLUDED.detail,coins_delta=EXCLUDED.coins_delta,
+                  reputation_delta=EXCLUDED.reputation_delta,created_at=now()`,
             [participants.map(club=>club.user_id),p.division,champion.user_id,runnerUp?.user_id||null,champion.club_name,runnerUp?.club_name||'']);
           detail='Torneo Estivo '+p.season+' · '+p.division+' completato in '+totalRounds+' turni. campione: '+champion.club_name+' ('+champion.points+' punti). Premio: 250 monete e 15 reputazione.';
           if(runnerUp)detail+=' Secondo posto: '+runnerUp.club_name+' ('+runnerUp.points+' punti), premio 120 monete e 8 reputazione.';
