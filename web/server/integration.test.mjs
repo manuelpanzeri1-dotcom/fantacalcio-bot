@@ -85,6 +85,8 @@ try{
   assert.equal(publicPage.headers.get('x-frame-options'),'DENY','The application must refuse third-party iframe embedding');
   assert.equal(publicPage.headers.get('x-content-type-options'),'nosniff','The application must set nosniff');
   assert.equal(publicPage.headers.get('referrer-policy'),'strict-origin-when-cross-origin','The application must apply a restrictive referrer policy');
+  assert.ok(publicPage.headers.get('strict-transport-security')?.includes('max-age=31536000'),'Production pages must use HSTS');
+  assert.ok(publicPage.headers.get('permissions-policy')?.includes('camera=()')&&publicPage.headers.get('permissions-policy')?.includes('microphone=()'),'The application must disable unused sensitive browser permissions');
   const publicHtml=await publicPage.text();
   const csp=publicPage.headers.get('content-security-policy')||'';
   const nonceMatch=csp.match(/'nonce-([^']+)'/);
