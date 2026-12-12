@@ -186,6 +186,7 @@ try{
   assert.ok(pageHtml.includes('const preventionCost=Math.max(35,90-Number(p.medical_level||1)*5)')&&pageHtml.includes("id=\"lm-prevention\">Attiva · '+preventionCost+' monete"),'The prevention button must display the exact medical-level-adjusted cost charged by the API');
   assert.ok(pageHtml.includes('Coppa Legends')&&pageHtml.includes('data-lm-cup'),'Legends must expose the shared divisional cup interface');
   assert.ok(pageHtml.includes('Coppa Primavera')&&pageHtml.includes('data-lm-youth-cup')&&pageHtml.includes("action:'youth_cup'"),'Legends must expose the shared under-22 knockout competition');
+  assert.ok(pageHtml.includes('Supercoppa')&&pageHtml.includes('data-lm-supercup')&&pageHtml.includes("action:'supercup'"),'Legends must expose the final between the divisional and cup champions');
   assert.ok(pageHtml.includes('division_rank')&&pageHtml.includes('division_size')&&pageHtml.includes('Zona promozione')&&pageHtml.includes('Zona retrocessione'),'The division table must show shared promotion and relegation places');
   assert.ok(pageHtml.includes('Sfide tra manager')&&pageHtml.includes('data-lm-challenge')&&pageHtml.includes('data-lm-accept'),'Legends must expose the multiplayer challenge inbox and leaderboard actions');
   assert.ok(pageHtml.includes('STAFF TECNICO')&&pageHtml.includes('data-lm-hire'),'Legends must expose recruitable staff with gameplay effects');
@@ -578,6 +579,23 @@ try{
   assert.ok(firstPlaceFinal.detail.includes('1° posto su 3'),'The season report must rank the first-placed manager in the remaining shared division table');
   const promotedManager=await ok('/api/legends/world');
   assert.equal(promotedManager.profile.division,'Gold','The first-placed manager must be promoted based on divisional rank');
+  const persistedDivisionChampion=await db.query("SELECT champion_user_id FROM fantahub.legends_world_division_champions WHERE season=1 AND division='Silver'");
+  assert.equal(persistedDivisionChampion.rows[0]?.champion_user_id,roundRobinManagers[0].id,'The final divisional table must persist its champion for the Supercoppa');
+  await db.query(`INSERT INTO fantahub.legends_world_cups(season,division,current_round,status,champion_user_id)
+    VALUES(1,'Silver',2,'completed',$1)
+    ON CONFLICT(season,division) DO UPDATE SET current_round=2,status='completed',champion_user_id=EXCLUDED.champion_user_id`,[roundRobinManagers[2].id]);
+  const superCupReady=await ok('/api/legends/world');
+  assert.equal(superCupReady.superCup.available,true,'The Supercoppa must unlock when the divisional and cup champions are both known');
+  assert.equal(superCupReady.superCup.leagueChampion.champion_user_id,roundRobinManagers[0].id);
+  assert.equal(superCupReady.superCup.cupChampion.champion_user_id,roundRobinManagers[2].id);
+  const superCupPlayed=await ok('/api/legends/world',{method:'POST',body:{action:'supercup'}});
+  assert.ok(superCupPlayed.detail.includes('Supercoppa'),'The final between the two champions must be simulated and narrated');
+  const superCupSaved=await ok('/api/legends/world');
+  assert.ok(superCupSaved.superCup.result,'The Supercoppa result must persist for the division');
+  assert.equal(superCupSaved.superCup.available,false,'A completed Supercoppa must no longer be playable');
+  assert.ok([roundRobinManagers[0].id,roundRobinManagers[2].id].includes(superCupSaved.superCup.result.winner_user_id),'The Supercoppa winner must be one of the qualified champions');
+  const repeatedSuperCup=await request('/api/legends/world',{method:'POST',body:{action:'supercup'}});
+  assert.equal(repeatedSuperCup.status,409,'The same divisional Supercoppa must not be replayed');
 
   await db.query('UPDATE fantahub.users SET launch_access_until=NULL WHERE id=$1',[outsider.id]);
   cookie=outsiderCookie;
