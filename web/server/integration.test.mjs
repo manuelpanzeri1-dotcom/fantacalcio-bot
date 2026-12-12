@@ -173,6 +173,8 @@ try{
   assert.equal(health.database,'connected');
   const marketColumns=await db.query("SELECT column_name FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='transactions' AND column_name IN ('purchase_price_at_sale','profit')");
   assert.deepEqual(marketColumns.rows.map(row=>row.column_name).sort(),['profit','purchase_price_at_sale'],'Startup must migrate legacy transaction columns before serving requests');
+  const invalidResetEmail=await request('/api/account/password-reset',{method:'POST',body:{email:'not-an-email'}});
+  assert.equal(invalidResetEmail.status,400,'Password reset must validate email syntax before checking provider availability');
   const resetUnavailable=await request('/api/account/password-reset',{method:'POST',body:{email:'nobody@example.test'}});
   assert.equal(resetUnavailable.status,503,'Password reset must not pretend to send email without a provider');
   const verificationUnavailable=await request('/api/account/verification',{method:'POST',body:{}});
