@@ -138,17 +138,20 @@ Questa sezione sostituisce le descrizioni del precedente stato del calendario e 
 - L'endpoint `GET /api/leagues/:id/data-status` e la relativa interfaccia mostrano ultimo import, categorie e righe caricate. La fonte viene indicata come file forniti dall'utente; l'interfaccia chiarisce che non esiste accesso automatico all'account Leghe.it.
 
 ### Ultima verifica automatica
-- Commit verificato: `ac0113f64aa38db284ec6b843a14fb0325dbde5a`.
-- GitHub Actions `49007587637`: successo su installazione dipendenze, controllo sintassi API, controllo del frontend, verifica degli asset e test d'integrazione PostgreSQL.
+- Commit verificato: `772fcdcdce013b9bfbd12c2ddf909029c366cf44`.
+- GitHub Actions `49013706093`: successo su installazione dipendenze, controllo sintassi API, controllo del frontend, verifica degli asset e test d'integrazione PostgreSQL.
+- La suite automatica comprende ora regressioni per classifica storica stabile durante le promozioni/retrocessioni, Supercoppa bloccata finché tutti i manager non hanno completato le 36 giornate, rifiuto lato API delle richieste premature e occultamento di un eventuale campione provvisorio obsoleto.
+- Le competizioni Legends sono serializzate per divisione/stagione. La Coppa, Coppa Primavera, Supercoppa e Torneo Estivo hanno persistenza condivisa e test; i risultati estivi distinguono correttamente vittorie, pareggi e sconfitte, con premi e audit coerenti.
+- La classifica di fine stagione conserva i manager che hanno già terminato e cambiato divisione. Il campione di divisione viene registrato soltanto quando tutti i club della divisione hanno completato 36 partite; la Supercoppa resta bloccata fino a quel momento.
 - Questa verifica non equivale a una prova nel database Render o a una verifica visuale reale su dispositivi.
 
 ### Blocchi ancora necessari prima di dichiarare il rilascio pronto
 1. **Import reale Leghe.it**: eseguire un collaudo con esportazioni autentiche e rappresentative della lega dell'utente, confrontando conteggi, ruoli, prezzi, prestiti, risultati e calendario. I test sintetici non dimostrano che ogni variante di export Leghe.it venga riconosciuta correttamente.
 2. **Preview e browser QA**: avviare questa versione su un ambiente preview collegato a un database separato, verificare migrazioni e dati iniziali, poi controllare tutte le schermate su Android e desktop. I test di sintassi e API non sostituiscono il collaudo grafico/interattivo.
-3. **Legends competizioni**: completare supercoppe, tornei estivi e competizioni giovanili; finestre flessibili e recuperi; simulazione automatica delle giornate per tutti gli utenti offline; promozioni/retrocessioni basate sulla classifica condivisa e non solo sulla soglia individuale.
-4. **Legends progressione**: completare progressione giovanile, scouting nel tempo, bilanciamento economico e test multiplayer su più stagioni e con numero dispari di manager.
+3. **Calendario multiplayer**: completare finestre flessibili e recuperi e la simulazione automatica programmata delle giornate per tutti gli utenti offline. Attualmente il risultato dell'avversario manageriale viene registrato quando l'altro club gioca, ma non è ancora dimostrato un motore schedulato che avanzi le giornate quando tutti sono offline.
+4. **Legends progressione e bilanciamento**: verificare scouting progressivo, economia e progressione su più stagioni e su divisioni con numero dispari di manager; i test attuali coprono solo una parte di questi scenari.
 5. **Account e deliverability**: verificare realmente ricezione e link delle email di verifica/recupero con i provider configurati, dominio mittente e URL pubblica effettivi. I test attuali verificano la logica, non la consegna presso caselle esterne.
 6. **Aspetti legali e pagamenti**: pubblicare informativa privacy, termini, contatti del titolare e configurazione legale/fiscale. Il checkout resta disabilitato finché non è configurato un titolare maggiorenne e il provider di pagamento.
 7. **Rilascio operativo**: backup e ripristino del database, migrazioni in ambiente preview, health-check, log, limiti e procedura di rollback. Il deploy di produzione rimane manuale e non è stato eseguito.
 
-**Decisione attuale: NON PUBBLICARE ANCORA.** Il branch supera la suite automatica, ma mancano ancora prove che richiedono dati reali, ambiente preview e verifica browser, oltre a parti di Legends esplicitamente richieste. Non presentare questi blocchi come completati finché non esistono prove verificabili.
+**Decisione attuale: NON PUBBLICARE ANCORA.** La suite automatica è verde, ma restano prove con dati reali, ambiente preview, verifica browser, automazione calendario e controlli operativi/legali. Non presentare questi blocchi come completati finché non esistono prove verificabili.
