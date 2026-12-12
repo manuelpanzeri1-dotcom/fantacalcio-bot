@@ -2369,7 +2369,7 @@ async function route(req, res) {
           await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+250,reputation=reputation+15,updated_at=now() WHERE user_id=$1',[champion.user_id]);
           if(runnerUp)await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+120,reputation=reputation+8,updated_at=now() WHERE user_id=$1',[runnerUp.user_id]);
           await client.query("INSERT INTO fantahub.legends_world_actions(user_id,action_code,detail,coins_delta,reputation_delta) SELECT unnest($1::uuid[]),'summer_tournament',$2,0,0 ON CONFLICT(user_id,action_code,action_day) DO NOTHING",[participants.map(club=>club.user_id),'Torneo Estivo completato: '+champion.club_name+' campione della divisione '+p.division+'.']);
-          detail='Torneo Estivo '+p.season+' · '+p.division+' completato in '+totalRounds+' turni. Campione: '+champion.club_name+' ('+champion.points+' punti). Premio: 250 monete e 15 reputazione.';
+          detail='Torneo Estivo '+p.season+' · '+p.division+' completato in '+totalRounds+' turni. campione: '+champion.club_name+' ('+champion.points+' punti). Premio: 250 monete e 15 reputazione.';
           if(runnerUp)detail+=' Secondo posto: '+runnerUp.club_name+' ('+runnerUp.points+' punti), premio 120 monete e 8 reputazione.';
           actionCode='summer_tournament_'+p.season+'_'+p.division;
         }else if(action==='supercup'){
