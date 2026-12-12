@@ -1103,7 +1103,29 @@ try{
   const transferred=await ok('/api/leagues/'+league.id+'/members');
   assert.equal(transferred.members.find(x=>x.user_id===outsider.id).role,'owner','League ownership must transfer before account deletion');
 
-  console.log('FantaHub integration tests passed: authentication, email recovery safeguards, password rotation, account deletion and ownership transfer, billing safeguards, atomic imports, market, Premium tools, audit history and Legends.');
+  if(server&&server.exitCode===null){server.kill('SIGTERM');await Promise.race([new Promise(resolve=>server.once('exit',resolve)),sleep(3000)]);server=null;}
+  const legalPort=port+1,legalOrigin='http://127.0.0.1:'+legalPort,legalAdminEmail='legal-admin-'+Date.now()+'@example.test';
+  server=spawn(process.execPath,['web/server/index.js'],{
+    cwd:process.cwd(),
+    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(legalPort),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:legalOrigin+'/',FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_LEGAL_PUBLISHED:'false',FANTAHUB_ADMIN_EMAILS:legalAdminEmail,STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',MAILJET_API_KEY:'',MAILJET_SECRET_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:'',API_FOOTBALL_KEY:''},
+    stdio:['ignore','pipe','pipe']
+  });
+  let legalReady=false;
+  server.stderr.on('data',chunk=>{serverError+=chunk.toString();});
+  server.stdout.on('data',chunk=>{serverError+=chunk.toString();});
+  for(let i=0;i<80;i++){
+    try{const response=await fetch(legalOrigin+'/api/health/ready');if(response.status===200){legalReady=true;break;}}catch{}
+    await sleep(100);
+  }
+  assert.ok(legalReady,'The legal-gate test server must start before registration checks');
+  const publicRegistration=await fetch(legalOrigin+'/api/register',{method:'POST',headers:{origin:legalOrigin,'content-type':'application/json'},body:JSON.stringify({email:'public-before-legal@example.test',displayName:'Public User',password:'public-registration-password'})});
+  assert.equal(publicRegistration.status,503,'Public signups must remain closed until the legal notices are published');
+  assert.equal(Number((await db.query("SELECT count(*)::int AS n FROM fantahub.users WHERE email='public-before-legal@example.test'")).rows[0].n),0,'A blocked public signup must not create an account');
+  const adminRegistration=await fetch(legalOrigin+'/api/register',{method:'POST',headers:{origin:legalOrigin,'content-type':'application/json'},body:JSON.stringify({email:legalAdminEmail,displayName:'Legal Setup Admin',password:'legal-setup-password-123'})});
+  assert.equal(adminRegistration.status,201,'The configured admin must still be able to create the setup account while public registration is closed');
+  await db.query('DELETE FROM fantahub.users WHERE email=$1',[legalAdminEmail]);
+
+  console.log('FantaHub integration tests passed: authentication, email recovery safeguards, password rotation, account deletion and ownership transfer, billing safeguards, atomic imports, market, Premium tools, audit history, Legends and legal publication gate.');
 }catch(error){
   console.error(error);
   process.exitCode=1;
