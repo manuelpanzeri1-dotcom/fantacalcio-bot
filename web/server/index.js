@@ -2381,6 +2381,8 @@ async function route(req, res) {
             [participants.map(club=>club.user_id),p.division,champion.user_id,runnerUp?.user_id||null,champion.club_name,runnerUp?.club_name||'']);
           detail='Torneo Estivo '+p.season+' · '+p.division+' completato in '+totalRounds+' turni. campione: '+champion.club_name+' ('+champion.points+' punti). Premio: 250 monete e 15 reputazione.';
           if(runnerUp)detail+=' Secondo posto: '+runnerUp.club_name+' ('+runnerUp.points+' punti), premio 120 monete e 8 reputazione.';
+          if(String(champion.user_id)===String(user.id)){coinsDelta=250;repDelta=15;}
+          else if(runnerUp&&String(runnerUp.user_id)===String(user.id)){coinsDelta=120;repDelta=8;}
           actionCode='summer_tournament_'+p.season+'_'+p.division;
         }else if(action==='supercup'){
           const history=await client.query('SELECT season,division_before FROM fantahub.legends_world_season_summaries WHERE user_id=$1 ORDER BY season DESC LIMIT 1',[user.id]);
