@@ -12,15 +12,17 @@ const db=new Pool({connectionString:databaseUrl});
 let server;
 let serverError='';
 let cookie='';
+let lastSetCookie='';
 const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 
-async function request(path,{method='GET',body,originHeader=true}={}){
+async function request(path,{method='GET',body,originHeader=true,originValue=origin}={}){
   const headers={};
   if(cookie)headers.cookie=cookie;
   if(body!==undefined){headers['content-type']='application/json';}
-  if(originHeader&&method!=='GET')headers.origin=origin;
+  if(originHeader&&method!=='GET')headers.origin=originValue;
   const response=await fetch(origin+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body)});
   const setCookie=response.headers.get('set-cookie');
+  lastSetCookie=setCookie||'';
   if(setCookie)cookie=setCookie.split(';')[0];
   const data=await response.json().catch(()=>({}));
   return {status:response.status,data};
@@ -165,6 +167,8 @@ try{
   assert.deepEqual(marketColumns.rows.map(row=>row.column_name).sort(),['profit','purchase_price_at_sale'],'Startup must migrate legacy transaction columns before serving requests');
   const resetUnavailable=await request('/api/account/password-reset',{method:'POST',body:{email:'nobody@example.test'}});
   assert.equal(resetUnavailable.status,503,'Password reset must not pretend to send email without a provider');
+  const verificationUnavailable=await request('/api/account/verification',{method:'POST',body:{}});
+  assert.equal(verificationUnavailable.status,401,'Email verification resend must reject unauthenticated requests before contacting an email provider');
   const invalidWebhook=await request('/api/webhooks/stripe',{method:'POST',body:{id:'evt_invalid',type:'customer.subscription.updated'}});
   assert.equal(invalidWebhook.status,400,'Stripe webhook signatures must be verified');
 
@@ -173,6 +177,7 @@ try{
   assert.equal(unauthenticatedVerify.status,401,'Email verification resend must require an authenticated account');
   const testEmail='promo-admin@example.test';
   const account=await ok('/api/register',{method:'POST',body:{email:testEmail,displayName:'Test Coach',password:'test-password-123'}});
+  assert.ok(lastSetCookie.includes('HttpOnly')&&lastSetCookie.includes('SameSite=Lax')&&lastSetCookie.includes('Secure'),'Production sessions must use HttpOnly, SameSite=Lax and Secure cookies');
   assert.equal(account.user.display_name,'Test Coach');
   assert.ok(account.user.launch_access_until&&new Date(account.user.launch_access_until)>new Date(),'New launch registrations must receive 12 months of access');
   const billing=await ok('/api/billing/status');
@@ -325,6 +330,8 @@ try{
   assert.equal(blockedCoach.status,404,'Non-members must not access the Premium AI Coach route');
   const missingOrigin=await request('/api/leagues',{method:'POST',body:{name:'Blocked',season:'2026/27'},originHeader:false});
   assert.equal(missingOrigin.status,403,'Production writes without Origin must be rejected');
+  const forgedOrigin=await request('/api/leagues',{method:'POST',body:{name:'Blocked Cross-Site',season:'2026/27'},originValue:'https://attacker.example'});
+  assert.equal(forgedOrigin.status,403,'Authenticated write requests from a foreign Origin must be rejected');
 
   const league=(await ok('/api/leagues',{method:'POST',body:{name:'Integration League',season:'2026/27'}})).league;
   const unsafePhoto=await fetch(origin+'/api/player-photo?url='+encodeURIComponent('https://example.com/not-a-player-photo.jpg'),{headers:{cookie}});
