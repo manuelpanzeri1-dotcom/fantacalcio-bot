@@ -2086,6 +2086,28 @@ async function route(req, res) {
         }
         const youthCupResult=await pool.query("SELECT cp.id,cp.season,cp.division,cp.current_round,cp.status,cp.champion_user_id,u.display_name AS champion_name,c.club_name AS champion_club FROM fantahub.legends_world_youth_cups cp LEFT JOIN fantahub.users u ON u.id=cp.champion_user_id LEFT JOIN fantahub.legends_world_clubs c ON c.user_id=cp.champion_user_id WHERE cp.season=$1 AND cp.division=$2",[p.season,p.division]);
         const youthCupMatches=youthCupResult.rowCount?await pool.query("SELECT round,match_no,home_user_id,away_user_id,home_name,away_name,home_score,away_score,winner_user_id,played_at FROM fantahub.legends_world_youth_cup_matches WHERE cup_id=$1 ORDER BY round DESC,match_no",[youthCupResult.rows[0].id]):{rows:[]};
+        const summerTournamentResult=await pool.query("SELECT st.*,u.display_name AS champion_name,c.club_name AS champion_club FROM fantahub.legends_world_summer_tournaments st LEFT JOIN fantahub.users u ON u.id=st.champion_user_id LEFT JOIN fantahub.legends_world_clubs c ON c.user_id=st.champion_user_id WHERE st.season=$1 AND st.division=$2",[p.season,p.division]);
+        const summerTournamentMatches=summerTournamentResult.rowCount?await pool.query("SELECT round,match_no,home_user_id,away_user_id,home_name,away_name,home_power,away_power,home_score,away_score,winner_user_id,played_at FROM fantahub.legends_world_summer_matches WHERE tournament_id=$1 ORDER BY round,match_no",[summerTournamentResult.rows[0].id]):{rows:[]};
+        const summerTable=summerTournamentResult.rowCount?await pool.query(`WITH table_rows AS (
+          SELECT c.user_id,c.club_name,count(m.id)::int AS played,
+            count(m.id) FILTER(WHERE m.winner_user_id=c.user_id)::int AS wins,
+            COALESCE(sum(CASE WHEN m.home_user_id=c.user_id THEN m.home_score-m.away_score WHEN m.away_user_id=c.user_id THEN m.away_score-m.home_score ELSE 0 END),0)::int AS goal_difference,
+            COALESCE(sum(CASE WHEN m.home_user_id=c.user_id THEN m.home_score WHEN m.away_user_id=c.user_id THEN m.away_score ELSE 0 END),0)::int AS goals_for
+          FROM fantahub.legends_world_clubs c
+          JOIN fantahub.users u ON u.id=c.user_id
+          LEFT JOIN fantahub.legends_world_summer_matches m ON m.tournament_id=$1 AND (m.home_user_id=c.user_id OR m.away_user_id=c.user_id)
+          WHERE c.division=$2 AND c.season=$3
+          GROUP BY c.user_id,c.club_name
+        )
+        SELECT table_rows.*,wins*3 AS points,row_number() OVER(ORDER BY wins DESC,goal_difference DESC,goals_for DESC,user_id ASC)::int AS rank
+        FROM table_rows ORDER BY rank`,[summerTournamentResult.rows[0].id,p.division,p.season]):{rows:[]};
+        const currentDivisionActivity=await pool.query("SELECT count(m.id)::int AS n FROM fantahub.legends_world_clubs c JOIN fantahub.legends_world_matches m ON m.user_id=c.user_id AND m.season=c.season AND m.match_type='league' WHERE c.division=$1 AND c.season=$2",[p.division,p.season]);
+        const summerTournament={...(summerTournamentResult.rows[0]||{}),
+          season:Number(p.season),division:p.division,
+          champion_user_id:summerTournamentResult.rows[0]?.champion_user_id||null,
+          available:!!previousSeason&&Number(p.season)===Number(previousSeason.season)+1&&Number(currentDivisionActivity.rows[0].n)===0&&!summerTournamentResult.rowCount,
+          matches:summerTournamentMatches.rows,table:summerTable.rows};
+
         const divisionClubs=await pool.query(`SELECT c.user_id,c.club_name,c.stadium_level,c.training_level,
           COALESCE(round(avg(pl.overall*pl.fitness/100.0)),55)::int AS average_power,
           COALESCE((SELECT st.level FROM fantahub.legends_world_staff st WHERE st.user_id=c.user_id AND st.staff_role='coach'),0)::int AS coach_level
@@ -2166,7 +2188,7 @@ async function route(req, res) {
         const youthAvailable=await pool.query("SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND age<=21 AND overall<potential AND injury_days=0",[user.id]);
         const academyPotential=await pool.query("SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id IS NULL AND age<=21 AND potential-overall>=10");
         const injuredCount=squad.filter(x=>Number(x.injury_days)>0).length;
-        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,divisionTable:divisionTable.rows,staff:staff.rows,seasonHistory:seasonHistory.rows,fixtures:fixtures.rows,nextFixture:fixtures.rows.find(fixture=>!fixture.played)||null,counts,power,injuredCount,academyAvailable:Number(academyPotential.rows[0].n)>0,academyDoneToday:!!academyDoneToday.rowCount,youthDoneToday:!!youthDoneToday.rowCount,youthAvailable:Number(youthAvailable.rows[0].n)>0,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,challenges:{incoming:incomingChallenges.rows,sent:sentChallenges.rows},cup:cupResult.rows[0]||null,cupMatches:cupMatches.rows,superCup,youthCup:youthCupResult.rows[0]||null,youthCupMatches:youthCupMatches.rows,universe:'fictional-independent',scoutReports:scoutReports.rows});
+        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,divisionTable:divisionTable.rows,staff:staff.rows,seasonHistory:seasonHistory.rows,fixtures:fixtures.rows,nextFixture:fixtures.rows.find(fixture=>!fixture.played)||null,counts,power,injuredCount,academyAvailable:Number(academyPotential.rows[0].n)>0,academyDoneToday:!!academyDoneToday.rowCount,youthDoneToday:!!youthDoneToday.rowCount,youthAvailable:Number(youthAvailable.rows[0].n)>0,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,challenges:{incoming:incomingChallenges.rows,sent:sentChallenges.rows},cup:cupResult.rows[0]||null,cupMatches:cupMatches.rows,superCup,youthCup:youthCupResult.rows[0]||null,youthCupMatches:youthCupMatches.rows,summerTournament,universe:'fictional-independent',scoutReports:scoutReports.rows});
       }
       if(req.method==='POST'){
         await client.query('BEGIN');
