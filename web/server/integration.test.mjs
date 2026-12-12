@@ -388,9 +388,13 @@ try{
   const outsiderNextFixture=await ok('/api/legends/world');
   assert.equal(Number(outsiderNextFixture.nextFixture.matchday),2,'The second manager must advance to the same shared round');
   assert.equal(outsiderNextFixture.nextFixture.opponent_name,'Nebula United','Both clubs must see the same shared fixture from opposite perspectives');
+  const postSharedMatch=(session,tactic)=>fetch(origin+'/api/legends/world',{method:'POST',headers:{cookie:session,origin,'content-type':'application/json'},body:JSON.stringify({action:'match',tactic})});
+  const simultaneousMatches=await Promise.all([postSharedMatch(ownerCookie,'possession'),postSharedMatch(outsiderCookie,'defence')]);
+  const simultaneousBodies=await Promise.all(simultaneousMatches.map(response=>response.json()));
+  assert.deepEqual(simultaneousMatches.map(response=>response.status).sort(),[200,409],'Concurrent match clicks in one division and round must be serialized to a single shared result');
+  const sharedManagerMatch=simultaneousBodies.find((body,index)=>simultaneousMatches[index].status===200);
+  assert.ok(sharedManagerMatch.detail.includes('avversario manageriale'),'The successful concurrent action must resolve the scheduled manager opponent');
   cookie=ownerCookie;
-  const sharedManagerMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'possession'}});
-  assert.ok(sharedManagerMatch.detail.includes('avversario manageriale'),'Managers in the same division and matchday must be paired automatically');
   const ownerSharedWorld=await ok('/api/legends/world');
   assert.ok(ownerSharedWorld.matches.some(match=>match.match_type==='league'&&match.opponent_user_id===outsider.id),'The active manager must store the other manager as their scheduled opponent');
   cookie=outsiderCookie;
