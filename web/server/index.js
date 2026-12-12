@@ -852,16 +852,53 @@ async function route(req, res) {
       await pool.query('SELECT 1');
       if(url.pathname==='/api/health/ready'){
         const requiredTables=[
-          'fantahub.users','fantahub.sessions','fantahub.leagues','fantahub.league_members','fantahub.teams',
-          'fantahub.roster_entries','fantahub.player_catalog','fantahub.imports','fantahub.standings_snapshots',
-          'fantahub.standings_rows','fantahub.matchdays','fantahub.matches','fantahub.legends_world_clubs',
-          'fantahub.legends_world_players','fantahub.legends_world_fixtures','fantahub.legends_world_matches',
-          'fantahub.legends_world_cups','fantahub.legends_world_cup_matches','fantahub.legends_world_youth_cups',
-          'fantahub.legends_world_youth_cup_matches','fantahub.legends_world_summer_tournaments','fantahub.legends_world_summer_matches','fantahub.legends_world_division_champions',
-          'fantahub.legends_world_supercups'
+          'fantahub.users','fantahub.sessions','fantahub.account_tokens',
+          'fantahub.leagues','fantahub.league_members','fantahub.teams','fantahub.team_memberships',
+          'fantahub.roster_entries','fantahub.roster_changes','fantahub.imports','fantahub.player_catalog',
+          'fantahub.standings_snapshots','fantahub.standings_rows','fantahub.matchdays','fantahub.matches',
+          'fantahub.transactions','fantahub.league_invites','fantahub.player_availability','fantahub.player_news_syncs',
+          'fantahub.subscriptions','fantahub.plan_features','fantahub.billing_events','fantahub.premium_codes',
+          'fantahub.premium_code_redemptions','fantahub.ai_usage','fantahub.ai_daily_usage','fantahub.ai_global_daily_usage',
+          'fantahub.app_migrations',
+          'fantahub.legends_profiles','fantahub.legends_xp_events','fantahub.legends_trophies',
+          'fantahub.legends_daily_checkins','fantahub.legends_game_profiles','fantahub.legends_game_actions','fantahub.legends_game_scouts',
+          'fantahub.legends_world_clubs','fantahub.legends_world_players','fantahub.legends_world_actions',
+          'fantahub.legends_world_fixtures','fantahub.legends_world_matches','fantahub.legends_world_season_summaries',
+          'fantahub.legends_world_division_champions','fantahub.legends_world_challenges','fantahub.legends_world_staff',
+          'fantahub.legends_world_scout_reports','fantahub.legends_world_cups','fantahub.legends_world_cup_matches',
+          'fantahub.legends_world_youth_cups','fantahub.legends_world_youth_cup_matches',
+          'fantahub.legends_world_summer_tournaments','fantahub.legends_world_summer_matches','fantahub.legends_world_supercups'
         ];
         const tables=await pool.query('SELECT required.table_name FROM unnest($1::text[]) AS required(table_name) WHERE to_regclass(required.table_name) IS NULL',[requiredTables]);
-        const requiredColumns=[['legends_world_fixtures','is_home'],['legends_world_matches','is_home'],['users','email_verified_at']];
+        const requiredColumns=[
+          ['users','email_verified_at'],['users','launch_access_until'],['users','password_hash'],
+          ['sessions','token_hash'],['sessions','expires_at'],['leagues','owner_id'],['leagues','season'],
+          ['league_members','role'],['teams','league_id'],['team_memberships','user_id'],
+          ['roster_entries','role'],['roster_entries','purchase_price'],['roster_changes','before_data'],['roster_changes','after_data'],
+          ['imports','kind'],['imports','checksum'],['imports','row_count'],['player_catalog','role'],['player_catalog','quotation'],
+          ['standings_snapshots','imported_at'],['standings_rows','points'],['standings_rows','fantasy_points'],
+          ['matchdays','number'],['matches','played'],['matches','home_score'],['matches','away_score'],
+          ['transactions','purchase_price_at_sale'],['transactions','profit'],['league_invites','revoked_at'],
+          ['player_availability','source'],['player_availability','checked_at'],['player_news_syncs','checked_at'],
+          ['subscriptions','provider_subscription_id'],['subscriptions','cancel_at_period_end'],
+          ['ai_daily_usage','request_count'],['ai_global_daily_usage','request_count'],
+          ['legends_world_clubs','division'],['legends_world_clubs','season'],['legends_world_clubs','medical_level'],
+          ['legends_world_clubs','injury_prevention_until'],
+          ['legends_world_players','role'],['legends_world_players','overall'],['legends_world_players','potential'],
+          ['legends_world_players','owner_user_id'],['legends_world_players','injury_type'],
+          ['legends_world_players','injury_severity'],['legends_world_players','rehab_progress'],
+          ['legends_world_fixtures','is_home'],['legends_world_matches','is_home'],
+          ['legends_world_matches','match_type'],['legends_world_matches','opponent_user_id'],
+          ['legends_world_actions','action_day'],['legends_world_actions','coins_delta'],
+          ['legends_world_season_summaries','division_after'],['legends_world_division_champions','champion_user_id'],
+          ['legends_world_staff','level'],['legends_world_staff','weekly_wage'],['legends_world_staff','last_paid_on'],
+          ['legends_world_scout_reports','report_level'],['legends_world_scout_reports','scouted_at'],
+          ['legends_world_cups','current_round'],['legends_world_cups','champion_user_id'],
+          ['legends_world_cup_matches','winner_user_id'],['legends_world_youth_cups','status'],
+          ['legends_world_youth_cup_matches','winner_user_id'],
+          ['legends_world_summer_tournaments','total_rounds'],['legends_world_summer_tournaments','champion_user_id'],
+          ['legends_world_summer_matches','winner_user_id'],['legends_world_supercups','double_champion']
+        ];
         const columns=await pool.query(`SELECT required.table_name,required.column_name
           FROM unnest($1::text[],$2::text[]) AS required(table_name,column_name)
           LEFT JOIN information_schema.columns actual
