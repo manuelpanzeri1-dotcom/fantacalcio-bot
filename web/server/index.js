@@ -2977,8 +2977,12 @@ async function resolveLegendsDivisionPlacement(client,userId,division,season,fal
       COALESCE(sum(CASE WHEN m.is_home THEN m.home_score ELSE m.away_score END),0)::int AS goals_for
     FROM fantahub.legends_world_clubs c
     LEFT JOIN fantahub.legends_world_matches m
-      ON m.user_id=c.user_id AND m.season=c.season AND m.match_type='league'
-    WHERE c.division=$1 AND c.season=$2
+      ON m.user_id=c.user_id AND m.season=$2 AND m.match_type='league'
+    WHERE (c.division=$1 AND c.season=$2)
+       OR EXISTS(
+         SELECT 1 FROM fantahub.legends_world_season_summaries ss
+         WHERE ss.user_id=c.user_id AND ss.season=$2 AND ss.division_before=$1
+       )
     GROUP BY c.user_id,c.created_at
     ORDER BY points DESC,wins DESC,goal_difference DESC,goals_for DESC,c.created_at ASC,c.user_id ASC`,[division,season]);
   const total=table.rowCount;
