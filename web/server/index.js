@@ -2234,7 +2234,9 @@ async function route(req, res) {
         await client.query("INSERT INTO fantahub.legends_world_clubs(user_id,club_name) VALUES($1,$2) ON CONFLICT(user_id) DO NOTHING",[user.id,'Nuovo Club']);
         const action=String(body.action||'');
         if(['match','cup','youth_cup','supercup','summer_tournament'].includes(action)){
-          const state=await client.query('SELECT division,season FROM fantahub.legends_world_clubs WHERE user_id=$1',[user.id]);
+          const state=action==='supercup'
+            ?await client.query('SELECT division_before AS division,season FROM fantahub.legends_world_season_summaries WHERE user_id=$1 ORDER BY season DESC LIMIT 1',[user.id])
+            :await client.query('SELECT division,season FROM fantahub.legends_world_clubs WHERE user_id=$1',[user.id]);
           if(state.rowCount){
             const lockPrefix={
               match:'legends-world-match:',
