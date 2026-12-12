@@ -674,6 +674,12 @@ try{
     VALUES(1,'Silver',$1,108,36)
     ON CONFLICT(season,division) DO UPDATE SET champion_user_id=EXCLUDED.champion_user_id,points=EXCLUDED.points,played=EXCLUDED.played`,
     [roundRobinManagers[1].id]);
+  cookie=roundRobinManagers[2].cookie;
+  const ongoingDivision=await ok('/api/legends/world');
+  assert.equal(ongoingDivision.divisionTable.length,4,'Managers who already advanced must remain visible in the live division table');
+  assert.ok(ongoingDivision.divisionTable.some(row=>row.user_id===roundRobinManagers[0].id&&row.season_completed),'The live division table must retain the completed champion candidate and mark the season as finalized');
+  assert.ok(ongoingDivision.divisionTable.some(row=>row.user_id===roundRobinManagers[1].id&&row.season_completed),'The live division table must retain already-relegated managers');
+  cookie=roundRobinManagers[0].cookie;
   const promotedManager=await ok('/api/legends/world');
   assert.equal(promotedManager.profile.division,'Gold','The first-placed manager must be promoted based on divisional rank');
   assert.equal(promotedManager.superCup.seasonComplete,false,'The divisional season must remain open while other managers have not finished');
