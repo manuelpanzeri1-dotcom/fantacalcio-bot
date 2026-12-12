@@ -2371,9 +2371,9 @@ async function route(req, res) {
           if(runnerUp)await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+120,reputation=reputation+8,updated_at=now() WHERE user_id=$1',[runnerUp.user_id]);
           await client.query(`INSERT INTO fantahub.legends_world_actions(user_id,action_code,detail,coins_delta,reputation_delta)
             SELECT x.user_id,'summer_tournament',
-              CASE WHEN x.user_id=$3::uuid THEN 'Torneo Estivo: '+$5::text+' campione della divisione '+$2::text+'. Premio +250 monete e +15 reputazione.'
-                WHEN $4::uuid IS NOT NULL AND x.user_id=$4::uuid THEN 'Torneo Estivo: secondo posto per '+$6::text+' nella divisione '+$2::text+'. Premio +120 monete e +8 reputazione.'
-                ELSE 'Torneo Estivo completato nella divisione '+$2::text+'.' END,
+              CASE WHEN x.user_id=$3::uuid THEN 'Torneo Estivo: '||$5::text||' campione della divisione '||$2::text||'. Premio +250 monete e +15 reputazione.'
+                WHEN $4::uuid IS NOT NULL AND x.user_id=$4::uuid THEN 'Torneo Estivo: secondo posto per '||$6::text||' nella divisione '||$2::text||'. Premio +120 monete e +8 reputazione.'
+                ELSE 'Torneo Estivo completato nella divisione '||$2::text||'.' END,
               CASE WHEN x.user_id=$3::uuid THEN 250 WHEN $4::uuid IS NOT NULL AND x.user_id=$4::uuid THEN 120 ELSE 0 END,
               CASE WHEN x.user_id=$3::uuid THEN 15 WHEN $4::uuid IS NOT NULL AND x.user_id=$4::uuid THEN 8 ELSE 0 END
             FROM unnest($1::uuid[]) AS x(user_id)
