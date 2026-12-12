@@ -610,8 +610,8 @@ try{
   assert.equal(imported.totalSaved,12);
   const dataStatus=await ok('/api/leagues/'+league.id+'/data-status');
   assert.equal(dataStatus.source,'user-file-import','The dashboard must identify imports as user-supplied files, not automatic Leghe sync');
-  assert.equal(Number(dataStatus.totalRows),12,'The provenance endpoint must count all saved import rows');
-  assert.equal(Number(dataStatus.totalImports),5,'The provenance endpoint must record each imported data category');
+  assert.equal(Number(dataStatus.totalRows),14,'The provenance endpoint must count all saved import rows, including the later listone refresh');
+  assert.equal(Number(dataStatus.totalImports),6,'The provenance endpoint must record each successful import operation');
   assert.deepEqual(dataStatus.byKind.map(item=>item.kind).sort(),['calendar','listone','results','rosters','standings'],'The provenance endpoint must identify each imported category');
   assert.ok(dataStatus.latestImportAt,'The provenance endpoint must expose the latest successful import time');
   assert.ok(pageHtml.includes("knownRoleOverrides={skorupski:'P',terracciano:'P',fazzini:'C',alajbegovic:'C'"),'Fantafulcho Classic known roles must override missing or wrong source role labels');
