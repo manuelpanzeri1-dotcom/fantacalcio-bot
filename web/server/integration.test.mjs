@@ -388,6 +388,9 @@ try{
   const outsiderNextFixture=await ok('/api/legends/world');
   assert.equal(Number(outsiderNextFixture.nextFixture.matchday),2,'The second manager must advance to the same shared round');
   assert.equal(outsiderNextFixture.nextFixture.opponent_name,'Nebula United','Both clubs must see the same shared fixture from opposite perspectives');
+  assert.equal(ownerNextFixture.nextFixture.is_home,false,'The return leg must reverse the home-and-away designation');
+  assert.equal(outsiderNextFixture.nextFixture.is_home,true,'The return leg must reverse the home-and-away designation for the opponent as well');
+  assert.ok(pageHtml.includes("x.is_home?'Casa':'Trasferta'"),'The Legends season calendar must label home and away fixtures');
   const postSharedMatch=(session,tactic)=>fetch(origin+'/api/legends/world',{method:'POST',headers:{cookie:session,origin,'content-type':'application/json'},body:JSON.stringify({action:'match',tactic})});
   const simultaneousMatches=await Promise.all([postSharedMatch(ownerCookie,'possession'),postSharedMatch(outsiderCookie,'defence')]);
   const simultaneousBodies=await Promise.all(simultaneousMatches.map(response=>response.json()));
