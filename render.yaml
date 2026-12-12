@@ -13,6 +13,18 @@ services:
         value: "true"
       - key: FANTAHUB_PRO_ENABLED
         value: "false"
+      - key: FANTAHUB_LEGAL_PUBLISHED
+        value: "false"
+      - key: FANTAHUB_LEGAL_NAME
+        sync: false
+      - key: FANTAHUB_LEGAL_ADDRESS
+        sync: false
+      - key: FANTAHUB_PRIVACY_EMAIL
+        sync: false
+      - key: FANTAHUB_TERMS_URL
+        sync: false
+      - key: FANTAHUB_PRIVACY_URL
+        sync: false
       - key: PGSSL
         value: "require"
       # Use a persistent external PostgreSQL provider (e.g. Neon); never Render Free Postgres.
