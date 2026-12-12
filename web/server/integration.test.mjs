@@ -381,6 +381,7 @@ try{
   assert.equal(Number(upgradedCoach.weekly_wage),36,'A staff upgrade must increase the weekly salary');
   await db.query('UPDATE fantahub.legends_world_clubs SET coins=0 WHERE user_id=$1',[account.user.id]);
   await db.query("UPDATE fantahub.legends_world_staff SET last_paid_on=CURRENT_DATE-14 WHERE user_id=$1 AND staff_role='coach'",[account.user.id]);
+  await db.query("UPDATE fantahub.legends_world_actions SET action_day=CURRENT_DATE-1 WHERE user_id=$1 AND action_code='rename' AND action_day=CURRENT_DATE",[account.user.id]);
   const unpaidPayroll=await ok('/api/legends/world',{method:'POST',body:{action:'rename',clubName:'Nebula United'}});
   assert.ok(unpaidPayroll.detail.includes('Nebula United'),'The manager must still be able to act after unpaid payroll processing');
   const unpaidStaffState=await ok('/api/legends/world');
