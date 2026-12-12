@@ -546,6 +546,52 @@ try{
   await db.query('DELETE FROM fantahub.users WHERE id=ANY($1::uuid[])',[snapshotManagers.map(manager=>manager.id)]);
   cookie=ownerCookie;
 
+  // Odd-sized divisions must pair the bye with the same virtual opponent
+  // in the return leg and reverse the home/away designation.
+  const oddManagers=[];
+  for(let index=0;index<3;index++){
+    const manager=(await ok('/api/register',{method:'POST',body:{email:'odd-round-robin-'+index+'-'+Date.now()+'@example.test',displayName:'Odd Round Robin '+index,password:'odd-round-robin-password-123'}})).user;
+    const managerCookie=cookie;
+    await ok('/api/legends/world');
+    oddManagers.push({id:manager.id,cookie:managerCookie,name:'Odd Club '+index});
+  }
+  await db.query("UPDATE fantahub.legends_world_clubs SET division='OddRoundRobinTest',season=1,club_name=$2 WHERE user_id=$1",
+    [oddManagers[0].id,oddManagers[0].name]);
+  for(let index=1;index<oddManagers.length;index++){
+    await db.query("UPDATE fantahub.legends_world_clubs SET division='OddRoundRobinTest',season=1,club_name=$2 WHERE user_id=$1",
+      [oddManagers[index].id,oddManagers[index].name]);
+  }
+  await db.query('DELETE FROM fantahub.legends_world_fixtures WHERE user_id=ANY($1::uuid[])',[oddManagers.map(manager=>manager.id)]);
+  const oddSchedules=[];
+  for(const manager of oddManagers){
+    cookie=manager.cookie;
+    const world=await ok('/api/legends/world');
+    oddSchedules.push({manager,schedule:world.fixtures});
+    assert.equal(world.fixtures.length,36,'Odd divisions must receive a complete 36-match calendar');
+  }
+  const oddNames=new Set(oddManagers.map(manager=>manager.name));
+  for(let day=1;day<=3;day++){
+    const firstLeg=oddSchedules.map(entry=>({entry,fixture:entry.schedule.find(item=>Number(item.matchday)===day)}));
+    const realPair=firstLeg.filter(item=>oddNames.has(item.fixture.opponent_name));
+    const bye=firstLeg.filter(item=>!oddNames.has(item.fixture.opponent_name));
+    assert.equal(realPair.length,2,'Each odd-sized round must contain one shared real manager pairing');
+    assert.equal(bye.length,1,'Each odd-sized round must assign exactly one club a virtual opponent');
+    const realA=realPair[0],realB=realPair[1];
+    assert.equal(realA.fixture.opponent_name,realB.entry.manager.name,'The real fixture must be mirrored in both manager calendars');
+    assert.equal(realB.fixture.opponent_name,realA.entry.manager.name,'The real fixture must be mirrored in both manager calendars');
+    const returnA=realA.entry.schedule.find(item=>Number(item.matchday)===day+3);
+    const returnB=realB.entry.schedule.find(item=>Number(item.matchday)===day+3);
+    const returnBye=bye[0].entry.schedule.find(item=>Number(item.matchday)===day+3);
+    assert.equal(returnA.opponent_name,realA.fixture.opponent_name,'The real return fixture must repeat the same opponent');
+    assert.equal(returnB.opponent_name,realB.fixture.opponent_name,'The real return fixture must repeat the same opponent');
+    assert.notEqual(Boolean(returnA.is_home),Boolean(realA.fixture.is_home),'The real return fixture must reverse home and away');
+    assert.notEqual(Boolean(returnB.is_home),Boolean(realB.fixture.is_home),'The real return fixture must reverse home and away');
+    assert.equal(returnBye.opponent_name,bye[0].fixture.opponent_name,'A virtual bye opponent must also repeat in the return leg');
+    assert.notEqual(Boolean(returnBye.is_home),Boolean(bye[0].fixture.is_home),'The virtual return fixture must reverse home and away');
+  }
+  await db.query('DELETE FROM fantahub.users WHERE id=ANY($1::uuid[])',[oddManagers.map(manager=>manager.id)]);
+  cookie=ownerCookie;
+
   // Verify a full multi-club round robin, not only a two-manager pairing.
   const roundRobinManagers=[];
   for(let index=0;index<4;index++){
