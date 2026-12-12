@@ -728,7 +728,9 @@ function safeEmailHtml(value){return String(value).replace(/[&<>"']/g,c=>({'&':'
 const appOrigin = () => String(APP_ORIGIN || process.env.RENDER_EXTERNAL_URL || ('https://' + (process.env.RENDER_EXTERNAL_HOSTNAME || 'localhost'))).replace(/\/+$/,'');
 const stripeSecret = () => process.env.STRIPE_SECRET_KEY || '';
 const stripeWebhookSecret = () => process.env.STRIPE_WEBHOOK_SECRET || '';
-const billingConfigured = () => !freeLaunchOpen() && !!stripeSecret() && !!stripeWebhookSecret() && !!process.env.FANTAHUB_LEGAL_NAME && !!process.env.FANTAHUB_PRIVACY_EMAIL && !!process.env.FANTAHUB_LEGAL_ADDRESS && !!process.env.FANTAHUB_TERMS_URL && !!process.env.FANTAHUB_PRIVACY_URL;
+const legalConfigured = () => !!process.env.FANTAHUB_LEGAL_NAME && !!process.env.FANTAHUB_PRIVACY_EMAIL && !!process.env.FANTAHUB_LEGAL_ADDRESS && !!process.env.FANTAHUB_TERMS_URL && !!process.env.FANTAHUB_PRIVACY_URL;
+const legalPublished = () => process.env.FANTAHUB_LEGAL_PUBLISHED === 'true' && legalConfigured();
+const billingConfigured = () => !freeLaunchOpen() && !!stripeSecret() && !!stripeWebhookSecret() && legalConfigured();
 const stripePrices = () => ({
   individual: Number(process.env.FANTAHUB_INDIVIDUAL_PRICE_CENTS || 299),
   league: Number(process.env.FANTAHUB_LEAGUE_PRICE_CENTS || 599),
@@ -968,6 +970,7 @@ async function route(req, res) {
   if (req.method === 'POST' && url.pathname === '/api/register') {
     const email = String(body.email || '').trim().toLowerCase(), name = String(body.displayName || '').trim(), password = String(body.password || '');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || name.length < 2 || name.length > 60 || password.length < 10 || password.length > 200) return send(res, 400, { error: 'Inserisci email valida, nome (2-60 caratteri) e password di almeno 10 caratteri.' });
+    if (!legalPublished() && !promoAdmin({email})) return send(res, 503, { error: 'Le registrazioni pubbliche saranno aperte dopo la pubblicazione dei termini e dell’informativa privacy.' });
     const salt = crypto.randomBytes(16), derived = await new Promise((resolve,reject)=>crypto.scrypt(password,salt,64,(err,key)=>err?reject(err):resolve(key)));
     const passwordHash = `scrypt:${salt.toString('hex')}:${Buffer.from(derived).toString('hex')}`;
     try {
