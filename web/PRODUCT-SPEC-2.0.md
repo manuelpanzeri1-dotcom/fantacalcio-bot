@@ -117,3 +117,38 @@ Una funzione è completa solo quando esiste UI, API autorizzata, persistenza cor
 - L'infermeria mostra diagnosi, gravità, giorni residui, percentuale di riabilitazione e azioni disponibili.
 - Test di integrazione: diagnosi persistente, trattamento, progressione riabilitativa, limite giornaliero, esito del rientro anticipato e copertura preventiva.
 - Limite attuale: la diagnosi è simulata dal motore di gioco e non rappresenta una valutazione medica reale; non ci sono ancora protocolli specialistici distinti per tipo di lesione o storico clinico completo.
+
+
+---
+
+## Stato aggiornato del rebuild — 2026-12-12
+
+Questa sezione sostituisce le descrizioni del precedente stato del calendario e dello staff riportate sopra. I risultati si riferiscono al branch isolato `rebuild/fantahub-2-real-product`, non al sito di produzione.
+
+### Verificato con test automatici PostgreSQL e frontend
+- Il frontend reale è `web/index.html`; in produzione le route del vecchio prototipo `/prototype*` restituiscono 404.
+- La prevenzione infortuni mostra il costo effettivo calcolato dal livello del centro medico, non un prezzo fisso.
+- I contratti staff hanno livelli fino a 10, stipendi settimanali, upgrade, risoluzione e controllo esplicito contro una riassunzione duplicata nello stesso giorno.
+- Il recupero password valida l'indirizzo prima del controllo del provider email; quando il provider non è configurato, il servizio risponde con un errore esplicito e non finge di inviare il messaggio.
+- Le sessioni di produzione usano cookie HttpOnly, SameSite=Lax e Secure; i test controllano anche il rifiuto di richieste di scrittura con origine esterna o non verificabile.
+- Il calendario Legends genera un girone condiviso di andata e ritorno per i club registrati nella stessa divisione e stagione, con campi invertiti nel ritorno. Gli abbinamenti senza un club disponibile usano un avversario virtuale.
+- Le azioni di partita sono serializzate per divisione/stagione per evitare doppie simulazioni concorrenti. Entrambi i manager registrano lo stesso risultato, con punteggio casa/trasferta e indicazione casa/trasferta coerenti.
+- La schermata Legends visualizza tutte le 36 giornate, distingue le partite già disputate da quelle da giocare e mostra risultati e sede.
+- I test coprono anche un girone a quattro manager, oltre al caso a due account, le richieste simultanee, la migrazione di tabelle preesistenti e la persistenza dei risultati.
+- L'endpoint `GET /api/leagues/:id/data-status` e la relativa interfaccia mostrano ultimo import, categorie e righe caricate. La fonte viene indicata come file forniti dall'utente; l'interfaccia chiarisce che non esiste accesso automatico all'account Leghe.it.
+
+### Ultima verifica automatica
+- Commit verificato: `ac0113f64aa38db284ec6b843a14fb0325dbde5a`.
+- GitHub Actions `49007587637`: successo su installazione dipendenze, controllo sintassi API, controllo del frontend, verifica degli asset e test d'integrazione PostgreSQL.
+- Questa verifica non equivale a una prova nel database Render o a una verifica visuale reale su dispositivi.
+
+### Blocchi ancora necessari prima di dichiarare il rilascio pronto
+1. **Import reale Leghe.it**: eseguire un collaudo con esportazioni autentiche e rappresentative della lega dell'utente, confrontando conteggi, ruoli, prezzi, prestiti, risultati e calendario. I test sintetici non dimostrano che ogni variante di export Leghe.it venga riconosciuta correttamente.
+2. **Preview e browser QA**: avviare questa versione su un ambiente preview collegato a un database separato, verificare migrazioni e dati iniziali, poi controllare tutte le schermate su Android e desktop. I test di sintassi e API non sostituiscono il collaudo grafico/interattivo.
+3. **Legends competizioni**: completare supercoppe, tornei estivi e competizioni giovanili; finestre flessibili e recuperi; simulazione automatica delle giornate per tutti gli utenti offline; promozioni/retrocessioni basate sulla classifica condivisa e non solo sulla soglia individuale.
+4. **Legends progressione**: completare progressione giovanile, scouting nel tempo, bilanciamento economico e test multiplayer su più stagioni e con numero dispari di manager.
+5. **Account e deliverability**: verificare realmente ricezione e link delle email di verifica/recupero con i provider configurati, dominio mittente e URL pubblica effettivi. I test attuali verificano la logica, non la consegna presso caselle esterne.
+6. **Aspetti legali e pagamenti**: pubblicare informativa privacy, termini, contatti del titolare e configurazione legale/fiscale. Il checkout resta disabilitato finché non è configurato un titolare maggiorenne e il provider di pagamento.
+7. **Rilascio operativo**: backup e ripristino del database, migrazioni in ambiente preview, health-check, log, limiti e procedura di rollback. Il deploy di produzione rimane manuale e non è stato eseguito.
+
+**Decisione attuale: NON PUBBLICARE ANCORA.** Il branch supera la suite automatica, ma mancano ancora prove che richiedono dati reali, ambiente preview e verifica browser, oltre a parti di Legends esplicitamente richieste. Non presentare questi blocchi come completati finché non esistono prove verificabili.
