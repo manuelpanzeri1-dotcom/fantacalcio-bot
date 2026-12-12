@@ -33,6 +33,25 @@ Questi limiti sono adatti a una prima fase con traffico contenuto, non sono una 
 5. Avvia prima il servizio preview e controlla `/api/health/ready`. Solo dopo il collaudo si potrà collegare il database di produzione.
 6. Prima di ogni migrazione importante, esporta un backup PostgreSQL e verifica che sia possibile ripristinarlo in un database separato.
 
+## Migrazione senza toccare il database sorgente
+
+Eseguire questa procedura solo se il database attuale è un Render Free Postgres o non offre persistenza/backup adeguati. Creare prima un database Neon vuoto e conservare il sorgente intatto.
+
+Da PowerShell, con PostgreSQL client tools installati:
+
+```powershell
+$env:SOURCE_DATABASE_URL = "CONNECTION_STRING_SORGENTE"
+$env:TARGET_DATABASE_URL = "CONNECTION_STRING_NEON"
+pg_dump $env:SOURCE_DATABASE_URL --format=custom --no-owner --no-acl --file=fantahub-backup.dump
+pg_restore --dbname=$env:TARGET_DATABASE_URL --no-owner --no-acl --exit-on-error .\fantahub-backup.dump
+```
+
+- Non usare `--clean` e non sovrascrivere il database sorgente.
+- Il target deve essere un database nuovo e vuoto.
+- Dopo il restore, confrontare conteggi di utenti, leghe, rose, transazioni, profili Legends e stagioni.
+- Provare `/api/health/ready` con il target in ambiente preview prima di aggiornare `FANTAHUB_DATABASE_URL` sul servizio definitivo.
+- Conservare il file dump in un luogo privato e cancellarlo in modo sicuro quando backup e restore sono stati verificati. Non caricarlo nel repository.
+
 ## Stato
 
 - Il codice usa PostgreSQL standard e resta provider-agnostico.
