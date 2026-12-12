@@ -22,6 +22,7 @@
 - FantaRadar, scouting avversari, confronti, statistiche e report con campione, metodo e limiti espliciti.
 - Coach AI usa il contesto della lega selezionata; limite già deciso di 20 richieste/account/giorno, con limite globale configurabile. Non fingere notizie live o informazioni non presenti.
 - Free, Premium e Pro devono differire solo per capacità implementate e verificate. Non mostrare paywall o vantaggi fittizi.
+- Rollout commerciale progressivo: Free come base, Premium come prima offerta a pagamento; Pro resta nascosto/non acquistabile finché `FANTAHUB_PRO_ENABLED=true` non viene attivato nella fase successiva. I codici regalo Premium concedono Premium Individuale, non Pro.
 
 ## Legends Manager — mondo separato
 - Gioco manageriale persistente e multiplayer, non una semplice lista di missioni.
