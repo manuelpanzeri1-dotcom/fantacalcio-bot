@@ -40,8 +40,8 @@ Eseguire questa procedura solo se il database attuale è un Render Free Postgres
 Da PowerShell, con PostgreSQL client tools installati:
 
 ```powershell
-$env:SOURCE_DATABASE_URL = "CONNECTION_STRING_SORGENTE"
-$env:TARGET_DATABASE_URL = "CONNECTION_STRING_NEON"
+$env:SOURCE_DATABASE_URL = 'CONNECTION_STRING_SORGENTE'
+$env:TARGET_DATABASE_URL = 'CONNECTION_STRING_NEON'
 pg_dump $env:SOURCE_DATABASE_URL --format=custom --no-owner --no-acl --file=fantahub-backup.dump
 pg_restore --dbname=$env:TARGET_DATABASE_URL --no-owner --no-acl --exit-on-error .\fantahub-backup.dump
 ```
