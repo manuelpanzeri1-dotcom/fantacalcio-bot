@@ -611,7 +611,7 @@ try{
   assert.equal(relegatedManager.profile.division,'Bronze','The last-placed manager must be relegated regardless of absolute points');
   cookie=roundRobinManagers[0].cookie;
   const firstPlaceFinal=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'balanced'}});
-  assert.ok(firstPlaceFinal.detail.includes('1° posto su 3'),'The season report must rank the first-placed manager in the remaining shared division table');
+  assert.ok(firstPlaceFinal.detail.includes('1° posto su 4'),'The season report must retain already-finalized managers in the stable historical division table');
   const promotedManager=await ok('/api/legends/world');
   assert.equal(promotedManager.profile.division,'Gold','The first-placed manager must be promoted based on divisional rank');
   const persistedDivisionChampion=await db.query("SELECT champion_user_id FROM fantahub.legends_world_division_champions WHERE season=1 AND division='Silver'");
