@@ -2162,8 +2162,9 @@ async function route(req, res) {
               FROM fantahub.legends_world_clubs c
               LEFT JOIN fantahub.legends_world_players pl ON pl.owner_user_id=c.user_id AND pl.age<=21 AND pl.injury_days=0
               WHERE c.division=$1 AND c.season=$2
+                AND ($3=1 OR c.user_id=ANY(SELECT winner_user_id FROM fantahub.legends_world_youth_cup_matches WHERE cup_id=$4 AND round=$3-1))
               GROUP BY c.user_id,c.club_name,c.reputation,c.academy_level
-              ORDER BY power DESC,c.reputation DESC,c.user_id ASC\`,[p.division,p.season]);
+              ORDER BY power DESC,c.reputation DESC,c.user_id ASC\`,[p.division,p.season,round,cup.id]);
             if(clubs.rowCount<2){await client.query('ROLLBACK');return send(res,409,{error:'La Coppa Primavera richiede almeno due club nella tua divisione.'});}
             participants=clubs.rows;
           }
