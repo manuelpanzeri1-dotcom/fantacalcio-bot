@@ -1058,7 +1058,7 @@ async function route(req, res) {
       await client.query('COMMIT'); return send(res,201,{league:l.rows[0]});
     } catch(e){await client.query('ROLLBACK');if(e.code==='23505')return send(res,409,{error:'Hai già una lega con questo nome e stagione.'});throw e;}finally{client.release();}
   }
-  const dataStatusMatch=url.pathname.match(/^\\/api\\/leagues\\/([0-9a-f-]+)\\/data-status$/i);
+  const dataStatusMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/data-status$/i);
   if(dataStatusMatch&&req.method==='GET'){
     const leagueId=dataStatusMatch[1];
     const member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
