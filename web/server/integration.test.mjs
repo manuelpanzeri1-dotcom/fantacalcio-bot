@@ -391,6 +391,7 @@ try{
   assert.equal(ownerNextFixture.nextFixture.is_home,false,'The return leg must reverse the home-and-away designation');
   assert.equal(outsiderNextFixture.nextFixture.is_home,true,'The return leg must reverse the home-and-away designation for the opponent as well');
   assert.ok(pageHtml.includes("x.is_home?'Casa':'Trasferta'"),'The Legends season calendar must label home and away fixtures');
+  assert.ok(pageHtml.includes('in andata e ritorno')&&pageHtml.includes('subentra un rivale virtuale'),'The match description must distinguish scheduled manager opponents from virtual substitutes');
   const postSharedMatch=(session,tactic)=>fetch(origin+'/api/legends/world',{method:'POST',headers:{cookie:session,origin,'content-type':'application/json'},body:JSON.stringify({action:'match',tactic})});
   const simultaneousMatches=await Promise.all([postSharedMatch(ownerCookie,'possession'),postSharedMatch(outsiderCookie,'defence')]);
   const simultaneousBodies=await Promise.all(simultaneousMatches.map(response=>response.json()));
