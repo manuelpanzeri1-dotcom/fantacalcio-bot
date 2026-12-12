@@ -461,6 +461,38 @@ try{
   assert.equal(promotedWorld.profile.division,'Silver','A high-points season must promote a Bronze club to Silver');
   assert.ok(Number(promotedWorld.seasonHistory[0].wins)>=33,'The completed season record must persist all 36 match outcomes');
 
+  // Verify a full multi-club round robin, not only a two-manager pairing.
+  const roundRobinManagers=[];
+  for(let index=0;index<4;index++){
+    const manager=(await ok('/api/register',{method:'POST',body:{email:'round-robin-'+index+'-'+Date.now()+'@example.test',displayName:'Round Robin '+index,password:'round-robin-password-123'}})).user;
+    const managerCookie=cookie;
+    await ok('/api/legends/world',{method:'POST',body:{action:'rename',clubName:'Round Club '+index}});
+    roundRobinManagers.push({id:manager.id,cookie:managerCookie,name:'Round Club '+index});
+  }
+  await db.query("UPDATE fantahub.legends_world_clubs SET division='RoundRobinTest',season=1 WHERE user_id=ANY($1::uuid[])",[roundRobinManagers.map(manager=>manager.id)]);
+  const roundRobinSchedules=[];
+  for(const manager of roundRobinManagers){
+    cookie=manager.cookie;
+    const world=await ok('/api/legends/world');
+    roundRobinSchedules.push({manager,schedule:world.fixtures});
+  }
+  for(const entry of roundRobinSchedules){
+    const firstLeg=entry.schedule.slice(0,3).map(fixture=>fixture.opponent_name);
+    assert.equal(new Set(firstLeg).size,3,'Every club must face each of the other three clubs exactly once in the first leg');
+    for(let day=1;day<=3;day++){
+      const fixture=entry.schedule.find(item=>Number(item.matchday)===day);
+      const opponent=roundRobinSchedules.find(other=>other.manager.name===fixture.opponent_name);
+      assert.ok(opponent,'Every first-leg pairing must point to a real registered club');
+      const reverse=opponent.schedule.find(item=>Number(item.matchday)===day);
+      assert.equal(reverse.opponent_name,entry.manager.name,'Every first-leg opponent must see the same fixture from the other side');
+      assert.notEqual(Boolean(fixture.is_home),Boolean(reverse.is_home),'One club must be home while the other is away');
+      const returnFixture=entry.schedule.find(item=>Number(item.matchday)===day+3);
+      const returnOpponent=opponent.schedule.find(item=>Number(item.matchday)===day+3);
+      assert.equal(returnFixture.opponent_name,fixture.opponent_name,'The return leg must repeat the same opponent');
+      assert.equal(Boolean(returnFixture.is_home),!Boolean(fixture.is_home),'The return leg must reverse the home-and-away designation');
+      assert.equal(returnOpponent.opponent_name,opponent.manager.name,'The opponent must see the same return-leg fixture');
+    }
+  }
 
   await db.query('UPDATE fantahub.users SET launch_access_until=NULL WHERE id=$1',[outsider.id]);
   cookie=outsiderCookie;
