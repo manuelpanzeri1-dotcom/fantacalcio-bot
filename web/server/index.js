@@ -2838,7 +2838,7 @@ async function route(req, res) {
         return send(res,200,{ok:true,detail,coins:nextCoins,reputation:nextRep,level:nextLevel});
       }
       return send(res,405,{error:'Metodo non supportato.'});
-    }catch(error){try{await client.query('ROLLBACK');}catch{}if(error.code==='23505')return send(res,409,{error:'Esiste già una sfida in attesa tra questi club.'});throw error;}finally{client.release();}
+    }catch(error){try{await client.query('ROLLBACK');}catch{}if(error.code==='23505'&&String(error.constraint||'').includes('legends_world_challenges'))return send(res,409,{error:'Esiste già una sfida in attesa tra questi club.'});if(error.code==='23505')return send(res,409,{error:'Questa azione è già stata registrata e non può essere ripetuta oggi.'});throw error;}finally{client.release();}
   }
   const legendsGameMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/legends\/game$/i);
   if(legendsGameMatch){
