@@ -1368,7 +1368,27 @@ $('#auth-close').onclick=()=>modalClose('auth-modal');$('#edit-close').onclick=(
 $('#forgot-password').onclick=async()=>{const email=$('#auth-email').value.trim();if(!email){$('#auth-message').textContent='Inserisci prima la tua email.';return;}try{const result=await api('/api/account/password-reset',methodBody('POST',{email}));$('#auth-message').textContent=result.message;}catch(e){$('#auth-message').textContent=e.message;}};
 $('#reset-form').onsubmit=async e=>{e.preventDefault();const token=new URLSearchParams(location.search).get('reset'),status=$('#reset-message');try{const result=await api('/api/account/password-reset/confirm',methodBody('POST',{token,newPassword:$('#reset-password').value}));status.textContent=result.message;history.replaceState({},'',location.pathname);setTimeout(()=>{modalClose('reset-modal');openAuth();},800);}catch(err){status.textContent=err.message;status.classList.add('error');}};
 $('#login-tab').onclick=()=>authTab('login');$('#register-tab').onclick=()=>authTab('register');$('#create-league').onclick=()=>{if(!currentUser){openAuth();return;}const name=prompt('Nome della lega');if(name)createLeague(name,prompt('Stagione (es. 2026/27)','2026/27'));};
-$('#auth-form').onsubmit=async e=>{e.preventDefault();const body={email:$('#auth-email').value,password:$('#auth-password').value};if(authMode==='register')body.displayName=$('#auth-name').value;$('#auth-message').textContent='Attendi…';try{await api('/api/'+(authMode==='register'?'register':'login'),methodBody('POST',body));modalClose('auth-modal');await session();await handleInvite();}catch(err){$('#auth-message').textContent=err.message;}};
+$('#auth-form').onsubmit=async e=>{
+ e.preventDefault();
+ const registering=authMode==='register',body={email:$('#auth-email').value,password:$('#auth-password').value};
+ if(registering)body.displayName=$('#auth-name').value;
+ const status=$('#auth-message'),button=$('#auth-submit');
+ button.disabled=true;status.textContent=registering?'Creo il tuo account…':'Accesso in corso…';status.classList.remove('error');
+ try{
+  const result=await api('/api/'+(registering?'register':'login'),methodBody('POST',body));
+  modalClose('auth-modal');
+  await session();await handleInvite();
+  if(registering){
+   const message=result.emailVerified
+    ?'Account creato e indirizzo email già verificato.'
+    :result.verificationSent
+      ?'Account creato. Ti abbiamo inviato un’email: apri il messaggio e conferma l’indirizzo. Puoi usare le funzioni gratuite; la verifica serve per Premium.'
+      :'Account creato. Non è stato possibile inviare l’email di verifica. Apri Impostazioni → Verifica email e riprova quando il servizio email è disponibile.';
+   alert(message);
+  }
+ }catch(err){status.textContent=err.message;status.classList.add('error');}
+ finally{button.disabled=false;}
+};
 $('#league-select').onchange=async e=>{selectedLeague=e.target.value;try{const d=await api('/api/leagues');leagueInfo=d.leagues.find(l=>l.id===selectedLeague);currentRole=leagueInfo?.role||'member';await loadTeams();await showPage('dashboard');}catch(err){alert(err.message);}};
 document.addEventListener('click',e=>{const cta=e.target.closest('[data-account-cta]');if(cta){$('#account-btn').click();return;}const b=e.target.closest('[data-edit-player],[data-delete-player]');if(!b)return;});
 $('#files').addEventListener('change',async e=>{
