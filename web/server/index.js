@@ -2233,9 +2233,18 @@ async function route(req, res) {
         await client.query('BEGIN');
         await client.query("INSERT INTO fantahub.legends_world_clubs(user_id,club_name) VALUES($1,$2) ON CONFLICT(user_id) DO NOTHING",[user.id,'Nuovo Club']);
         const action=String(body.action||'');
-        if(action==='match'||action==='summer_tournament'){
+        if(['match','cup','youth_cup','supercup','summer_tournament'].includes(action)){
           const state=await client.query('SELECT division,season FROM fantahub.legends_world_clubs WHERE user_id=$1',[user.id]);
-          if(state.rowCount)await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[(action==='match'?'legends-world-match:':'legends-summer-tournament:')+state.rows[0].division+':'+state.rows[0].season]);
+          if(state.rowCount){
+            const lockPrefix={
+              match:'legends-world-match:',
+              cup:'legends-cup:',
+              youth_cup:'legends-youth-cup:',
+              supercup:'legends-supercup:',
+              summer_tournament:'legends-summer-tournament:'
+            }[action];
+            await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[lockPrefix+state.rows[0].division+':'+state.rows[0].season]);
+          }
         }
         const q=await client.query('SELECT * FROM fantahub.legends_world_clubs WHERE user_id=$1 FOR UPDATE',[user.id]),p=q.rows[0];
         const rep=Number(p.reputation);
