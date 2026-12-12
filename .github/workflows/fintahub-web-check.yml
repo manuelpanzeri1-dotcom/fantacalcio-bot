@@ -51,6 +51,12 @@ jobs:
       - name: PostgreSQL integration tests
         env:
           FANTAHUB_TEST_DATABASE_URL: postgres://postgres:postgres@127.0.0.1:5432/fantahub_test
+          FANTAHUB_LEGAL_PUBLISHED: "true"
+          FANTAHUB_LEGAL_NAME: Test Titolare
+          FANTAHUB_LEGAL_ADDRESS: Test Address
+          FANTAHUB_PRIVACY_EMAIL: privacy@example.test
+          FANTAHUB_TERMS_URL: https://example.test/terms
+          FANTAHUB_PRIVACY_URL: https://example.test/privacy
         run: node web/server/integration.test.mjs
       - name: Verify PostgreSQL backup and restore
         env:
