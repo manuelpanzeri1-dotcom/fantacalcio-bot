@@ -9,6 +9,8 @@ Fonti ufficiali:
 - [Neon: piano Free e limiti aggiornati](https://neon.com/blog/neon-free-plan-1-gb-per-project)
 - [Neon FAQ: scale-to-zero e limiti Free](https://neon.com/faqs)
 
+Il piano web gratuito Render non offre cron job o worker separati e può spegnersi tra una richiesta e l'altra. Un timer Node interno non garantisce quindi l'avanzamento delle giornate quando il servizio è addormentato. Per una vera simulazione automatica a orari prestabiliti servirà un scheduler esterno affidabile e autenticato; non è configurato in questa versione.
+
 ## Database consigliato per la fase iniziale
 
 Neon Free è una scelta compatibile con il driver PostgreSQL già usato da FantaHub:
