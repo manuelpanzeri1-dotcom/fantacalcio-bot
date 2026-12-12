@@ -61,8 +61,8 @@ jobs:
             createdb --maintenance-db="$SOURCE_DATABASE_URL" fantahub_restore_test
             TARGET_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/fantahub_restore_test
             pg_restore --dbname="$TARGET_DATABASE_URL" --no-owner --no-acl --exit-on-error /backup/fantahub-backup.dump
-            SOURCE_COUNTS=$(psql "$SOURCE_DATABASE_URL" -Atc "SELECT (SELECT count(*) FROM fantahub.users)||':'||(SELECT count(*) FROM fantahub.leagues)||':'||(SELECT count(*) FROM fantahub.legends_world_clubs)||':'||(SELECT count(*) FROM fantahub.legends_world_players)||':'||(SELECT count(*) FROM fantahub.legends_world_matches)")
-            TARGET_COUNTS=$(psql "$TARGET_DATABASE_URL" -Atc "SELECT (SELECT count(*) FROM fantahub.users)||':'||(SELECT count(*) FROM fantahub.leagues)||':'||(SELECT count(*) FROM fantahub.legends_world_clubs)||':'||(SELECT count(*) FROM fantahub.legends_world_players)||':'||(SELECT count(*) FROM fantahub.legends_world_matches)")
+            SOURCE_COUNTS=$(psql "$SOURCE_DATABASE_URL" -Atc "SELECT (SELECT count(*) FROM fantahub.users)||chr(58)||(SELECT count(*) FROM fantahub.leagues)||chr(58)||(SELECT count(*) FROM fantahub.legends_world_clubs)||chr(58)||(SELECT count(*) FROM fantahub.legends_world_players)||chr(58)||(SELECT count(*) FROM fantahub.legends_world_matches)")
+            TARGET_COUNTS=$(psql "$TARGET_DATABASE_URL" -Atc "SELECT (SELECT count(*) FROM fantahub.users)||chr(58)||(SELECT count(*) FROM fantahub.leagues)||chr(58)||(SELECT count(*) FROM fantahub.legends_world_clubs)||chr(58)||(SELECT count(*) FROM fantahub.legends_world_players)||chr(58)||(SELECT count(*) FROM fantahub.legends_world_matches)")
             test "$SOURCE_COUNTS" = "$TARGET_COUNTS"
             echo "PostgreSQL backup and restore counts match: $SOURCE_COUNTS"
           '
