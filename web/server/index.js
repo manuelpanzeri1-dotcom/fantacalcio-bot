@@ -1085,7 +1085,7 @@ async function route(req, res) {
       const prior=await client.query('SELECT 1 FROM fantahub.premium_code_redemptions WHERE code_id=$1 AND user_id=$2',[item.id,user.id]);
       if(prior.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già utilizzato questo codice sul tuo account.'});}
       const sub=await client.query(`INSERT INTO fantahub.subscriptions(scope,user_id,plan_code,status,starts_at,ends_at,provider,provider_reference)
-        VALUES('user',$1,'complete_premium','active',now(),now()+($2::text||' months')::interval,'promo_code',$3) RETURNING id,ends_at`,[user.id,item.duration_months,item.id]);
+        VALUES('user',$1,'individual_premium','active',now(),now()+($2::text||' months')::interval,'promo_code',$3) RETURNING id,ends_at`,[user.id,item.duration_months,item.id]);
       await client.query('INSERT INTO fantahub.premium_code_redemptions(code_id,user_id,subscription_id,granted_until) VALUES($1,$2,$3,$4)',[item.id,user.id,sub.rows[0].id,sub.rows[0].ends_at]);
       await client.query('UPDATE fantahub.premium_codes SET uses_count=uses_count+1 WHERE id=$1',[item.id]);
       await client.query('COMMIT');
