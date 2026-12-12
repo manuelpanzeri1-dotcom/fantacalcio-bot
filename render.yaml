@@ -5,7 +5,7 @@ services:
     plan: free
     buildCommand: npm ci
     startCommand: node web/server/index.js
-    healthCheckPath: /api/health
+    healthCheckPath: /api/health/ready
     envVars:
       - key: NODE_ENV
         value: production
