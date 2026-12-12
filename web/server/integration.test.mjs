@@ -124,6 +124,7 @@ try{
   assert.ok(pageHtml.includes('Listone calciatori (CSV standard)')&&pageHtml.includes('readImportWorkbook')&&pageHtml.includes('csvDelimiter'),'Frontend must import standard CSV listone files with delimiter detection');
   assert.ok(pageHtml.includes('data-page=\"listone\"')&&pageHtml.includes('player-catalog'),'Frontend must expose the seasonal player catalog page');
   assert.ok(pageHtml.includes('data-page=\"formation\"')&&pageHtml.includes('loadRecommendedLineupPage'),'Frontend must expose named-player lineup builder');
+  assert.ok(pageHtml.includes('function dataProvenance(status)')&&pageHtml.includes('Nessuna importazione registrata')&&pageHtml.includes('/data-status'),'The frontend must display the real import source and timestamp without implying automatic Leghe sync');
   assert.ok(pageHtml.includes('data-page=\"opponent\"')&&pageHtml.includes('loadOpponentStudyPage'),'Frontend must expose opponent scouting');
   assert.ok(pageHtml.includes('XI TITOLARE · NOMI ESATTI')&&pageHtml.includes('Undici selezionati per valore'),'Lineup page must show an explicit list of the exact starters');
   assert.ok(pageHtml.includes('lm-roster-grid')&&pageHtml.includes('lm-market-grid')&&pageHtml.includes('data-lm-buy'),'Legends must expose its own virtual squad and transfer market');
@@ -606,6 +607,12 @@ try{
   assert.ok(managerLeaderboard.leaderboard.some(x=>x.user_id===account.user.id),'Manager ranking must persist across sessions');
   assert.equal(imported.atomic,true);
   assert.equal(imported.totalSaved,12);
+  const dataStatus=await ok('/api/leagues/'+league.id+'/data-status');
+  assert.equal(dataStatus.source,'user-file-import','The dashboard must identify imports as user-supplied files, not automatic Leghe sync');
+  assert.equal(Number(dataStatus.totalRows),12,'The provenance endpoint must count all saved import rows');
+  assert.equal(Number(dataStatus.totalImports),5,'The provenance endpoint must record each imported data category');
+  assert.deepEqual(new Set(dataStatus.byKind.map(item=>item.kind)),new Set(['rosters','standings','calendar','results','listone']),'The provenance endpoint must identify each imported category');
+  assert.ok(dataStatus.latestImportAt,'The provenance endpoint must expose the latest successful import time');
   assert.ok(pageHtml.includes("knownRoleOverrides={skorupski:'P',terracciano:'P',fazzini:'C',alajbegovic:'C'"),'Fantafulcho Classic known roles must override missing or wrong source role labels');
   assert.ok(pageHtml.includes('function organizePageSections(){')&&!pageHtml.includes('fh-page-tabs'),'Page content must remain in a natural flow without invented section tabs');
   assert.ok(!pageHtml.includes("'Sezione '+(index+1)")&&!pageHtml.includes('01 / OVERVIEW'),'The interface must not invent numbered section labels');
