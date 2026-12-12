@@ -2131,7 +2131,7 @@ async function route(req, res) {
           const allManagersFinished=Number(seasonCompletion.rows[0]?.total||0)>0&&
             Number(seasonCompletion.rows[0]?.total)===Number(seasonCompletion.rows[0]?.finalized);
           superCup={season:Number(previousSeason.season),division:previousSeason.division_before,
-            leagueChampion:league,cupChampion:cup,result,seasonComplete:allManagersFinished,
+            leagueChampion:allManagersFinished?league:null,cupChampion:cup,result,seasonComplete:allManagersFinished,
             available:allManagersFinished&&!!league&&!!cup&&cup.status==='completed'&&!result};
         }
         const youthCupResult=await pool.query("SELECT cp.id,cp.season,cp.division,cp.current_round,cp.status,cp.champion_user_id,u.display_name AS champion_name,c.club_name AS champion_club FROM fantahub.legends_world_youth_cups cp LEFT JOIN fantahub.users u ON u.id=cp.champion_user_id LEFT JOIN fantahub.legends_world_clubs c ON c.user_id=cp.champion_user_id WHERE cp.season=$1 AND cp.division=$2",[p.season,p.division]);
