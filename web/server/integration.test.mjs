@@ -85,7 +85,13 @@ try{
   assert.equal(publicPage.headers.get('x-frame-options'),'DENY','The application must refuse third-party iframe embedding');
   assert.equal(publicPage.headers.get('x-content-type-options'),'nosniff','The application must set nosniff');
   assert.equal(publicPage.headers.get('referrer-policy'),'strict-origin-when-cross-origin','The application must apply a restrictive referrer policy');
-  assert.ok(publicPage.headers.get('content-security-policy')?.includes("frame-ancestors 'none'")&&publicPage.headers.get('content-security-policy')?.includes('https://cdn.jsdelivr.net'),'The application CSP must prevent framing and explicitly allow only the required XLSX script CDN');
+  const publicHtml=await publicPage.text();
+  const csp=publicPage.headers.get('content-security-policy')||'';
+  const nonceMatch=csp.match(/'nonce-([^']+)'/);
+  assert.ok(csp.includes("frame-ancestors 'none'")&&csp.includes('https://cdn.jsdelivr.net'),'The application CSP must prevent framing and explicitly allow only the required XLSX script CDN');
+  assert.ok(nonceMatch&&!csp.includes("script-src 'self' 'unsafe-inline'"),'Inline application scripts must be authorized with a per-response nonce instead of unsafe-inline');
+  assert.ok(publicHtml.includes('nonce="'+nonceMatch[1]+'"'),'The served HTML must carry the exact nonce used in its CSP');
+  assert.ok(!/\\son[a-z]+=["']/i.test(publicHtml),'The application must not rely on inline HTML event handlers');
   const secureApi=await fetch(origin+'/api/me');
   assert.equal(secureApi.headers.get('x-frame-options'),'DENY','API responses must share the security headers');
   const fixtureHomeMigration=await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='legends_world_fixtures' AND column_name='is_home'");
