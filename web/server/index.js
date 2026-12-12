@@ -647,6 +647,7 @@ function safeEmailHtml(value){return String(value).replace(/[&<>"']/g,c=>({'&':'
 const appOrigin = () => String(APP_ORIGIN || process.env.RENDER_EXTERNAL_URL || ('https://' + (process.env.RENDER_EXTERNAL_HOSTNAME || 'localhost'))).replace(/\/+$/,'');
 const stripeSecret = () => process.env.STRIPE_SECRET_KEY || '';
 const stripeWebhookSecret = () => process.env.STRIPE_WEBHOOK_SECRET || '';
+const billingConfigured = () => !freeLaunchOpen() && !!stripeSecret() && !!stripeWebhookSecret() && !!process.env.FANTAHUB_LEGAL_NAME && !!process.env.FANTAHUB_PRIVACY_EMAIL && !!process.env.FANTAHUB_LEGAL_ADDRESS && !!process.env.FANTAHUB_TERMS_URL && !!process.env.FANTAHUB_PRIVACY_URL;
 const stripePrices = () => ({
   individual: Number(process.env.FANTAHUB_INDIVIDUAL_PRICE_CENTS || 299),
   league: Number(process.env.FANTAHUB_LEAGUE_PRICE_CENTS || 599),
@@ -764,10 +765,17 @@ async function route(req, res) {
       return send(res,200,{received:true,duplicate:!inserted.rowCount});
     }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
   }
-  if (req.method === 'GET' && url.pathname === '/api/health') {
+  if (req.method === 'GET' && (url.pathname === '/api/health' || url.pathname === '/api/health/ready')) {
     if(!pool)return send(res,503,{ok:false,service:'fantahub-api',database:'not_configured'});
-    try{await pool.query('SELECT 1');return send(res,200,{ok:true,service:'fantahub-api',database:'connected'});}
-    catch{return send(res,503,{ok:false,service:'fantahub-api',database:'unavailable'});}
+    try{
+      await pool.query('SELECT 1');
+      if(url.pathname==='/api/health/ready'){
+        const schema=await pool.query("SELECT to_regclass('fantahub.users') IS NOT NULL AS ready");
+        if(!schema.rows[0]?.ready)return send(res,503,{ok:false,service:'fantahub-api',database:'connected',schema:'not_ready'});
+        return send(res,200,{ok:true,service:'fantahub-api',database:'connected',schema:'ready',emailConfigured:emailReady(),aiConfigured:!!process.env.OPENAI_API_KEY,billingEnabled:billingConfigured(),launchMode:freeLaunchOpen(),publicOriginConfigured:!!APP_ORIGIN});
+      }
+      return send(res,200,{ok:true,service:'fantahub-api',database:'connected'});
+    }catch{return send(res,503,{ok:false,service:'fantahub-api',database:'unavailable'});}
   }
   if (!pool) return send(res, 503, { error: 'Database non configurato. Imposta FANTAHUB_DATABASE_URL.' });
   // Endpoint pubblico di anteprima: non espone rose, email o dati dei partecipanti.
@@ -959,7 +967,7 @@ async function route(req, res) {
       WHERE (scope='user' AND user_id=$1) OR (scope='league' AND league_id=$2) ORDER BY created_at DESC LIMIT 10`,[user.id,leagueId||null]);
     const customer=await pool.query(`SELECT s.provider_customer_id FROM fantahub.subscriptions s LEFT JOIN fantahub.leagues l ON l.id=s.league_id WHERE s.provider='stripe'
       AND ((s.scope='user' AND s.user_id=$1) OR (s.scope='league' AND s.league_id=$2 AND l.owner_id=$1)) AND s.provider_customer_id IS NOT NULL ORDER BY s.created_at DESC LIMIT 1`,[user.id,leagueId||null]);
-    const prices=stripePrices(),participantCount=leagueId?Number((await pool.query('SELECT count(*)::int AS count FROM fantahub.league_members WHERE league_id=$1',[leagueId])).rows[0]?.count||0):0;return send(res,200,{...access,promoAdmin:promoAdmin(user),freeLaunchOpen:freeLaunchOpen(),subscriptions:subs.rows,participantCount,portalAvailable:!!customer.rowCount,billingConfigured:!freeLaunchOpen()&&!!stripeSecret()&&!!stripeWebhookSecret()&&!!process.env.FANTAHUB_LEGAL_NAME&&!!process.env.FANTAHUB_PRIVACY_EMAIL&&!!process.env.FANTAHUB_LEGAL_ADDRESS&&!!process.env.FANTAHUB_TERMS_URL&&!!process.env.FANTAHUB_PRIVACY_URL,aiConfigured:!!process.env.OPENAI_API_KEY,prices:{individual:prices.individual,league:prices.league,completePerParticipant:prices.completePerParticipant,completeTotalCents:participantCount*prices.completePerParticipant},legal:{termsUrl:process.env.FANTAHUB_TERMS_URL||'',privacyUrl:process.env.FANTAHUB_PRIVACY_URL||''}});
+    const prices=stripePrices(),participantCount=leagueId?Number((await pool.query('SELECT count(*)::int AS count FROM fantahub.league_members WHERE league_id=$1',[leagueId])).rows[0]?.count||0):0;return send(res,200,{...access,promoAdmin:promoAdmin(user),freeLaunchOpen:freeLaunchOpen(),subscriptions:subs.rows,participantCount,portalAvailable:!!customer.rowCount,billingConfigured:billingConfigured(),aiConfigured:!!process.env.OPENAI_API_KEY,prices:{individual:prices.individual,league:prices.league,completePerParticipant:prices.completePerParticipant,completeTotalCents:participantCount*prices.completePerParticipant},legal:{termsUrl:process.env.FANTAHUB_TERMS_URL||'',privacyUrl:process.env.FANTAHUB_PRIVACY_URL||''}});
   }
   if(req.method==='POST'&&url.pathname==='/api/billing/checkout'){
     if(freeLaunchOpen())return send(res,403,{error:'Durante il lancio non ci sono pagamenti: tutte le funzioni sono gratuite per gli account registrati nel periodo promozionale.'});
