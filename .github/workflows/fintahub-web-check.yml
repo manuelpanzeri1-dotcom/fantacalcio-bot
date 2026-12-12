@@ -48,7 +48,7 @@ jobs:
         run: node web/scripts/check-frontend.mjs
       - name: Install Playwright Chromium
         run: |
-          npm install --no-save playwright@1.55.0
+          npm install --no-save playwright@1.65.2
           npx playwright install --with-deps chromium
       - name: FantaHub browser smoke
         run: node web/scripts/browser-smoke.mjs
