@@ -2,6 +2,11 @@
 
 Questa checklist è il passaggio finale di configurazione. Il codice non contiene segreti e non deve contenerli.
 
+## Database persistente
+- Non collegare i dati reali a Render Free Postgres: scade dopo 30 giorni e non offre backup. Seguire [DATABASE-HOSTING.md](./DATABASE-HOSTING.md) e usare un PostgreSQL persistente esterno, per esempio Neon Free nella fase iniziale.
+- Verificare il provider e il piano effettivi dietro `FANTAHUB_DATABASE_URL`. La stringa non va condivisa in chat o committata.
+- Preview e produzione devono usare database/branch separati; eseguire backup e prova di restore prima di migrazioni importanti.
+
 ## Promozione di lancio
 - Impostare `FANTAHUB_FREE_LAUNCH=true` su Render per aprire la promozione.
 - Impostare `FANTAHUB_ADMIN_EMAILS` con l'email esatta dell'account che gestirà i codici regalo Premium. Separare più indirizzi con virgole.
