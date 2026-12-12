@@ -410,9 +410,17 @@ try{
   assert.ok(sharedManagerMatch.detail.includes('avversario manageriale'),'The successful concurrent action must resolve the scheduled manager opponent');
   cookie=ownerCookie;
   const ownerSharedWorld=await ok('/api/legends/world');
-  assert.ok(ownerSharedWorld.matches.some(match=>match.match_type==='league'&&match.opponent_user_id===outsider.id),'The active manager must store the other manager as their scheduled opponent');
+  const ownerLeagueResult=ownerSharedWorld.matches.find(match=>match.match_type==='league'&&match.opponent_user_id===outsider.id);
+  assert.ok(ownerLeagueResult,'The active manager must store the other manager as their scheduled opponent');
+  assert.equal(ownerLeagueResult.is_home,false,'The return-leg result must mark the current manager as away');
   cookie=outsiderCookie;
   const outsiderAfterChallenge=await ok('/api/legends/world');
+  const outsiderLeagueResult=outsiderAfterChallenge.matches.find(match=>match.match_type==='league'&&match.opponent_user_id===account.user.id);
+  assert.ok(outsiderLeagueResult,'The offline manager must also store the automatically simulated shared fixture');
+  assert.equal(outsiderLeagueResult.is_home,true,'The opposing manager must record the same return-leg fixture as a home match');
+  assert.equal(Number(ownerLeagueResult.home_score),Number(outsiderLeagueResult.home_score),'Both managers must see the identical home score');
+  assert.equal(Number(ownerLeagueResult.away_score),Number(outsiderLeagueResult.away_score),'Both managers must see the identical away score');
+  assert.ok(pageHtml.includes("x.is_home?'In casa':'In trasferta'"),'The Legends match history must label the manager home or away status');
   assert.ok(outsiderAfterChallenge.matches.some(match=>match.opponent_name==='Nebula United'),'The receiving club must store the direct challenge result');
   assert.ok(outsiderAfterChallenge.matches.some(match=>match.match_type==='league'&&match.opponent_user_id===account.user.id),'The offline manager must also store the automatically simulated shared fixture');
   cookie=ownerCookie;
