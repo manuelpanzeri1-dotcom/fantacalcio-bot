@@ -51,15 +51,15 @@ const ordinary = parseImportWorkbook(workbook, "rosters", "Lega di prova");
 const fantafulcho = parseImportWorkbook(workbook, "rosters", "Fantafulcho");
 globalThis.__parserResult = {
   ordinaryFazziniRole: ordinary.rows.find(row => row.player === "Fazzini")?.role,
-  ordinaryTheateTeams: ordinary.rows.filter(row => row.player === "Theate").map(row => row.team).sort(),
+  ordinaryTheateTeams: ordinary.rows.filter(row => row.player === "Theate").map(row => row.team).sort().join("|"),
   fantafulchoFazziniRole: fantafulcho.rows.find(row => row.player === "Fazzini")?.role,
-  fantafulchoTheate: fantafulcho.rows.filter(row => row.player === "Theate").map(row => ({ team: row.team, role: row.role }))
+  fantafulchoTheate: fantafulcho.rows.filter(row => row.player === "Theate").map(row => row.team + ":" + row.role).join("|")
 };
 `;
 new vm.Script(parserSource + parserChecks, { filename: "web/import-parser-tests.js" }).runInContext(parserContext);
 assert.equal(parserContext.__parserResult.ordinaryFazziniRole, "P", "Other leagues must keep the imported official role");
-assert.deepEqual(parserContext.__parserResult.ordinaryTheateTeams, ["Super Barciolona", "Team Z"], "Other leagues must not receive Fantafulcho-specific roster ownership corrections");
+assert.equal(parserContext.__parserResult.ordinaryTheateTeams, "Super Barciolona|Team Z", "Other leagues must not receive Fantafulcho-specific roster ownership corrections");
 assert.equal(parserContext.__parserResult.fantafulchoFazziniRole, "C", "Fantafulcho's confirmed role correction must still apply in that league");
-assert.deepEqual(parserContext.__parserResult.fantafulchoTheate, [{ team: "Super Barciolona", role: "D" }], "Fantafulcho's confirmed roster correction must remain scoped to that league");
+assert.equal(parserContext.__parserResult.fantafulchoTheate, "Super Barciolona:D", "Fantafulcho's confirmed roster correction must remain scoped to that league");
 console.log("Import parser league-isolation checks passed.");
 
