@@ -519,9 +519,9 @@ try{
     await ok('/api/legends/world');
     snapshotManagers.push({id:manager.id,cookie:managerCookie,name:'Season Snapshot '+index});
   }
-  await db.query("UPDATE fantahub.legends_world_clubs SET division='Bronze',season=1 WHERE user_id=ANY($1::uuid[])",[snapshotManagers.map(manager=>manager.id)]);
+  await db.query("UPDATE fantahub.legends_world_clubs SET division='SnapshotTest',season=1 WHERE user_id=ANY($1::uuid[])",[snapshotManagers.map(manager=>manager.id)]);
   await db.query("UPDATE fantahub.legends_world_clubs SET division='Silver',season=2 WHERE user_id=$1",[snapshotManagers[0].id]);
-  await db.query("INSERT INTO fantahub.legends_world_season_summaries(user_id,season,division_before,division_after,points,wins,draws,losses,reward_coins) VALUES($1,1,'Bronze','Silver',108,36,0,0,480)",[snapshotManagers[0].id]);
+  await db.query("INSERT INTO fantahub.legends_world_season_summaries(user_id,season,division_before,division_after,points,wins,draws,losses,reward_coins) VALUES($1,1,'SnapshotTest','Silver',108,36,0,0,480)",[snapshotManagers[0].id]);
   await db.query("INSERT INTO fantahub.legends_world_matches(user_id,season,match_type,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) SELECT $1,1,'league',day,'Snapshot Rival',80,40,3,0,'W',0,0 FROM generate_series(1,36) AS day",[snapshotManagers[0].id]);
   await db.query("INSERT INTO fantahub.legends_world_matches(user_id,season,match_type,matchday,opponent_name,own_power,opponent_power,home_score,away_score,outcome,coins_delta,reputation_delta) SELECT $1,1,'league',day,'Snapshot Rival',80,40,3,0,'W',0,0 FROM generate_series(1,35) AS day",[snapshotManagers[1].id]);
   await db.query('DELETE FROM fantahub.legends_world_fixtures WHERE user_id=ANY($1::uuid[])',[snapshotManagers.map(manager=>manager.id)]);
@@ -530,8 +530,8 @@ try{
       COALESCE(sum(CASE WHEN m.outcome='W' THEN 3 WHEN m.outcome='D' THEN 1 ELSE 0 END),0)::int AS points
     FROM fantahub.legends_world_clubs c
     LEFT JOIN fantahub.legends_world_matches m ON m.user_id=c.user_id AND m.season=1 AND m.match_type='league'
-    WHERE (c.division='Bronze' AND c.season=1)
-       OR EXISTS(SELECT 1 FROM fantahub.legends_world_season_summaries ss WHERE ss.user_id=c.user_id AND ss.season=1 AND ss.division_before='Bronze')
+    WHERE (c.division='SnapshotTest' AND c.season=1)
+       OR EXISTS(SELECT 1 FROM fantahub.legends_world_season_summaries ss WHERE ss.user_id=c.user_id AND ss.season=1 AND ss.division_before='SnapshotTest')
     GROUP BY c.user_id,c.division,c.season
     ORDER BY points DESC,c.user_id ASC`);
   assert.equal(snapshotBefore.rowCount,4,'The shared historical table must include three active clubs and the already-promoted historical club');
@@ -541,8 +541,8 @@ try{
   const snapshotFinalMatch=await ok('/api/legends/world',{method:'POST',body:{action:'match',tactic:'balanced'}});
   assert.ok(snapshotFinalMatch.detail.includes('Stagione completata'),'The second manager must be able to finalize while another manager has already advanced');
   const snapshotFinalState=await ok('/api/legends/world');
-  assert.equal(snapshotFinalState.profile.division,'Bronze','A previously promoted 36-win club must remain in the historical table and prevent the second-place club from taking the promotion slot');
-  assert.equal(snapshotFinalState.seasonHistory[0].division_after,'Bronze','The persisted season summary must preserve the stable shared-table placement');
+  assert.equal(snapshotFinalState.profile.division,'SnapshotTest','A previously promoted 36-win club must remain in the historical table and prevent the second-place club from taking the promotion slot');
+  assert.equal(snapshotFinalState.seasonHistory[0].division_after,'SnapshotTest','The persisted season summary must preserve the stable shared-table placement');
   await db.query('DELETE FROM fantahub.users WHERE id=ANY($1::uuid[])',[snapshotManagers.map(manager=>manager.id)]);
   cookie=ownerCookie;
 
