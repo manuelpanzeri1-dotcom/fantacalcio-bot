@@ -772,7 +772,7 @@ try{
   assert.equal(Number(dataStatus.totalImports),6,'The provenance endpoint must record each successful import operation');
   assert.deepEqual(dataStatus.byKind.map(item=>item.kind).sort(),['calendar','listone','results','rosters','standings'],'The provenance endpoint must identify each imported category');
   assert.ok(dataStatus.latestImportAt,'The provenance endpoint must expose the latest successful import time');
-  assert.ok(pageHtml.includes("knownRoleOverrides={skorupski:'P',terracciano:'P',fazzini:'C',alajbegovic:'C'"),'Fantafulcho Classic known roles must override missing or wrong source role labels');
+  assert.ok(pageHtml.includes("const isFantafulcho=norm(leagueName)==='fantafulcho'")&&pageHtml.includes("parseImportWorkbook(wb,kind,leagueInfo?.name||'')")&&pageHtml.includes('confirmedRosterOwners=isFantafulcho?'),'Fantafulcho Classic corrections must be scoped to imports for that exact league');
   assert.ok(pageHtml.includes('function organizePageSections(){')&&!pageHtml.includes('fh-page-tabs'),'Page content must remain in a natural flow without invented section tabs');
   assert.ok(!pageHtml.includes("'Sezione '+(index+1)")&&!pageHtml.includes('01 / OVERVIEW'),'The interface must not invent numbered section labels');
 
