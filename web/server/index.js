@@ -337,6 +337,34 @@ async function ensureLegendsTables(){
     played_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE(cup_id,round,match_no)
   )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_youth_cups(
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    season integer NOT NULL,
+    division text NOT NULL,
+    current_round integer NOT NULL DEFAULT 1 CHECK(current_round BETWEEN 1 AND 8),
+    status text NOT NULL DEFAULT 'active' CHECK(status IN ('active','completed')),
+    champion_user_id uuid REFERENCES fantahub.users(id) ON DELETE SET NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE(season,division)
+  )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_youth_cup_matches(
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    cup_id uuid NOT NULL REFERENCES fantahub.legends_world_youth_cups(id) ON DELETE CASCADE,
+    round integer NOT NULL CHECK(round BETWEEN 1 AND 8),
+    match_no integer NOT NULL,
+    home_user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    away_user_id uuid REFERENCES fantahub.users(id) ON DELETE SET NULL,
+    home_name text NOT NULL,
+    away_name text NOT NULL,
+    home_power integer NOT NULL,
+    away_power integer,
+    home_score integer,
+    away_score integer,
+    winner_user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    played_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE(cup_id,round,match_no)
+  )`);
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_challenges(
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     challenger_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
@@ -1962,6 +1990,8 @@ async function route(req, res) {
         const p=profile.rows[0];
         const cupResult=await pool.query("SELECT cp.id,cp.season,cp.division,cp.current_round,cp.status,cp.champion_user_id,u.display_name AS champion_name,c.club_name AS champion_club FROM fantahub.legends_world_cups cp LEFT JOIN fantahub.users u ON u.id=cp.champion_user_id LEFT JOIN fantahub.legends_world_clubs c ON c.user_id=cp.champion_user_id WHERE cp.season=$1 AND cp.division=$2",[p.season,p.division]);
         const cupMatches= cupResult.rowCount ? await pool.query("SELECT round,match_no,home_name,away_name,home_score,away_score,winner_user_id,played_at FROM fantahub.legends_world_cup_matches WHERE cup_id=$1 ORDER BY round DESC,match_no",[cupResult.rows[0].id]) : {rows:[]};
+        const youthCupResult=await pool.query("SELECT cp.id,cp.season,cp.division,cp.current_round,cp.status,cp.champion_user_id,u.display_name AS champion_name,c.club_name AS champion_club FROM fantahub.legends_world_youth_cups cp LEFT JOIN fantahub.users u ON u.id=cp.champion_user_id LEFT JOIN fantahub.legends_world_clubs c ON c.user_id=cp.champion_user_id WHERE cp.season=$1 AND cp.division=$2",[p.season,p.division]);
+        const youthCupMatches=youthCupResult.rowCount?await pool.query("SELECT round,match_no,home_name,away_name,home_score,away_score,winner_user_id,played_at FROM fantahub.legends_world_youth_cup_matches WHERE cup_id=$1 ORDER BY round DESC,match_no",[youthCupResult.rows[0].id]):{rows:[]};
         const divisionClubs=await pool.query(`SELECT c.user_id,c.club_name,c.stadium_level,c.training_level,
           COALESCE(round(avg(pl.overall*pl.fitness/100.0)),55)::int AS average_power,
           COALESCE((SELECT st.level FROM fantahub.legends_world_staff st WHERE st.user_id=c.user_id AND st.staff_role='coach'),0)::int AS coach_level
@@ -2023,7 +2053,7 @@ async function route(req, res) {
         const youthAvailable=await pool.query("SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND age<=21 AND overall<potential AND injury_days=0",[user.id]);
         const academyPotential=await pool.query("SELECT count(*)::int AS n FROM fantahub.legends_world_players WHERE owner_user_id IS NULL AND age<=21 AND potential-overall>=10");
         const injuredCount=squad.filter(x=>Number(x.injury_days)>0).length;
-        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,divisionTable:divisionTable.rows,staff:staff.rows,seasonHistory:seasonHistory.rows,fixtures:fixtures.rows,nextFixture:fixtures.rows.find(fixture=>!fixture.played)||null,counts,power,injuredCount,academyAvailable:Number(academyPotential.rows[0].n)>0,academyDoneToday:!!academyDoneToday.rowCount,youthDoneToday:!!youthDoneToday.rowCount,youthAvailable:Number(youthAvailable.rows[0].n)>0,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,challenges:{incoming:incomingChallenges.rows,sent:sentChallenges.rows},cup:cupResult.rows[0]||null,cupMatches:cupMatches.rows,universe:'fictional-independent',scoutReports:scoutReports.rows});
+        return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,divisionTable:divisionTable.rows,staff:staff.rows,seasonHistory:seasonHistory.rows,fixtures:fixtures.rows,nextFixture:fixtures.rows.find(fixture=>!fixture.played)||null,counts,power,injuredCount,academyAvailable:Number(academyPotential.rows[0].n)>0,academyDoneToday:!!academyDoneToday.rowCount,youthDoneToday:!!youthDoneToday.rowCount,youthAvailable:Number(youthAvailable.rows[0].n)>0,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,challenges:{incoming:incomingChallenges.rows,sent:sentChallenges.rows},cup:cupResult.rows[0]||null,cupMatches:cupMatches.rows,youthCup:youthCupResult.rows[0]||null,youthCupMatches:youthCupMatches.rows,universe:'fictional-independent',scoutReports:scoutReports.rows});
       }
       if(req.method==='POST'){
         await client.query('BEGIN');
@@ -2108,6 +2138,82 @@ async function route(req, res) {
           }else if(!detail){
             detail='Coppa Legends: turno '+round+' completato.';
             actionCode='cup_'+cup.id+'_round_'+round;
+          }
+        }else if(action==='youth_cup'){
+          await client.query("INSERT INTO fantahub.legends_world_youth_cups(season,division) VALUES($1,$2) ON CONFLICT(season,division) DO NOTHING",[p.season,p.division]);
+          const cupResult=await client.query("SELECT * FROM fantahub.legends_world_youth_cups WHERE season=$1 AND division=$2 FOR UPDATE",[p.season,p.division]);
+          const cup=cupResult.rows[0];
+          if(cup.status==='completed'){await client.query('ROLLBACK');return send(res,409,{error:'La Coppa Primavera di questa stagione è già terminata.'});}
+          let round=Number(cup.current_round),participants=[],existing=await client.query('SELECT * FROM fantahub.legends_world_youth_cup_matches WHERE cup_id=$1 AND round=$2 ORDER BY match_no',[cup.id,round]);
+          if(existing.rowCount){
+            participants=existing.rows.map(match=>match.winner_user_id);
+            if(participants.length===1){
+              await client.query("UPDATE fantahub.legends_world_youth_cups SET status='completed',champion_user_id=$2,updated_at=now() WHERE id=$1",[cup.id,participants[0]]);
+              const champion=await client.query('SELECT club_name FROM fantahub.legends_world_clubs WHERE user_id=$1',[participants[0]]);
+              detail='Coppa Primavera conquistata da '+(champion.rows[0]?.club_name||'un club')+'. Il torneo è concluso.';
+              actionCode='youth_cup_champion_'+cup.id;
+            }else{
+              round++;
+              await client.query('UPDATE fantahub.legends_world_youth_cups SET current_round=$2,updated_at=now() WHERE id=$1',[cup.id,round]);
+            }
+          }else{
+            const clubs=await client.query(\`SELECT c.user_id,c.club_name,c.reputation,c.academy_level,
+              COALESCE(round(avg(pl.overall*pl.fitness/100.0)),35)::int+round(c.academy_level*1.5)::int AS power
+              FROM fantahub.legends_world_clubs c
+              LEFT JOIN fantahub.legends_world_players pl ON pl.owner_user_id=c.user_id AND pl.age<=21 AND pl.injury_days=0
+              WHERE c.division=$1 AND c.season=$2
+              GROUP BY c.user_id,c.club_name,c.reputation,c.academy_level
+              ORDER BY power DESC,c.reputation DESC,c.user_id ASC\`,[p.division,p.season]);
+            if(clubs.rowCount<2){await client.query('ROLLBACK');return send(res,409,{error:'La Coppa Primavera richiede almeno due club nella tua divisione.'});}
+            participants=clubs.rows;
+          }
+          if(participants.length>1){
+            let entrants=[];
+            if(existing.rowCount){
+              const rows=await client.query(\`SELECT c.user_id,c.club_name,c.reputation,c.academy_level,
+                COALESCE(round(avg(pl.overall*pl.fitness/100.0)),35)::int+round(c.academy_level*1.5)::int AS power
+                FROM fantahub.legends_world_clubs c
+                LEFT JOIN fantahub.legends_world_players pl ON pl.owner_user_id=c.user_id AND pl.age<=21 AND pl.injury_days=0
+                WHERE c.user_id=ANY($1::uuid[])
+                GROUP BY c.user_id,c.club_name,c.reputation,c.academy_level
+                ORDER BY power DESC,c.reputation DESC,c.user_id ASC\`,[participants]);
+              entrants=rows.rows;
+            }else entrants=participants;
+            const pairs=[];
+            if(entrants.length%2===1){const bye=entrants.shift();pairs.push([bye,null]);}
+            while(entrants.length){pairs.push([entrants.shift(),entrants.pop()]);}
+            for(let index=0;index<pairs.length;index++){
+              const [home,away]=pairs[index];
+              if(!away){
+                await client.query(\`INSERT INTO fantahub.legends_world_youth_cup_matches(cup_id,round,match_no,home_user_id,home_name,away_name,home_power,winner_user_id)
+                  VALUES($1,$2,$3,$4,$5,'BYE',$6,$4)\`,[cup.id,round,index+1,home.user_id,home.club_name,home.power]);
+                continue;
+              }
+              const homePower=Number(home.power),awayPower=Number(away.power);
+              const homeScore=Math.max(0,Math.min(5,Math.round(1.2+(homePower-awayPower)/12+Math.random()*1.7)));
+              const awayScore=Math.max(0,Math.min(5,Math.round(1.2+(awayPower-homePower)/12+Math.random()*1.7)));
+              const winner=homeScore===awayScore?(Math.random()<0.5?home:away):(homeScore>awayScore?home:away);
+              await client.query(\`INSERT INTO fantahub.legends_world_youth_cup_matches(cup_id,round,match_no,home_user_id,away_user_id,home_name,away_name,home_power,away_power,home_score,away_score,winner_user_id)
+                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)\`,[cup.id,round,index+1,home.user_id,away.user_id,home.club_name,away.club_name,homePower,awayPower,homeScore,awayScore,winner.user_id]);
+              await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+60,updated_at=now() WHERE user_id=$1',[winner.user_id]);
+              await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+25,updated_at=now() WHERE user_id=$1',[winner.user_id===home.user_id?away.user_id:home.user_id]);
+            }
+            const winners=await client.query('SELECT winner_user_id FROM fantahub.legends_world_youth_cup_matches WHERE cup_id=$1 AND round=$2 ORDER BY match_no',[cup.id,round]);
+            if(winners.rowCount===1){
+              const championId=winners.rows[0].winner_user_id;
+              await client.query("UPDATE fantahub.legends_world_youth_cups SET status='completed',champion_user_id=$2,updated_at=now() WHERE id=$1",[cup.id,championId]);
+              await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+150,reputation=reputation+10,updated_at=now() WHERE user_id=$1',[championId]);
+              const champion=await client.query('SELECT club_name FROM fantahub.legends_world_clubs WHERE user_id=$1',[championId]);
+              detail='Coppa Primavera conquistata da '+(champion.rows[0]?.club_name||'un club')+'. Premio campione: 150 monete e 10 reputazione.';
+              actionCode='youth_cup_champion_'+cup.id;
+            }else{
+              await client.query('UPDATE fantahub.legends_world_youth_cups SET current_round=$2,updated_at=now() WHERE id=$1',[cup.id,round+1]);
+              detail='Coppa Primavera: turno '+round+' completato. '+winners.rowCount+' club qualificati. Il tabellone condiviso è pronto per il turno successivo.';
+              actionCode='youth_cup_'+cup.id+'_round_'+round;
+            }
+          }else if(!detail){
+            detail='Coppa Primavera: turno '+round+' completato.';
+            actionCode='youth_cup_'+cup.id+'_round_'+round;
           }
         }else if(action==='challenge'){
           const opponentId=String(body.opponentUserId||''),tactic=String(body.tactic||'balanced'),validTactics=['balanced','attack','defence','possession','counter'];
