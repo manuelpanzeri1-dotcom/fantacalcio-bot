@@ -17,3 +17,21 @@ services:
         value: "require"
       - key: FANTAHUB_DATABASE_URL
         sync: false
+      - key: FANTAHUB_APP_ORIGIN
+        sync: false
+      - key: FANTAHUB_ADMIN_EMAILS
+        sync: false
+      - key: FANTAHUB_AI_GLOBAL_DAILY_LIMIT
+        sync: false
+      - key: FANTAHUB_EMAIL_FROM
+        sync: false
+      - key: MAILJET_API_KEY
+        sync: false
+      - key: MAILJET_SECRET_KEY
+        sync: false
+      - key: MAILJET_FROM_EMAIL
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false
