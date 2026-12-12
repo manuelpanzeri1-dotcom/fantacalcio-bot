@@ -37,6 +37,7 @@ Configurare gli eventi:
 - Eseguire revisione di sicurezza e test di carico prima dell'apertura pubblica.
 
 ## Prezzi proposti
-I default nel codice sono €2,99/mese Individuale, €5,99/mese Lega e €1,49 per partecipante/mese Complete. Complete combina i due piani: tutti i membri ricevono Individual Premium anche nelle altre leghe, mentre gli strumenti condivisi restano attivi nella lega pagante. La quantità Stripe viene aggiornata al variare dei membri. Sono proposte iniziali da approvare, non un listino definitivo.
+- Pro resta disattivato finché `FANTAHUB_PRO_ENABLED=true`; attivarlo solo nella fase successiva al lancio Premium.
+I default nel codice sono €2,99/mese Individuale, €5,99/mese Lega e €1,49 per partecipante/mese Pro. Pro combina i due piani: tutti i membri ricevono Individual Premium anche nelle altre leghe, mentre gli strumenti condivisi restano attivi nella lega pagante. La quantità Stripe viene aggiornata al variare dei membri. Sono proposte iniziali da approvare, non un listino definitivo.
 
 - Testare creazione, riscatto, limite utilizzi, doppio riscatto e revoca dei codici regalo Premium.
