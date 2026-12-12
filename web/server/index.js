@@ -2366,10 +2366,19 @@ async function route(req, res) {
             WHERE c.user_id=ANY($2::uuid[]) GROUP BY c.user_id,c.club_name
             ORDER BY points DESC,goal_difference DESC,goals_for DESC,c.user_id ASC`,[tournamentId,participants.map(club=>club.user_id)]);
           const champion=table.rows[0],runnerUp=table.rows[1]||null;
-          await client.query("UPDATE fantahub.legends_world_summer_tournaments SET status='completed',champion_user_id=$2,updated_at=now() WHERE id=$1",[tournamentId,champion.user_id]);
+          await client.query("UPDATE fantahub.legends_world_summer_tournaments SET status='completed',current_round=$3,champion_user_id=$2,updated_at=now() WHERE id=$1",[tournamentId,champion.user_id,totalRounds]);
           await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+250,reputation=reputation+15,updated_at=now() WHERE user_id=$1',[champion.user_id]);
           if(runnerUp)await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+120,reputation=reputation+8,updated_at=now() WHERE user_id=$1',[runnerUp.user_id]);
-          await client.query("INSERT INTO fantahub.legends_world_actions(user_id,action_code,detail,coins_delta,reputation_delta) SELECT unnest($1::uuid[]),'summer_tournament',$2,0,0 ON CONFLICT(user_id,action_code,action_day) DO NOTHING",[participants.map(club=>club.user_id),'Torneo Estivo completato: '+champion.club_name+' campione della divisione '+p.division+'.']);
+          await client.query(`INSERT INTO fantahub.legends_world_actions(user_id,action_code,detail,coins_delta,reputation_delta)
+            SELECT x.user_id,'summer_tournament',
+              CASE WHEN x.user_id=$3::uuid THEN 'Torneo Estivo: '+$5::text+' campione della divisione '+$2::text+'. Premio +250 monete e +15 reputazione.'
+                WHEN $4::uuid IS NOT NULL AND x.user_id=$4::uuid THEN 'Torneo Estivo: secondo posto per '+$6::text+' nella divisione '+$2::text+'. Premio +120 monete e +8 reputazione.'
+                ELSE 'Torneo Estivo completato nella divisione '+$2::text+'.' END,
+              CASE WHEN x.user_id=$3::uuid THEN 250 WHEN $4::uuid IS NOT NULL AND x.user_id=$4::uuid THEN 120 ELSE 0 END,
+              CASE WHEN x.user_id=$3::uuid THEN 15 WHEN $4::uuid IS NOT NULL AND x.user_id=$4::uuid THEN 8 ELSE 0 END
+            FROM unnest($1::uuid[]) AS x(user_id)
+            ON CONFLICT(user_id,action_code,action_day) DO NOTHING`,
+            [participants.map(club=>club.user_id),p.division,champion.user_id,runnerUp?.user_id||null,champion.club_name,runnerUp?.club_name||'']);
           detail='Torneo Estivo '+p.season+' · '+p.division+' completato in '+totalRounds+' turni. campione: '+champion.club_name+' ('+champion.points+' punti). Premio: 250 monete e 15 reputazione.';
           if(runnerUp)detail+=' Secondo posto: '+runnerUp.club_name+' ('+runnerUp.points+' punti), premio 120 monete e 8 reputazione.';
           actionCode='summer_tournament_'+p.season+'_'+p.division;
