@@ -1058,6 +1058,18 @@ async function route(req, res) {
       await client.query('COMMIT'); return send(res,201,{league:l.rows[0]});
     } catch(e){await client.query('ROLLBACK');if(e.code==='23505')return send(res,409,{error:'Hai già una lega con questo nome e stagione.'});throw e;}finally{client.release();}
   }
+  const dataStatusMatch=url.pathname.match(/^\\/api\\/leagues\\/([0-9a-f-]+)\\/data-status$/i);
+  if(dataStatusMatch&&req.method==='GET'){
+    const leagueId=dataStatusMatch[1];
+    const member=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);
+    if(!member.rowCount)return send(res,404,{error:'Lega non trovata.'});
+    const [byKind,totals]=await Promise.all([
+      pool.query(`SELECT kind,max(created_at) AS imported_at,sum(row_count)::int AS imported_rows,count(*)::int AS imports
+        FROM fantahub.imports WHERE league_id=$1 GROUP BY kind ORDER BY max(created_at) DESC`,[leagueId]),
+      pool.query('SELECT max(created_at) AS latest_import_at,COALESCE(sum(row_count),0)::int AS total_rows,count(*)::int AS total_imports FROM fantahub.imports WHERE league_id=$1',[leagueId])
+    ]);
+    return send(res,200,{latestImportAt:totals.rows[0].latest_import_at,totalRows:totals.rows[0].total_rows,totalImports:totals.rows[0].total_imports,byKind:byKind.rows,source:'user-file-import'});
+  }
   const importMatch=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/import$/i);
   if(importMatch && req.method==='POST') {
     const leagueId=importMatch[1], kind=String(body.kind||''), rows=body.rows;
