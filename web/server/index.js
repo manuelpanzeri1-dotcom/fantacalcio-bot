@@ -2217,7 +2217,7 @@ async function route(req, res) {
         const fixtures=await pool.query("SELECT f.matchday,f.opponent_name,f.opponent_power,f.is_home,(m.id IS NOT NULL) AS played,m.home_score,m.away_score,m.outcome FROM fantahub.legends_world_fixtures f LEFT JOIN fantahub.legends_world_matches m ON m.user_id=f.user_id AND m.season=f.season AND m.match_type='league' AND m.matchday=f.matchday WHERE f.user_id=$1 AND f.season=$2 ORDER BY f.matchday",[user.id,p.season]);
         const divisionTable=await pool.query(`WITH standings AS (
           SELECT c.user_id,c.club_name,c.level,c.reputation,
-            COALESCE(ss.division_before,c.division) AS division,
+            COALESCE(ss.division_before,c.division) AS division,ss.division_after,
             (ss.user_id IS NOT NULL) AS season_completed,c.created_at,
             count(m.id)::int AS played,
             count(m.id) FILTER(WHERE m.outcome='W')::int AS wins,
@@ -2233,7 +2233,7 @@ async function route(req, res) {
           LEFT JOIN fantahub.legends_world_matches m
             ON m.user_id=c.user_id AND m.season=$2 AND m.match_type='league'
           WHERE (c.division=$1 AND c.season=$2) OR ss.user_id IS NOT NULL
-          GROUP BY c.user_id,c.club_name,c.level,c.reputation,ss.division_before,ss.user_id,c.division,c.created_at
+          GROUP BY c.user_id,c.club_name,c.level,c.reputation,ss.division_before,ss.division_after,ss.user_id,c.division,c.created_at
         )
         SELECT standings.*,
           row_number() OVER(ORDER BY points DESC,wins DESC,goal_difference DESC,goals_for DESC,created_at ASC,user_id ASC)::int AS division_rank,
