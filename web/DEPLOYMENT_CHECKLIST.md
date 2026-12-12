@@ -15,7 +15,7 @@ Questa checklist è il passaggio finale di configurazione. Il codice non contien
 2. Email transazionali: Mailjet configurato con `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` e `FANTAHUB_EMAIL_FROM` corrispondente a un mittente verificato nel pannello Mailjet. Resend resta solo come fallback opzionale.
 3. OpenAI API: API key con budget/limite di spesa configurato. Il Coach usa solo i dati della lega selezionata.
 4. Stripe: account del titolare, modalità test prima di live, prezzi mensili, customer portal abilitato, termini/URL informativa e webhook su `/api/webhooks/stripe`. Se il titolare ha meno di 18 anni, Stripe richiede un genitore/tutore legale come titolare dell'account prima di accettare pagamenti; in Italia richiede inoltre codice fiscale, indirizzo fisico, documento valido e coordinate bancarie ([età](https://support.stripe.com/questions/age-requirement-to-create-a-stripe-account?locale=it-IT), [requisiti Italia](https://support.stripe.com/questions/stripe-in-italy?locale=it-IT)).
-5. Render: variabili da `.env.example`, `NODE_ENV=production`, `PGSSL=require` e `FANTAHUB_APP_ORIGIN` corretto.
+5. Render: variabili da `.env.example`, `NODE_ENV=production`, `PGSSL=require` e `FANTAHUB_APP_ORIGIN` corretto. Il blueprint usa `/api/health/ready`, che verifica anche PostgreSQL e lo schema richiesto.
 
 ## Webhook Stripe
 Configurare gli eventi:
