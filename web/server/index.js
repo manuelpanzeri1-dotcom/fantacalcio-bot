@@ -2222,6 +2222,57 @@ async function route(req, res) {
             detail='Coppa Legends: turno '+round+' completato.';
             actionCode='cup_'+cup.id+'_round_'+round;
           }
+        }else if(action==='supercup'){
+          const history=await client.query('SELECT season,division_before FROM fantahub.legends_world_season_summaries WHERE user_id=$1 ORDER BY season DESC LIMIT 1',[user.id]);
+          if(!history.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Completa la prima stagione per qualificarti alla Supercoppa.'});}
+          const season=Number(history.rows[0].season),division=history.rows[0].division_before;
+          await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[('legends-supercup:'+season+':'+division)]);
+          const [league,cup,existing]=await Promise.all([
+            client.query(\`SELECT dc.champion_user_id,dc.points,dc.played,c.club_name
+              FROM fantahub.legends_world_division_champions dc
+              JOIN fantahub.legends_world_clubs c ON c.user_id=dc.champion_user_id
+              WHERE dc.season=$1 AND dc.division=$2\`,[season,division]),
+            client.query(\`SELECT champion_user_id,status
+              FROM fantahub.legends_world_cups WHERE season=$1 AND division=$2\`,[season,division]),
+            client.query('SELECT id FROM fantahub.legends_world_supercups WHERE season=$1 AND division=$2',[season,division])
+          ]);
+          if(existing.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'La Supercoppa di questa stagione è già stata assegnata.'});}
+          if(!league.rowCount||!cup.rowCount||cup.rows[0].status!=='completed'||!cup.rows[0].champion_user_id){
+            await client.query('ROLLBACK');return send(res,409,{error:'Servono il campione della divisione e il vincitore della Coppa Legends per disputare la Supercoppa.'});
+          }
+          const leagueChampionId=league.rows[0].champion_user_id,cupChampionId=cup.rows[0].champion_user_id;
+          const clubs=await client.query(\`SELECT c.user_id,c.club_name,c.stadium_level,c.training_level,c.academy_level,
+            COALESCE(round(avg(pl.overall*pl.fitness/100.0)),50)::int
+              +round(c.stadium_level*1.5)::int+c.training_level+round(c.academy_level*.5)::int AS power
+            FROM fantahub.legends_world_clubs c
+            LEFT JOIN fantahub.legends_world_players pl ON pl.owner_user_id=c.user_id AND pl.injury_days=0
+            WHERE c.user_id=ANY($1::uuid[])
+            GROUP BY c.user_id,c.club_name,c.stadium_level,c.training_level,c.academy_level\`,
+            [[leagueChampionId,cupChampionId]]);
+          const byId=new Map(clubs.rows.map(club=>[String(club.user_id),club]));
+          const home=byId.get(String(leagueChampionId)),away=byId.get(String(cupChampionId));
+          if(!home||!away){await client.query('ROLLBACK');return send(res,409,{error:'Uno dei club qualificati non è più disponibile.'});}
+          let homeScore=0,awayScore=0,winnerId=leagueChampionId,doubleChampion=String(leagueChampionId)===String(cupChampionId);
+          if(!doubleChampion){
+            const homePower=Number(home.power),awayPower=Number(away.power);
+            homeScore=Math.max(0,Math.min(5,Math.round(1.25+(homePower-awayPower)/13+Math.random()*1.6)));
+            awayScore=Math.max(0,Math.min(5,Math.round(1.2+(awayPower-homePower)/13+Math.random()*1.6)));
+            winnerId=homeScore===awayScore?(Math.random()<.5?leagueChampionId:cupChampionId):(homeScore>awayScore?leagueChampionId:cupChampionId);
+          }
+          await client.query(\`INSERT INTO fantahub.legends_world_supercups(
+            season,division,league_champion_id,cup_champion_id,home_name,away_name,home_score,away_score,winner_user_id,double_champion)
+            VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)\`,
+            [season,division,leagueChampionId,cupChampionId,home.club_name,away.club_name,homeScore,awayScore,winnerId,doubleChampion]);
+          if(doubleChampion){
+            await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+300,reputation=reputation+25,updated_at=now() WHERE user_id=$1',[winnerId]);
+            detail='Supercoppa assegnata a '+home.club_name+': lo stesso club ha vinto campionato e Coppa Legends. Premio: +300 monete e +25 reputazione.';
+          }else{
+            await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+300,reputation=reputation+25,updated_at=now() WHERE user_id=$1',[winnerId]);
+            await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+150,reputation=reputation+10,updated_at=now() WHERE user_id=$1',[winnerId===leagueChampionId?cupChampionId:leagueChampionId]);
+            detail='Supercoppa '+season+' · '+division+': '+home.club_name+' '+homeScore+'-'+awayScore+' '+away.club_name+'. Vincitore: '+(winnerId===leagueChampionId?home.club_name:away.club_name)+'. Premio: +300 monete e +25 reputazione.';
+          }
+          actionCode='supercup_'+season+'_'+division;
+          coinsDelta=0;repDelta=0;
         }else if(action==='youth_cup'){
           await client.query("INSERT INTO fantahub.legends_world_youth_cups(season,division) VALUES($1,$2) ON CONFLICT(season,division) DO NOTHING",[p.season,p.division]);
           const cupResult=await client.query("SELECT * FROM fantahub.legends_world_youth_cups WHERE season=$1 AND division=$2 FOR UPDATE",[p.season,p.division]);
