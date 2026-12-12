@@ -789,12 +789,12 @@ async function route(req, res) {
   }
   if(req.method==='POST'&&url.pathname==='/api/account/password-reset'&&limited((req.socket.remoteAddress||'unknown')+':password-reset',5))return send(res,429,{error:'Troppe richieste di recupero. Riprova tra qualche minuto.'});
   if(req.method==='POST'&&url.pathname==='/api/account/password-reset'){
-    if(!emailReady())return send(res,503,{error:'Recupero password non disponibile: servizio email non configurato.'});
     const email=String(body.email||'').trim().toLowerCase();
-    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))return send(res,400,{error:'Inserisci un indirizzo email valido.'});
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))return send(res,400,{error:'Inserisci un indirizzo email valido.'});
+    if(!emailReady())return send(res,503,{error:'Recupero password non disponibile: servizio email non configurato.'});
     const r=await pool.query('SELECT id,email FROM fantahub.users WHERE email=$1',[email]);
     if(r.rowCount){try{const token=await createAccountToken(r.rows[0].id,'password_reset',1);const link=appOrigin()+'/?reset='+encodeURIComponent(token);await sendAccountEmail(email,'Reimposta la password FantaHub','<p>Hai richiesto di reimpostare la password.</p><p><a href="'+link+'">Crea una nuova password</a></p><p>Il link scade tra un’ora. Se non hai fatto tu la richiesta, ignora questa email.</p>');}catch(e){console.error('Invio recupero password non riuscito',e.message);}}
-    return send(res,200,{ok:true,message:'Se l’indirizzo è registrato, riceverai un link per reimpostare la password.'});
+    return send(res,200,{ok:true,message:'Se l’account esiste, riceverai un link per reimpostare la password.'});
   }
   if(req.method==='POST'&&url.pathname==='/api/account/password-reset/confirm'){
     const token=String(body.token||''),newPassword=String(body.newPassword||'');
