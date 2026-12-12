@@ -379,6 +379,14 @@ try{
   const upgradedCoach=upgradedStaffState.staff.find(member=>member.staff_role==='coach');
   assert.equal(Number(upgradedCoach.level),2,'Staff level upgrades must persist');
   assert.equal(Number(upgradedCoach.weekly_wage),36,'A staff upgrade must increase the weekly salary');
+  await db.query('UPDATE fantahub.legends_world_clubs SET coins=0 WHERE user_id=$1',[account.user.id]);
+  await db.query("UPDATE fantahub.legends_world_staff SET last_paid_on=CURRENT_DATE-14 WHERE user_id=$1 AND staff_role='coach'",[account.user.id]);
+  const unpaidPayroll=await ok('/api/legends/world',{method:'POST',body:{action:'rename',clubName:'Nebula United'}});
+  assert.ok(unpaidPayroll.detail.includes('Nebula United'),'The manager must still be able to act after unpaid payroll processing');
+  const unpaidStaffState=await ok('/api/legends/world');
+  assert.ok(!unpaidStaffState.staff.some(member=>member.staff_role==='coach'),'A staff member with unpaid arrears must leave when the club cannot pay');
+  assert.ok(unpaidStaffState.actions.some(item=>item.detail.includes('fondi insufficienti per pagare')),'Unpaid staff termination must be recorded in the activity feed');
+  await db.query('UPDATE fantahub.legends_world_clubs SET coins=2500 WHERE user_id=$1',[account.user.id]);
   assert.ok(pageHtml.includes('data-lm-staff-upgrade')&&pageHtml.includes('data-lm-staff-fire')&&pageHtml.includes('Contratto livello'),'The manager UI must expose staff contract levels, upgrades and termination controls');
   const staffRelease=await ok('/api/legends/world',{method:'POST',body:{action:'fire_staff',role:'coach'}});
   assert.ok(staffRelease.detail.includes('Contratto risolto'),'A manager must be able to terminate a staff contract');
