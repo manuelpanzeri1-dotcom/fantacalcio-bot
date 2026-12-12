@@ -9,5 +9,9 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: FANTAHUB_FREE_LAUNCH
+        value: true
+      - key: FANTAHUB_PRO_ENABLED
+        value: false
       - key: FANTAHUB_DATABASE_URL
         sync: false
