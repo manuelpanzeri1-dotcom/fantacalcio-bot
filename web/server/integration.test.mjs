@@ -194,6 +194,7 @@ try{
   assert.ok(pageHtml.includes('CLASSIFICA DIVISIONE')&&pageHtml.includes('divisionRows'),'Legends must show standings for the manager division');
   assert.ok(pageHtml.includes('CALENDARIO STAGIONE')&&pageHtml.includes('fixtureRows')&&pageHtml.includes('lm-next-fixture'),'Legends must show the persistent 36-round fixture calendar');
   assert.ok(pageHtml.includes('Calendario completo')&&pageHtml.includes('Da giocare')&&pageHtml.includes("x.played?' · '+Number(x.home_score)+'-'+Number(x.away_score)"),'Legends must display every round with a saved status and result');
+  assert.ok(pageHtml.includes('Nessuna scadenza fissa')&&pageHtml.includes('giornata resta da recuperare'),'The calendar must explain flexible fixture windows and recoverable missed sessions');
   assert.ok(pageHtml.includes('fantahub-design-system-v3')&&pageHtml.includes('select option'),'Native dropdown options must use the unified readable dark contrast');
   assert.ok(pageHtml.includes('/api/legends/world')&&pageHtml.includes('lm-wallet')&&pageHtml.includes('lm-activity'),'Legends must render saved independent manager resources and its activity feed');
   assert.ok(pageHtml.includes('loansCount')&&pageHtml.includes('loanTo'),'Excel import must preserve loan assignments instead of discarding them');
