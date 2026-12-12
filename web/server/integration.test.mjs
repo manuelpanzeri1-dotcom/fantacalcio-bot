@@ -589,6 +589,30 @@ try{
     assert.equal(returnBye.opponent_name,bye[0].fixture.opponent_name,'A virtual bye opponent must also repeat in the return leg');
     assert.notEqual(Boolean(returnBye.is_home),Boolean(bye[0].fixture.is_home),'The virtual return fixture must reverse home and away');
   }
+  cookie=oddManagers[0].cookie;
+  const oddYouthCupStart=await ok('/api/legends/world',{method:'POST',body:{action:'youth_cup'}});
+  assert.ok(oddYouthCupStart.detail.includes('Coppa Primavera'),'An odd-sized division must start its shared youth cup');
+  const oddYouthCupState=await ok('/api/legends/world');
+  assert.equal(oddYouthCupState.youthCupMatches.length,2,'A three-manager youth cup must persist one real semifinal and one bye');
+  assert.equal(oddYouthCupState.youthCupMatches.filter(match=>match.away_name==='BYE').length,1,'The odd-sized youth bracket must assign exactly one bye');
+  cookie=oddManagers[1].cookie;
+  const oddYouthCupFinal=await ok('/api/legends/world',{method:'POST',body:{action:'youth_cup'}});
+  assert.ok(oddYouthCupFinal.detail.includes('conquistata'),'The odd-sized youth cup must resolve its final after the bye');
+  const oddYouthCupCompleted=await ok('/api/legends/world');
+  assert.equal(oddYouthCupCompleted.youthCup.status,'completed','The odd-sized youth cup champion must persist');
+  assert.equal(oddYouthCupCompleted.youthCupMatches.length,3,'The odd-sized youth cup must persist its final');
+  cookie=oddManagers[0].cookie;
+  const oddCupStart=await ok('/api/legends/world',{method:'POST',body:{action:'cup'}});
+  assert.ok(oddCupStart.detail.includes('Coppa Legends'),'An odd-sized division must start its shared divisional cup');
+  const oddCupState=await ok('/api/legends/world');
+  assert.equal(oddCupState.cupMatches.length,2,'A three-manager divisional cup must persist one real match and one bye');
+  assert.equal(oddCupState.cupMatches.filter(match=>match.away_name==='BYE').length,1,'The odd-sized divisional bracket must assign exactly one bye');
+  cookie=oddManagers[2].cookie;
+  const oddCupFinal=await ok('/api/legends/world',{method:'POST',body:{action:'cup'}});
+  assert.ok(oddCupFinal.detail.includes('conquistata'),'The odd-sized divisional cup must resolve its final after the bye');
+  const oddCupCompleted=await ok('/api/legends/world');
+  assert.equal(oddCupCompleted.cup.status,'completed','The odd-sized divisional cup champion must persist');
+  assert.equal(oddCupCompleted.cupMatches.length,3,'The odd-sized divisional cup must persist its final');
   await db.query('DELETE FROM fantahub.users WHERE id=ANY($1::uuid[])',[oddManagers.map(manager=>manager.id)]);
   cookie=ownerCookie;
 
