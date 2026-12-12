@@ -443,7 +443,12 @@ try{
   assert.equal(incomingChallengeState.challenges.incoming.length,1,'The challenged manager must receive an inbox request');
   const acceptedChallenge=await ok('/api/legends/world',{method:'POST',body:{action:'respond_challenge',challengeId:incomingChallengeState.challenges.incoming[0].id,accept:true,tactic:'defence'}});
   assert.ok(acceptedChallenge.detail.includes('Sfida manageriale'),'Accepting a challenge must resolve a real manager-versus-manager match');
-  const cupStart=await ok('/api/legends/world',{method:'POST',body:{action:'cup'}});
+  const concurrentCupStarts=await Promise.all([
+    (async()=>{cookie=ownerCookie;return request('/api/legends/world',{method:'POST',body:{action:'cup'}});})(),
+    (async()=>{cookie=outsiderCookie;return request('/api/legends/world',{method:'POST',body:{action:'cup'}});})()
+  ]);
+  assert.deepEqual(concurrentCupStarts.map(result=>result.status).sort(),[200,409],'Concurrent managers must serialize shared cup actions: one completes the cup and the other receives an already-completed response, never a duplicate fixture or server error');
+  const cupStart=concurrentCupStarts.find(result=>result.status===200).data;
   assert.ok(cupStart.detail.includes('Coppa Legends'),'A manager must be able to start the shared divisional cup');
   const cupState=await ok('/api/legends/world');
   assert.ok(cupState.cup&&cupState.cupMatches.length>=1,'The divisional cup and its fixtures must persist');
