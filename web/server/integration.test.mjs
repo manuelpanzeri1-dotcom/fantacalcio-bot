@@ -96,6 +96,17 @@ try{
   assert.ok(!/\son[a-z]+=["']/i.test(publicHtml),'The application must not rely on inline HTML event handlers');
   const secureApi=await fetch(origin+'/api/me');
   assert.equal(secureApi.headers.get('x-frame-options'),'DENY','API responses must share the security headers');
+  const readinessResponse=await fetch(origin+'/api/health/ready');
+  assert.equal(readinessResponse.status,200,'The deployment readiness endpoint must report a connected database and initialized schema');
+  const readiness=await readinessResponse.json();
+  assert.equal(readiness.database,'connected');
+  assert.equal(readiness.schema,'ready');
+  assert.equal(readiness.publicOriginConfigured,true,'The normalized public origin must be recognized as configured');
+  assert.equal(readiness.launchMode,true,'The readiness endpoint must report the active free-launch mode');
+  assert.equal(readiness.billingEnabled,false,'Checkout must remain disabled while the free launch is active and legal details are absent');
+  assert.equal(readiness.emailConfigured,false,'The readiness endpoint must report unavailable email delivery without exposing secrets');
+  assert.equal(readiness.aiConfigured,false,'The readiness endpoint must report unavailable AI configuration without exposing secrets');
+  assert.ok(!JSON.stringify(readiness).includes('STRIPE_SECRET_KEY')&&!JSON.stringify(readiness).includes('API_KEY'),'The public readiness endpoint must not disclose secret names or values');
   const fixtureHomeMigration=await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='legends_world_fixtures' AND column_name='is_home'");
   assert.equal(fixtureHomeMigration.rowCount,1,'Startup must migrate earlier shared fixture tables to include the home and away flag');
   const matchHomeMigration=await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='legends_world_matches' AND column_name='is_home'");
