@@ -5,6 +5,7 @@ import vm from "node:vm";
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
 const commandCenter = await readFile(new URL("../command-center.js", import.meta.url), "utf8");
 const theme = await readFile(new URL("../fantahub-theme.js", import.meta.url), "utf8");
+const server = await readFile(new URL("../server/index.js", import.meta.url), "utf8");
 const renderConfig = await readFile(new URL("../../render.yaml", import.meta.url), "utf8");
 const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
 if (!scripts.length) throw new Error("No inline application script found in web/index.html");
@@ -20,6 +21,8 @@ if (!html.includes("async function loadLegendsPage()") || !html.includes("/api/l
 if (!html.includes("d.hallOfFame") || !html.includes("Campioni di Legends") || !html.includes("LA TUA CARRIERA")) throw new Error("The global Hall of Fame and personal career archive must both be visible");
 if (!html.includes("proEnabled=!!d.proEnabled") || !html.includes("!proEnabled?'Pro in arrivo'")) throw new Error("The later Pro tier must remain visibly gated by its rollout flag");
 if (!renderConfig.includes('key: FANTAHUB_FREE_LAUNCH\n        value: "true"') || !renderConfig.includes('key: FANTAHUB_PRO_ENABLED\n        value: "false"')) throw new Error("Render must launch with the free promotion open and Pro disabled");
+if (!renderConfig.includes('key: FANTAHUB_LEGAL_PUBLISHED\n        value: "false"')) throw new Error("Public registration must remain closed until legal notices are published");
+if (!server.includes("const legalPublished = () => process.env.FANTAHUB_LEGAL_PUBLISHED === 'true' && legalConfigured()") || !server.includes("if (!legalPublished() && !promoAdmin({email}))")) throw new Error("Public registration must be blocked until legal notices are published, with admin setup access only");
 if (!renderConfig.includes("healthCheckPath: /api/health/ready")) throw new Error("Render must use the database-aware readiness endpoint");
 if (/^databases:/m.test(renderConfig)) throw new Error("Do not provision expiring Render Free Postgres for FantaHub data");
 if (!renderConfig.includes('key: PGSSL\n        value: "require"')) throw new Error("Render must require SSL for the PostgreSQL connection");
