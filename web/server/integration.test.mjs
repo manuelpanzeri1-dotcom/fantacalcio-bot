@@ -745,6 +745,9 @@ try{
   assert.equal(deleted.ok,true);
   const oldSession=await request('/api/me');
   assert.equal(oldSession.status,401,'Deleted accounts must lose all active sessions');
+  const resetSpam=[];
+  for(let attempt=0;attempt<9;attempt++)resetSpam.push(await request('/api/account/password-reset',{method:'POST',body:{email:'nobody@example.test'}}));
+  assert.equal(resetSpam.at(-1).status,429,'Repeated password reset requests from one IP must be rate limited');
   cookie=outsiderCookie;
   const transferred=await ok('/api/leagues/'+league.id+'/members');
   assert.equal(transferred.members.find(x=>x.user_id===outsider.id).role,'owner','League ownership must transfer before account deletion');
