@@ -2452,8 +2452,9 @@ async function route(req, res) {
             await client.query('UPDATE fantahub.legends_world_players SET fitness=GREATEST(45,fitness-$2),injury_days=GREATEST(0,injury_days-1) WHERE owner_user_id=$1',[opponentUserId,opponentStaffRoles.has('fitness')?4:7]);
             if(matchday>=36){
               const opponentStats=await client.query("SELECT count(*)::int AS played,count(*) FILTER(WHERE outcome='W')::int AS wins,count(*) FILTER(WHERE outcome='D')::int AS draws,count(*) FILTER(WHERE outcome='L')::int AS losses FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2 AND match_type='league'",[opponentUserId,opponentClub.season]);
-              const ow=Number(opponentStats.rows[0].wins),od=Number(opponentStats.rows[0].draws),ol=Number(opponentStats.rows[0].losses),opoints=ow*3+od,divisions=['Bronze','Silver','Gold','Elite'],odi=Math.max(0,divisions.indexOf(opponentClub.division));
-              const onext=opoints>=65?divisions[Math.min(3,odi+1)]:opoints<=30?divisions[Math.max(0,odi-1)]:opponentClub.division,oreward=300+opoints*5,orep=onext!==opponentClub.division?100:60;
+              const ow=Number(opponentStats.rows[0].wins),od=Number(opponentStats.rows[0].draws),ol=Number(opponentStats.rows[0].losses),opoints=ow*3+od;
+              const opponentPlacement=await resolveLegendsDivisionPlacement(client,opponentUserId,opponentClub.division,opponentClub.season,opoints);
+              const onext=opponentPlacement.division,oreward=300+opoints*5,orep=onext!==opponentClub.division?100:60;
               opponentCoins+=oreward;opponentRep+=orep;opponentDivision=onext;opponentSeasonDelta=1;
               await client.query('INSERT INTO fantahub.legends_world_season_summaries(user_id,season,division_before,division_after,points,wins,draws,losses,reward_coins) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',[opponentUserId,opponentClub.season,opponentClub.division,onext,opoints,ow,od,ol,oreward]);
             }
@@ -2474,11 +2475,12 @@ async function route(req, res) {
           detail='Giornata '+matchday+': '+p.club_name+' '+ownScore+'-'+opponentScore+' '+opponentName+' ('+(isHome?'in casa':'in trasferta')+')'+(opponentUserId?' · avversario manageriale':'')+'. Tattica: '+tactics[tactic].label+' (bonus +'+tacticalBonus+'). '+(outcome==='W'?'Vittoria':outcome==='D'?'Pareggio':'Sconfitta')+'. +'+coinsDelta+' monete e +'+repDelta+' reputazione.'+injuryNote;
           if(matchday>=36){
             const seasonStats=await client.query("SELECT count(*)::int AS played,count(*) FILTER(WHERE outcome='W')::int AS wins,count(*) FILTER(WHERE outcome='D')::int AS draws,count(*) FILTER(WHERE outcome='L')::int AS losses FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2 AND match_type='league'",[user.id,p.season]);
-            const wins=Number(seasonStats.rows[0].wins),draws=Number(seasonStats.rows[0].draws),losses=Number(seasonStats.rows[0].losses),points=wins*3+draws,divisions=['Bronze','Silver','Gold','Elite'],currentDivision=Math.max(0,divisions.indexOf(p.division)),nextDivision=points>=65?divisions[Math.min(3,currentDivision+1)]:points<=30?divisions[Math.max(0,currentDivision-1)]:p.division;
+            const wins=Number(seasonStats.rows[0].wins),draws=Number(seasonStats.rows[0].draws),losses=Number(seasonStats.rows[0].losses),points=wins*3+draws;
+            const placement=await resolveLegendsDivisionPlacement(client,user.id,p.division,p.season,points),nextDivision=placement.division;
             const seasonReward=300+points*5,seasonReputation=nextDivision!==p.division?100:60;
             coinsDelta+=seasonReward;repDelta+=seasonReputation;seasonDelta=1;divisionOverride=nextDivision;
             await client.query('INSERT INTO fantahub.legends_world_season_summaries(user_id,season,division_before,division_after,points,wins,draws,losses,reward_coins) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',[user.id,p.season,p.division,nextDivision,points,wins,draws,losses,seasonReward]);
-            detail+=' Stagione completata: '+points+' punti ('+wins+'V '+draws+'N '+losses+'P). '+(nextDivision!==p.division?'Promozione/retrocessione: '+p.division+' → '+nextDivision+'.':'Conferma in '+nextDivision+'.')+' Bonus stagione: '+seasonReward+' monete e +'+seasonReputation+' reputazione. Inizia la stagione '+(Number(p.season)+1)+'.';
+            detail+=' Stagione completata: '+points+' punti ('+wins+'V '+draws+'N '+losses+'P). '+(placement.sharedTable?'Classifica divisione: '+placement.rank+'° posto su '+placement.total+' club. ':'Classifica divisione non ancora popolata: criterio provvisorio sui punti. ')+(nextDivision!==p.division?placement.decision+': '+p.division+' → '+nextDivision+'.':'Conferma in '+nextDivision+'.')+' Bonus stagione: '+seasonReward+' monete e +'+seasonReputation+' reputazione. Inizia la stagione '+(Number(p.season)+1)+'.';
           }
           actionCode='match';
         }else{await client.query('ROLLBACK');return send(res,400,{error:'Azione Legends non riconosciuta.'});}
@@ -2652,6 +2654,40 @@ async function route(req, res) {
   const joinTeam=url.pathname.match(/^\/api\/leagues\/([0-9a-f-]+)\/join-team$/i);
   if(req.method==='POST' && joinTeam){const leagueId=joinTeam[1],teamId=String(body.teamId||'');const m=await pool.query('SELECT 1 FROM fantahub.league_members WHERE league_id=$1 AND user_id=$2',[leagueId,user.id]);if(!m.rowCount)return send(res,403,{error:'Non fai parte di questa lega.'});const t=await pool.query('SELECT id FROM fantahub.teams WHERE id=$1 AND league_id=$2',[teamId,leagueId]);if(!t.rowCount)return send(res,404,{error:'Squadra non valida per questa lega.'});const c=await pool.connect();try{await c.query('BEGIN');await c.query('DELETE FROM fantahub.team_memberships tm USING fantahub.teams t WHERE tm.team_id=t.id AND t.league_id=$1 AND tm.user_id=$2',[leagueId,user.id]);await c.query('INSERT INTO fantahub.team_memberships(team_id,user_id) VALUES($1,$2)',[teamId,user.id]);await c.query('COMMIT');return send(res,200,{ok:true,team_id:teamId});}catch(e){await c.query('ROLLBACK');throw e;}finally{c.release();}}
   return send(res,404,{error:'Endpoint non trovato.'});
+}
+async function resolveLegendsDivisionPlacement(client,userId,division,season,fallbackPoints){
+  const divisions=['Bronze','Silver','Gold','Elite'];
+  const currentIndex=Math.max(0,divisions.indexOf(division));
+  const table=await client.query(`SELECT c.user_id,
+      count(m.id)::int AS played,
+      COALESCE(sum(CASE WHEN m.outcome='W' THEN 3 WHEN m.outcome='D' THEN 1 ELSE 0 END),0)::int AS points,
+      count(m.id) FILTER(WHERE m.outcome='W')::int AS wins,
+      count(m.id) FILTER(WHERE m.outcome='D')::int AS draws,
+      count(m.id) FILTER(WHERE m.outcome='L')::int AS losses,
+      COALESCE(sum(CASE WHEN m.is_home THEN m.home_score-m.away_score ELSE m.away_score-m.home_score END),0)::int AS goal_difference,
+      COALESCE(sum(CASE WHEN m.is_home THEN m.home_score ELSE m.away_score END),0)::int AS goals_for
+    FROM fantahub.legends_world_clubs c
+    LEFT JOIN fantahub.legends_world_matches m
+      ON m.user_id=c.user_id AND m.season=c.season AND m.match_type='league'
+    WHERE c.division=$1 AND c.season=$2
+    GROUP BY c.user_id,c.created_at
+    ORDER BY points DESC,wins DESC,goal_difference DESC,goals_for DESC,c.created_at ASC,c.user_id ASC`,[division,season]);
+  const total=table.rowCount;
+  const rankIndex=table.rows.findIndex(row=>String(row.user_id)===String(userId));
+  const rank=rankIndex<0?total:rankIndex+1;
+  let nextDivision=division,decision='Conferma';
+  if(total>=3){
+    const promotionPlaces=Math.max(1,Math.ceil(total*0.2));
+    const relegationPlaces=Math.max(1,Math.ceil(total*0.2));
+    if(rank<=promotionPlaces&&currentIndex<divisions.length-1){nextDivision=divisions[currentIndex+1];decision='Promozione';}
+    else if(rank>total-relegationPlaces&&currentIndex>0){nextDivision=divisions[currentIndex-1];decision='Retrocessione';}
+  }else{
+    // Keep solo/two-manager divisions playable until a real divisional table exists.
+    nextDivision=Number(fallbackPoints)>=65?divisions[Math.min(divisions.length-1,currentIndex+1)]
+      :Number(fallbackPoints)<=30?divisions[Math.max(0,currentIndex-1)]:division;
+    decision=nextDivision===division?'Conferma':nextDivision>division?'Promozione':'Retrocessione';
+  }
+  return {division:nextDivision,rank,total,played:Number(table.rows[rankIndex]?.played||0),decision,sharedTable:total>=3};
 }
 const server=http.createServer((req,res)=>{route(req,res).catch(err=>{console.error('FantaHub API error',err);send(res,500,{error:process.env.FANTAHUB_TEST_DATABASE_URL?String(err.message||'Errore interno del server.'):'Errore interno del server.'});});});
 async function ensureBaseSchema(){
