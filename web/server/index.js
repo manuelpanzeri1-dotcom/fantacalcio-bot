@@ -2197,6 +2197,8 @@ async function route(req, res) {
         }else if(action==='hire_staff'){
           const role=String(body.role||''),staffTypes={coach:{name:'Allenatore tattico',cost:650,wage:30},scout:{name:'Direttore scouting',cost:550,wage:25},doctor:{name:'Medico sociale',cost:500,wage:25},fitness:{name:'Preparatore atletico',cost:600,wage:30}},staffType=staffTypes[role];
           if(!staffType){await client.query('ROLLBACK');return send(res,400,{error:'Ruolo dello staff non riconosciuto.'});}
+          const hiredToday=await client.query('SELECT 1 FROM fantahub.legends_world_actions WHERE user_id=$1 AND action_code=$2 AND action_day=CURRENT_DATE',[user.id,'hire_'+role]);
+          if(hiredToday.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già ingaggiato questa figura oggi. Potrai riassumerla domani.'});}
           const exists=await client.query('SELECT 1 FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role=$2',[user.id,role]);
           if(exists.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Hai già ingaggiato questa figura dello staff.'});}
           if(Number(p.coins)<staffType.cost){await client.query('ROLLBACK');return send(res,409,{error:'Servono '+staffType.cost+' monete per ingaggiare '+staffType.name+'.'});}
