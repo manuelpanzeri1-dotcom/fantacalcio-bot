@@ -2991,7 +2991,8 @@ async function resolveLegendsDivisionPlacement(client,userId,division,season,fal
   const total=table.rowCount;
   const rankIndex=table.rows.findIndex(row=>String(row.user_id)===String(userId));
   const rank=rankIndex<0?total:rankIndex+1;
-  if(table.rowCount){
+  const seasonFullyPlayed=table.rowCount>0&&table.rows.every(row=>Number(row.played)>=36);
+  if(seasonFullyPlayed){
     const champion=table.rows[0];
     await client.query(`INSERT INTO fantahub.legends_world_division_champions(season,division,champion_user_id,points,played)
       VALUES($1,$2,$3,$4,$5)
