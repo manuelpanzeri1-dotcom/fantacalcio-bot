@@ -125,6 +125,7 @@ try{
   assert.ok(pageHtml.includes('data-page=\"listone\"')&&pageHtml.includes('player-catalog'),'Frontend must expose the seasonal player catalog page');
   assert.ok(pageHtml.includes('data-page=\"formation\"')&&pageHtml.includes('loadRecommendedLineupPage'),'Frontend must expose named-player lineup builder');
   assert.ok(pageHtml.includes('function dataProvenance(status)')&&pageHtml.includes('Nessuna importazione registrata')&&pageHtml.includes('/data-status'),'The frontend must display the real import source and timestamp without implying automatic Leghe sync');
+  assert.ok(pageHtml.includes('const previewFields={')&&pageHtml.includes('Esempi delle prime')&&pageHtml.includes('Controlla tipo, contenuto e valori prima di confermare'),'The import confirmation must show actual sample rows and key fields, not just file row counts');
   assert.ok(pageHtml.includes('data-page=\"opponent\"')&&pageHtml.includes('loadOpponentStudyPage'),'Frontend must expose opponent scouting');
   assert.ok(pageHtml.includes('XI TITOLARE · NOMI ESATTI')&&pageHtml.includes('Undici selezionati per valore'),'Lineup page must show an explicit list of the exact starters');
   assert.ok(pageHtml.includes('lm-roster-grid')&&pageHtml.includes('lm-market-grid')&&pageHtml.includes('data-lm-buy'),'Legends must expose its own virtual squad and transfer market');
