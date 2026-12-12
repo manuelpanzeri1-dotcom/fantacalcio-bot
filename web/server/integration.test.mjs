@@ -183,6 +183,7 @@ try{
   assert.ok(pageHtml.includes('id="lm-recover"')&&pageHtml.includes('id="lm-academy"')&&pageHtml.includes('ACCADEMIA')&&pageHtml.includes('CENTRO MEDICO')&&pageHtml.includes('lm-injury')&&pageHtml.includes('data-lm-rehab')&&pageHtml.includes('data-lm-early-return')&&pageHtml.includes('id="lm-prevention"'),'Legends must expose diagnosis, rehabilitation, early-return risk and prevention controls');
   assert.ok(pageHtml.includes('const preventionCost=Math.max(35,90-Number(p.medical_level||1)*5)')&&pageHtml.includes("id=\"lm-prevention\">Attiva · '+preventionCost+' monete"),'The prevention button must display the exact medical-level-adjusted cost charged by the API');
   assert.ok(pageHtml.includes('Coppa Legends')&&pageHtml.includes('data-lm-cup'),'Legends must expose the shared divisional cup interface');
+  assert.ok(pageHtml.includes('Coppa Primavera')&&pageHtml.includes('data-lm-youth-cup')&&pageHtml.includes("action:'youth_cup'"),'Legends must expose the shared under-22 knockout competition');
   assert.ok(pageHtml.includes('Sfide tra manager')&&pageHtml.includes('data-lm-challenge')&&pageHtml.includes('data-lm-accept'),'Legends must expose the multiplayer challenge inbox and leaderboard actions');
   assert.ok(pageHtml.includes('STAFF TECNICO')&&pageHtml.includes('data-lm-hire'),'Legends must expose recruitable staff with gameplay effects');
   assert.ok(pageHtml.includes('Stagioni concluse')&&pageHtml.includes('seasonRows')&&pageHtml.includes('match_type===\'challenge\''),'Legends must show season history and distinguish PvP matches from league fixtures');
@@ -508,6 +509,31 @@ try{
     const world=await ok('/api/legends/world');
     roundRobinSchedules.push({manager,schedule:world.fixtures});
   }
+  cookie=roundRobinManagers[0].cookie;
+  const youthCupStart=await ok('/api/legends/world',{method:'POST',body:{action:'youth_cup'}});
+  assert.ok(youthCupStart.detail.includes('Coppa Primavera'),'The under-22 cup must start with a shared round');
+  const youthCupAfterRoundOne=await ok('/api/legends/world');
+  assert.equal(youthCupAfterRoundOne.youthCup.status,'active');
+  assert.equal(Number(youthCupAfterRoundOne.youthCup.current_round),2,'The Primavera cup must advance from semifinals to the final');
+  assert.equal(youthCupAfterRoundOne.youthCupMatches.length,2,'Four clubs must create two shared youth semifinal matches');
+  const semifinalWinners=new Set(youthCupAfterRoundOne.youthCupMatches.map(match=>match.winner_user_id));
+  assert.equal(semifinalWinners.size,2,'Only the two semifinal winners must qualify');
+  cookie=roundRobinManagers[1].cookie;
+  const youthCupFinal=await ok('/api/legends/world',{method:'POST',body:{action:'youth_cup'}});
+  assert.ok(youthCupFinal.detail.includes('conquistata'),'The final must award a persistent champion');
+  const youthCupCompleted=await ok('/api/legends/world');
+  assert.equal(youthCupCompleted.youthCup.status,'completed');
+  assert.ok(youthCupCompleted.youthCup.champion_user_id,'The champion must be saved in the shared competition');
+  assert.equal(youthCupCompleted.youthCupMatches.length,3,'The final must be added after the two semifinals');
+  const finalMatch=youthCupCompleted.youthCupMatches.find(match=>Number(match.round)===2);
+  assert.ok(finalMatch,'The final round must be persisted');
+  assert.ok(semifinalWinners.has(finalMatch.home_user_id)&&semifinalWinners.has(finalMatch.away_user_id),'The final must contain only qualified semifinal winners');
+  const repeatedYouthCup=await request('/api/legends/world',{method:'POST',body:{action:'youth_cup'}});
+  assert.equal(repeatedYouthCup.status,409,'A completed youth cup must not be replayed');
+  cookie=roundRobinManagers[2].cookie;
+  const otherManagerYouthCup=await ok('/api/legends/world');
+  assert.equal(otherManagerYouthCup.youthCup.champion_user_id,youthCupCompleted.youthCup.champion_user_id,'Every division manager must see the same youth cup champion');
+  assert.equal(otherManagerYouthCup.youthCupMatches.length,3,'Every division manager must see the identical youth cup bracket');
   for(const entry of roundRobinSchedules){
     const firstLeg=entry.schedule.slice(0,3).map(fixture=>fixture.opponent_name);
     assert.equal(new Set(firstLeg).size,3,'Every club must face each of the other three clubs exactly once in the first leg');
