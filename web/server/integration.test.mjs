@@ -631,6 +631,20 @@ try{
     {kind:'results',rows:[1,2,3].map(matchday=>({matchday,home:'Team Alpha',away:'Team Beta',homeScore:75,awayScore:65}))},
     {kind:'listone',rows:[{player:'Catalog Test Forward',role:'A',club:'Inter',quotation:31,fvm:28},{player:'Obsolete Player',role:'D',club:'Roma',quotation:5,fvm:4}]}
   ]}});
+  const beforeAtomicRoster=await db.query("SELECT count(*)::int AS n FROM fantahub.roster_entries re JOIN fantahub.teams tm ON tm.id=re.team_id WHERE tm.league_id=$1",[league.id]);
+  const beforeAtomicImports=await db.query('SELECT count(*)::int AS n FROM fantahub.imports WHERE league_id=$1',[league.id]);
+  const failedAtomicImport=await request('/api/leagues/'+league.id+'/import/batch',{method:'POST',body:{imports:[
+    {kind:'rosters',rows:[{team:'Team Alpha',player:'Atomic Canary',role:'A',price:1}]},
+    {kind:'standings',rows:[{team:'Invalid Team',position:1,points:-10,fantasyPoints:0}]}
+  ]}});
+  assert.equal(failedAtomicImport.status,400,'A batch with one invalid category must be rejected');
+  assert.ok(failedAtomicImport.data.error.includes('Nessun file del pacchetto è stato applicato.'),'The batch error must explicitly confirm that no partial import was applied');
+  const afterAtomicRoster=await db.query("SELECT count(*)::int AS n FROM fantahub.roster_entries re JOIN fantahub.teams tm ON tm.id=re.team_id WHERE tm.league_id=$1",[league.id]);
+  const afterAtomicImports=await db.query('SELECT count(*)::int AS n FROM fantahub.imports WHERE league_id=$1',[league.id]);
+  assert.equal(Number(afterAtomicRoster.rows[0].n),Number(beforeAtomicRoster.rows[0].n),'The valid roster file must be rolled back when a later category fails');
+  assert.equal(Number(afterAtomicImports.rows[0].n),Number(beforeAtomicImports.rows[0].n),'Failed import batches must not create completed import audit records');
+  const atomicCanary=await db.query("SELECT 1 FROM fantahub.roster_entries re JOIN fantahub.teams tm ON tm.id=re.team_id WHERE tm.league_id=$1 AND re.player_name='Atomic Canary'",[league.id]);
+  assert.equal(atomicCanary.rowCount,0,'No player from a failed partial batch may become visible');
   const catalogResult=await ok('/api/leagues/'+league.id+'/player-catalog');
   assert.equal(catalogResult.rows.length,2,'Listone import must populate the current-season player catalog');
   const unknownLineup=await ok('/api/leagues/'+league.id+'/recommended-lineup?teamId='+teamA.id);
