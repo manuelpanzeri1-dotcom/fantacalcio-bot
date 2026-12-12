@@ -17,6 +17,7 @@ if (!html.includes('href="/fantahub-2.css"')) throw new Error("FantaHub 2 styles
 if (!(html.indexOf('href="/fantahub-2.css"') > html.lastIndexOf("</style>"))) throw new Error("FantaHub 2 stylesheet must load after inline styles");
 if (!html.includes('id="theme-toggle"') || !html.includes('src="/fantahub-theme.js"')) throw new Error("Theme switch is not wired into the page");
 if (!html.includes("async function loadLegendsPage()") || !html.includes("/api/legends/world")) throw new Error("Independent Legends Manager UI is missing");
+if (!html.includes("d.hallOfFame") || !html.includes("Campioni di Legends") || !html.includes("LA TUA CARRIERA")) throw new Error("The global Hall of Fame and personal career archive must both be visible");
 if (!html.includes("proEnabled=!!d.proEnabled") || !html.includes("!proEnabled?'Pro in arrivo'")) throw new Error("The later Pro tier must remain visibly gated by its rollout flag");
 if (!renderConfig.includes('key: FANTAHUB_FREE_LAUNCH\n        value: "true"') || !renderConfig.includes('key: FANTAHUB_PRO_ENABLED\n        value: "false"')) throw new Error("Render must launch with the free promotion open and Pro disabled");
 console.log("FantaHub frontend syntax and wiring checks passed.");
