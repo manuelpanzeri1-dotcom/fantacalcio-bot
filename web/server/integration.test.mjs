@@ -345,7 +345,8 @@ try{
   const afterStaffRelease=await ok('/api/legends/world');
   assert.ok(!afterStaffRelease.staff.some(member=>member.staff_role==='coach'),'Terminated staff must no longer remain on the club payroll');
   const repeatedStaffHire=await request('/api/legends/world',{method:'POST',body:{action:'hire_staff',role:'coach'}});
-  assert.equal(repeatedStaffHire.status,409,'A club cannot hire the same staff role twice');
+  assert.equal(repeatedStaffHire.status,409,'A club cannot hire the same staff role twice on the same day');
+  assert.ok(repeatedStaffHire.data.error.includes('domani'),'A same-day rehire must return a clear conflict instead of a database error');
   await db.query('UPDATE fantahub.legends_world_clubs SET coins=coins+2000 WHERE user_id=$1',[account.user.id]);
   const marketTarget=worldAfterMatch.market[0];
   await ok('/api/legends/world',{method:'POST',body:{action:'buy',playerId:marketTarget.id}});
