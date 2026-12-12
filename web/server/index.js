@@ -2283,20 +2283,20 @@ async function route(req, res) {
           if(existing.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Il Torneo Estivo di questa divisione è già stato disputato.'});}
           const activity=await client.query("SELECT count(m.id)::int AS n FROM fantahub.legends_world_clubs c JOIN fantahub.legends_world_matches m ON m.user_id=c.user_id AND m.season=c.season AND m.match_type='league' WHERE c.division=$1 AND c.season=$2",[p.division,p.season]);
           if(Number(activity.rows[0].n)>0){await client.query('ROLLBACK');return send(res,409,{error:'Il Torneo Estivo deve essere completato prima della prima giornata di campionato.'});}
-          const clubs=await client.query(\`SELECT c.user_id,c.club_name,c.stadium_level,c.training_level,c.academy_level,c.reputation,
+          const clubs=await client.query(`SELECT c.user_id,c.club_name,c.stadium_level,c.training_level,c.academy_level,c.reputation,
             COALESCE(round(avg(pl.overall*pl.fitness/100.0)),45)::int
               +round(c.stadium_level*1.5)::int+c.training_level+round(c.academy_level*.5)::int AS power
             FROM fantahub.legends_world_clubs c
             LEFT JOIN fantahub.legends_world_players pl ON pl.owner_user_id=c.user_id AND pl.injury_days=0
             WHERE c.division=$1 AND c.season=$2
             GROUP BY c.user_id,c.club_name,c.stadium_level,c.training_level,c.academy_level,c.reputation
-            ORDER BY c.created_at,c.user_id\`,[p.division,p.season]);
+            ORDER BY c.created_at,c.user_id`,[p.division,p.season]);
           if(clubs.rowCount<2){await client.query('ROLLBACK');return send(res,409,{error:'Il Torneo Estivo richiede almeno due club nella divisione.'});}
           const participants=clubs.rows.slice(),ring=participants.slice();
           if(ring.length%2)ring.push(null);
           const totalRounds=ring.length-1;
-          const tournament=await client.query(\`INSERT INTO fantahub.legends_world_summer_tournaments(season,division,current_round,total_rounds)
-            VALUES($1,$2,$3,$3) RETURNING id\`,[p.season,p.division,totalRounds]);
+          const tournament=await client.query(`INSERT INTO fantahub.legends_world_summer_tournaments(season,division,current_round,total_rounds)
+            VALUES($1,$2,$3,$3) RETURNING id`,[p.season,p.division,totalRounds]);
           const tournamentId=tournament.rows[0].id;
           const byId=new Map(participants.map(club=>[String(club.user_id),club]));
           let rotating=ring.slice(1);
@@ -2310,14 +2310,14 @@ async function route(req, res) {
               const homeScore=Math.max(0,Math.min(5,Math.round(1.2+(homePower-awayPower)/13+Math.random()*1.7)));
               const awayScore=Math.max(0,Math.min(5,Math.round(1.2+(awayPower-homePower)/13+Math.random()*1.7)));
               const winnerId=homeScore>awayScore?home.user_id:awayScore>homeScore?away.user_id:(Math.random()<.5?home.user_id:away.user_id);
-              await client.query(\`INSERT INTO fantahub.legends_world_summer_matches(
+              await client.query(`INSERT INTO fantahub.legends_world_summer_matches(
                 tournament_id,round,match_no,home_user_id,away_user_id,home_name,away_name,home_power,away_power,home_score,away_score,winner_user_id)
-                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)\`,
+                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
                 [tournamentId,round,index+1,home.user_id,away.user_id,home.club_name,away.club_name,homePower,awayPower,homeScore,awayScore,winnerId]);
             }
             rotating=[rotating[rotating.length-1],...rotating.slice(0,-1)];
           }
-          const table=await client.query(\`SELECT c.user_id,c.club_name,
+          const table=await client.query(`SELECT c.user_id,c.club_name,
             COALESCE(sum(CASE WHEN m.home_user_id=c.user_id THEN CASE WHEN m.home_score>m.away_score THEN 3 WHEN m.home_score=m.away_score THEN 1 ELSE 0 END
               WHEN m.away_user_id=c.user_id THEN CASE WHEN m.away_score>m.home_score THEN 3 WHEN m.away_score=m.home_score THEN 1 ELSE 0 END ELSE 0 END),0)::int AS points,
             COALESCE(sum(CASE WHEN m.home_user_id=c.user_id THEN m.home_score-m.away_score WHEN m.away_user_id=c.user_id THEN m.away_score-m.home_score ELSE 0 END),0)::int AS goal_difference,
@@ -2325,7 +2325,7 @@ async function route(req, res) {
             FROM fantahub.legends_world_clubs c
             LEFT JOIN fantahub.legends_world_summer_matches m ON m.tournament_id=$1 AND (m.home_user_id=c.user_id OR m.away_user_id=c.user_id)
             WHERE c.user_id=ANY($2::uuid[]) GROUP BY c.user_id,c.club_name
-            ORDER BY points DESC,goal_difference DESC,goals_for DESC,c.user_id ASC\`,[tournamentId,participants.map(club=>club.user_id)]);
+            ORDER BY points DESC,goal_difference DESC,goals_for DESC,c.user_id ASC`,[tournamentId,participants.map(club=>club.user_id)]);
           const champion=table.rows[0],runnerUp=table.rows[1]||null;
           await client.query("UPDATE fantahub.legends_world_summer_tournaments SET status='completed',champion_user_id=$2,updated_at=now() WHERE id=$1",[tournamentId,champion.user_id]);
           await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+250,reputation=reputation+15,updated_at=now() WHERE user_id=$1',[champion.user_id]);
