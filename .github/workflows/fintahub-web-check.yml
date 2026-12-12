@@ -46,10 +46,12 @@ jobs:
         run: test -s web/prototype/index.html && test -s web/prototype/prototype.css
       - name: Check FantaHub frontend syntax and wiring
         run: node web/scripts/check-frontend.mjs
-      - name: Install Playwright Chromium
+      - name: Install browser and workbook test dependencies
         run: |
-          npm install --no-save playwright@1.65.2
+          npm install --no-save playwright@1.65.2 xlsx@0.18.5
           npx playwright install --with-deps chromium
+      - name: Real XLSX and CSV workbook smoke
+        run: node web/scripts/workbook-smoke.mjs
       - name: FantaHub browser smoke
         run: node web/scripts/browser-smoke.mjs
       - name: Check schema and frontend files exist
