@@ -323,3 +323,14 @@ html[data-theme="light"] .fh-data-source-label{background:#fff0e4;color:#9c4a13}
 .lm-summer-table .lm-rank-row strong{min-width:0;overflow-wrap:anywhere}
 .lm-summer-table .lm-rank-row em,.lm-summer-table .lm-rank-row span{font-size:10px;font-style:normal;color:var(--muted);white-space:nowrap}
 @media(max-width:520px){.lm-summer-table .lm-rank-row{grid-template-columns:24px minmax(0,1fr) auto}.lm-summer-table .lm-rank-row span{grid-column:2}}
+
+/* Final contrast fixes for Legends controls and result states in light mode */
+html[data-theme="light"] .lm-hero-level{background:#fff9f4;border-color:#f0c7a8}
+html[data-theme="light"] .lm-hero-level span{color:#8f4b20}
+html[data-theme="light"] .lm-hero-level b{color:#9c4a13}
+html[data-theme="light"] .lm-rename input{background:#fff;color:#172233;border-color:#cfd8e4}
+html[data-theme="light"] .lm-wallet small{color:#59677a}
+html[data-theme="light"] .lm-result{background:#fff0f0;color:#b43e4b}
+html[data-theme="light"] .lm-result.W{background:#e8f6e5;color:#2d6c3a}
+html[data-theme="light"] .lm-result.D{background:#fff5df;color:#8a5a12}
+html[data-theme="light"] .lm-injury{background:#ffedf0;color:#b43e4b!important}
