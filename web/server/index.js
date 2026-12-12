@@ -2194,9 +2194,9 @@ async function route(req, res) {
         await client.query('BEGIN');
         await client.query("INSERT INTO fantahub.legends_world_clubs(user_id,club_name) VALUES($1,$2) ON CONFLICT(user_id) DO NOTHING",[user.id,'Nuovo Club']);
         const action=String(body.action||'');
-        if(action==='match'){
+        if(action==='match'||action==='summer_tournament'){
           const state=await client.query('SELECT division,season FROM fantahub.legends_world_clubs WHERE user_id=$1',[user.id]);
-          if(state.rowCount)await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[('legends-world-match:'+state.rows[0].division+':'+state.rows[0].season)]);
+          if(state.rowCount)await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',[(action==='match'?'legends-world-match:':'legends-summer-tournament:')+state.rows[0].division+':'+state.rows[0].season]);
         }
         const q=await client.query('SELECT * FROM fantahub.legends_world_clubs WHERE user_id=$1 FOR UPDATE',[user.id]),p=q.rows[0];
         const rep=Number(p.reputation);
@@ -2274,6 +2274,66 @@ async function route(req, res) {
             detail='Coppa Legends: turno '+round+' completato.';
             actionCode='cup_'+cup.id+'_round_'+round;
           }
+        }else if(action==='summer_tournament'){
+          const history=await client.query('SELECT season FROM fantahub.legends_world_season_summaries WHERE user_id=$1 ORDER BY season DESC LIMIT 1',[user.id]);
+          if(!history.rowCount||Number(p.season)!==Number(history.rows[0].season)+1){
+            await client.query('ROLLBACK');return send(res,409,{error:'Il Torneo Estivo si apre tra due stagioni: completa il campionato e inizia la nuova stagione.'});
+          }
+          const existing=await client.query('SELECT id FROM fantahub.legends_world_summer_tournaments WHERE season=$1 AND division=$2',[p.season,p.division]);
+          if(existing.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Il Torneo Estivo di questa divisione è già stato disputato.'});}
+          const activity=await client.query("SELECT count(m.id)::int AS n FROM fantahub.legends_world_clubs c JOIN fantahub.legends_world_matches m ON m.user_id=c.user_id AND m.season=c.season AND m.match_type='league' WHERE c.division=$1 AND c.season=$2",[p.division,p.season]);
+          if(Number(activity.rows[0].n)>0){await client.query('ROLLBACK');return send(res,409,{error:'Il Torneo Estivo deve essere completato prima della prima giornata di campionato.'});}
+          const clubs=await client.query(\`SELECT c.user_id,c.club_name,c.stadium_level,c.training_level,c.academy_level,c.reputation,
+            COALESCE(round(avg(pl.overall*pl.fitness/100.0)),45)::int
+              +round(c.stadium_level*1.5)::int+c.training_level+round(c.academy_level*.5)::int AS power
+            FROM fantahub.legends_world_clubs c
+            LEFT JOIN fantahub.legends_world_players pl ON pl.owner_user_id=c.user_id AND pl.injury_days=0
+            WHERE c.division=$1 AND c.season=$2
+            GROUP BY c.user_id,c.club_name,c.stadium_level,c.training_level,c.academy_level,c.reputation
+            ORDER BY c.created_at,c.user_id\`,[p.division,p.season]);
+          if(clubs.rowCount<2){await client.query('ROLLBACK');return send(res,409,{error:'Il Torneo Estivo richiede almeno due club nella divisione.'});}
+          const participants=clubs.rows.slice(),ring=participants.slice();
+          if(ring.length%2)ring.push(null);
+          const totalRounds=ring.length-1;
+          const tournament=await client.query(\`INSERT INTO fantahub.legends_world_summer_tournaments(season,division,current_round,total_rounds)
+            VALUES($1,$2,$3,$3) RETURNING id\`,[p.season,p.division,totalRounds]);
+          const tournamentId=tournament.rows[0].id;
+          const byId=new Map(participants.map(club=>[String(club.user_id),club]));
+          let rotating=ring.slice(1);
+          for(let round=1;round<=totalRounds;round++){
+            const arranged=[ring[0],...rotating];
+            for(let index=0;index<arranged.length/2;index++){
+              let home=arranged[index],away=arranged[arranged.length-1-index];
+              if(!home||!away)continue;
+              if(round%2===0)[home,away]=[away,home];
+              const homePower=Number(home.power),awayPower=Number(away.power);
+              const homeScore=Math.max(0,Math.min(5,Math.round(1.2+(homePower-awayPower)/13+Math.random()*1.7)));
+              const awayScore=Math.max(0,Math.min(5,Math.round(1.2+(awayPower-homePower)/13+Math.random()*1.7)));
+              const winnerId=homeScore>awayScore?home.user_id:awayScore>homeScore?away.user_id:(Math.random()<.5?home.user_id:away.user_id);
+              await client.query(\`INSERT INTO fantahub.legends_world_summer_matches(
+                tournament_id,round,match_no,home_user_id,away_user_id,home_name,away_name,home_power,away_power,home_score,away_score,winner_user_id)
+                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)\`,
+                [tournamentId,round,index+1,home.user_id,away.user_id,home.club_name,away.club_name,homePower,awayPower,homeScore,awayScore,winnerId]);
+            }
+            rotating=[rotating[rotating.length-1],...rotating.slice(0,-1)];
+          }
+          const table=await client.query(\`SELECT c.user_id,c.club_name,
+            COALESCE(sum(CASE WHEN m.home_user_id=c.user_id THEN CASE WHEN m.home_score>m.away_score THEN 3 WHEN m.home_score=m.away_score THEN 1 ELSE 0 END
+              WHEN m.away_user_id=c.user_id THEN CASE WHEN m.away_score>m.home_score THEN 3 WHEN m.away_score=m.home_score THEN 1 ELSE 0 END ELSE 0 END),0)::int AS points,
+            COALESCE(sum(CASE WHEN m.home_user_id=c.user_id THEN m.home_score-m.away_score WHEN m.away_user_id=c.user_id THEN m.away_score-m.home_score ELSE 0 END),0)::int AS goal_difference,
+            COALESCE(sum(CASE WHEN m.home_user_id=c.user_id THEN m.home_score WHEN m.away_user_id=c.user_id THEN m.away_score ELSE 0 END),0)::int AS goals_for
+            FROM fantahub.legends_world_clubs c
+            LEFT JOIN fantahub.legends_world_summer_matches m ON m.tournament_id=$1 AND (m.home_user_id=c.user_id OR m.away_user_id=c.user_id)
+            WHERE c.user_id=ANY($2::uuid[]) GROUP BY c.user_id,c.club_name
+            ORDER BY points DESC,goal_difference DESC,goals_for DESC,c.user_id ASC\`,[tournamentId,participants.map(club=>club.user_id)]);
+          const champion=table.rows[0],runnerUp=table.rows[1]||null;
+          await client.query("UPDATE fantahub.legends_world_summer_tournaments SET status='completed',champion_user_id=$2,updated_at=now() WHERE id=$1",[tournamentId,champion.user_id]);
+          await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+250,reputation=reputation+15,updated_at=now() WHERE user_id=$1',[champion.user_id]);
+          if(runnerUp)await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+120,reputation=reputation+8,updated_at=now() WHERE user_id=$1',[runnerUp.user_id]);
+          await client.query("INSERT INTO fantahub.legends_world_actions(user_id,action_code,detail,coins_delta,reputation_delta) SELECT unnest($1::uuid[]),'summer_tournament',$2,0,0 ON CONFLICT(user_id,action_code,action_day) DO NOTHING",[participants.map(club=>club.user_id),'Torneo Estivo completato: '+champion.club_name+' campione della divisione '+p.division+'.']);
+          detail='Torneo Estivo '+p.season+' · '+p.division+' completato in '+totalRounds+' turni. Campione: '+champion.club_name+' ('+champion.points+' punti). Premio: 250 monete e 15 reputazione.';
+          if(runnerUp)detail+=' Secondo posto: '+runnerUp.club_name+' ('+runnerUp.points+' punti), premio 120 monete e 8 reputazione.';
+          actionCode='summer_tournament_'+p.season+'_'+p.division;
         }else if(action==='supercup'){
           const history=await client.query('SELECT season,division_before FROM fantahub.legends_world_season_summaries WHERE user_id=$1 ORDER BY season DESC LIMIT 1',[user.id]);
           if(!history.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Completa la prima stagione per qualificarti alla Supercoppa.'});}
