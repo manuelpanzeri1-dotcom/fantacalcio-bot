@@ -2,6 +2,10 @@
 
 Questa checklist è il passaggio finale di configurazione. Il codice non contiene segreti e non deve contenerli.
 
+## Backup e restore
+- La CI esegue `pg_dump` e `pg_restore` su PostgreSQL 16 e confronta i conteggi delle tabelle principali dopo il ripristino.
+- Questo prova il formato e la procedura su un database di test, non crea backup del database reale. Prima del deploy definitivo serve comunque un backup del database collegato e una prova di ripristino su un target separato.
+
 ## Database persistente
 - Non collegare i dati reali a Render Free Postgres: scade dopo 30 giorni e non offre backup. Seguire [DATABASE-HOSTING.md](./DATABASE-HOSTING.md) e usare un PostgreSQL persistente esterno, per esempio Neon Free nella fase iniziale.
 - Verificare il provider e il piano effettivi dietro `FANTAHUB_DATABASE_URL`. La stringa non va condivisa in chat o committata.
