@@ -2157,27 +2157,27 @@ async function route(req, res) {
               await client.query('UPDATE fantahub.legends_world_youth_cups SET current_round=$2,updated_at=now() WHERE id=$1',[cup.id,round]);
             }
           }else{
-            const clubs=await client.query(\`SELECT c.user_id,c.club_name,c.reputation,c.academy_level,
+            const clubs=await client.query(`SELECT c.user_id,c.club_name,c.reputation,c.academy_level,
               COALESCE(round(avg(pl.overall*pl.fitness/100.0)),35)::int+round(c.academy_level*1.5)::int AS power
               FROM fantahub.legends_world_clubs c
               LEFT JOIN fantahub.legends_world_players pl ON pl.owner_user_id=c.user_id AND pl.age<=21 AND pl.injury_days=0
               WHERE c.division=$1 AND c.season=$2
                 AND ($3=1 OR c.user_id=ANY(SELECT winner_user_id FROM fantahub.legends_world_youth_cup_matches WHERE cup_id=$4 AND round=$3-1))
               GROUP BY c.user_id,c.club_name,c.reputation,c.academy_level
-              ORDER BY power DESC,c.reputation DESC,c.user_id ASC\`,[p.division,p.season,round,cup.id]);
+              ORDER BY power DESC,c.reputation DESC,c.user_id ASC`,[p.division,p.season,round,cup.id]);
             if(clubs.rowCount<2){await client.query('ROLLBACK');return send(res,409,{error:'La Coppa Primavera richiede almeno due club nella tua divisione.'});}
             participants=clubs.rows;
           }
           if(participants.length>1){
             let entrants=[];
             if(existing.rowCount){
-              const rows=await client.query(\`SELECT c.user_id,c.club_name,c.reputation,c.academy_level,
+              const rows=await client.query(`SELECT c.user_id,c.club_name,c.reputation,c.academy_level,
                 COALESCE(round(avg(pl.overall*pl.fitness/100.0)),35)::int+round(c.academy_level*1.5)::int AS power
                 FROM fantahub.legends_world_clubs c
                 LEFT JOIN fantahub.legends_world_players pl ON pl.owner_user_id=c.user_id AND pl.age<=21 AND pl.injury_days=0
                 WHERE c.user_id=ANY($1::uuid[])
                 GROUP BY c.user_id,c.club_name,c.reputation,c.academy_level
-                ORDER BY power DESC,c.reputation DESC,c.user_id ASC\`,[participants]);
+                ORDER BY power DESC,c.reputation DESC,c.user_id ASC`,[participants]);
               entrants=rows.rows;
             }else entrants=participants;
             const pairs=[];
@@ -2186,16 +2186,16 @@ async function route(req, res) {
             for(let index=0;index<pairs.length;index++){
               const [home,away]=pairs[index];
               if(!away){
-                await client.query(\`INSERT INTO fantahub.legends_world_youth_cup_matches(cup_id,round,match_no,home_user_id,home_name,away_name,home_power,winner_user_id)
-                  VALUES($1,$2,$3,$4,$5,'BYE',$6,$4)\`,[cup.id,round,index+1,home.user_id,home.club_name,home.power]);
+                await client.query(`INSERT INTO fantahub.legends_world_youth_cup_matches(cup_id,round,match_no,home_user_id,home_name,away_name,home_power,winner_user_id)
+                  VALUES($1,$2,$3,$4,$5,'BYE',$6,$4)`,[cup.id,round,index+1,home.user_id,home.club_name,home.power]);
                 continue;
               }
               const homePower=Number(home.power),awayPower=Number(away.power);
               const homeScore=Math.max(0,Math.min(5,Math.round(1.2+(homePower-awayPower)/12+Math.random()*1.7)));
               const awayScore=Math.max(0,Math.min(5,Math.round(1.2+(awayPower-homePower)/12+Math.random()*1.7)));
               const winner=homeScore===awayScore?(Math.random()<0.5?home:away):(homeScore>awayScore?home:away);
-              await client.query(\`INSERT INTO fantahub.legends_world_youth_cup_matches(cup_id,round,match_no,home_user_id,away_user_id,home_name,away_name,home_power,away_power,home_score,away_score,winner_user_id)
-                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)\`,[cup.id,round,index+1,home.user_id,away.user_id,home.club_name,away.club_name,homePower,awayPower,homeScore,awayScore,winner.user_id]);
+              await client.query(`INSERT INTO fantahub.legends_world_youth_cup_matches(cup_id,round,match_no,home_user_id,away_user_id,home_name,away_name,home_power,away_power,home_score,away_score,winner_user_id)
+                VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,[cup.id,round,index+1,home.user_id,away.user_id,home.club_name,away.club_name,homePower,awayPower,homeScore,awayScore,winner.user_id]);
               await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+60,updated_at=now() WHERE user_id=$1',[winner.user_id]);
               await client.query('UPDATE fantahub.legends_world_clubs SET coins=coins+25,updated_at=now() WHERE user_id=$1',[winner.user_id===home.user_id?away.user_id:home.user_id]);
             }
