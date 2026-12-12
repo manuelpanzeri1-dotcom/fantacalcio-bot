@@ -91,7 +91,7 @@ try{
   assert.ok(csp.includes("frame-ancestors 'none'")&&csp.includes('https://cdn.jsdelivr.net'),'The application CSP must prevent framing and explicitly allow only the required XLSX script CDN');
   assert.ok(nonceMatch&&!csp.includes("script-src 'self' 'unsafe-inline'"),'Inline application scripts must be authorized with a per-response nonce instead of unsafe-inline');
   assert.ok(publicHtml.includes('nonce="'+nonceMatch[1]+'"'),'The served HTML must carry the exact nonce used in its CSP');
-  assert.ok(!/\\son[a-z]+=["']/i.test(publicHtml),'The application must not rely on inline HTML event handlers');
+  assert.ok(!/\son[a-z]+=["']/i.test(publicHtml),'The application must not rely on inline HTML event handlers');
   const secureApi=await fetch(origin+'/api/me');
   assert.equal(secureApi.headers.get('x-frame-options'),'DENY','API responses must share the security headers');
   const fixtureHomeMigration=await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='fantahub' AND table_name='legends_world_fixtures' AND column_name='is_home'");
