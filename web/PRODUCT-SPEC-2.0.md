@@ -139,15 +139,15 @@ Questa sezione sostituisce le descrizioni del precedente stato del calendario e 
 - L'endpoint `GET /api/leagues/:id/data-status` e la relativa interfaccia mostrano ultimo import, categorie e righe caricate. La fonte viene indicata come file forniti dall'utente; l'interfaccia chiarisce che non esiste accesso automatico all'account Leghe.it.
 
 ### Ultima verifica automatica
-- Commit verificato: `a3374fd03c59cc74dc2679c6b7abdf3ffdfdb21b`.
-- GitHub Actions `49016083732`: successo su installazione dipendenze, controllo sintassi API, controllo del frontend, verifica degli asset e test d'integrazione PostgreSQL.
+- Commit verificato: `5fd0bf173b2c15237388a0f680e981e01fa5046c`.
+- GitHub Actions `49016187925`: successo su installazione dipendenze, controllo sintassi API, controllo del frontend, verifica degli asset e test d'integrazione PostgreSQL.
 - La suite automatica comprende ora regressioni per classifica storica stabile durante le promozioni/retrocessioni, Supercoppa bloccata finché tutti i manager non hanno completato le 36 giornate, rifiuto lato API delle richieste premature e occultamento di un eventuale campione provvisorio obsoleto.
 - Le competizioni Legends sono serializzate per divisione/stagione. La Coppa, Coppa Primavera, Supercoppa e Torneo Estivo hanno persistenza condivisa e test; i risultati estivi distinguono correttamente vittorie, pareggi e sconfitte, con premi e audit coerenti.
 - Il calendario è testato con due, tre e quattro manager. Le divisioni dispari assegnano un avversario virtuale al club in pausa e ripetono lo stesso avversario nel ritorno, invertendo casa/trasferta. Anche Coppa Legends e Coppa Primavera sono collaudate con tre manager e passaggio del bye.
 - La carriera persistente è collaudata su due stagioni consecutive, con avanzamento alla terza e archivio che conserva entrambe le stagioni. L'Albo d'Oro globale raccoglie i campioni di campionato, Coppa Legends, Coppa Primavera, Supercoppa e Torneo Estivo; il test verifica tutte e cinque le competizioni.
 - Lo staff è collaudato su ingaggio, stipendi arretrati, upgrade, risoluzione volontaria e uscita automatica quando il club non può pagare. I conflitti di azioni duplicate ora restituiscono un messaggio corretto, non un falso errore di sfida.
 - La classifica live e quella di fine stagione conservano i manager che hanno già terminato e cambiato divisione, mostrando anche la destinazione di promozione/retrocessione. Il campione viene registrato soltanto quando tutti i club hanno completato 36 partite; la Supercoppa resta bloccata fino a quel momento.
-- Il rollout Free → Premium → Pro è ora esplicito: Pro è disattivato di default da `FANTAHUB_PRO_ENABLED=false`, il backend rifiuta il checkout finché non viene abilitato, i codici regalo concedono Premium Individuale senza sbloccare Pro e il controllo frontend impedisce che Pro venga mostrato come acquistabile prima dell'attivazione.
+- Il rollout Free → Premium → Pro è ora esplicito: Render imposta `FANTAHUB_FREE_LAUNCH=true` e `FANTAHUB_PRO_ENABLED=false`; il backend rifiuta il checkout Pro finché non viene abilitato, i codici regalo concedono Premium Individuale senza sbloccare Pro e il controllo frontend impedisce che Pro venga mostrato come acquistabile prima dell'attivazione.
 - Questa verifica non equivale a una prova nel database Render o a una verifica visuale reale su dispositivi.
 
 ### Blocchi ancora necessari prima di dichiarare il rilascio pronto
