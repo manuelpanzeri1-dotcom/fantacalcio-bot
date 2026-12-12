@@ -611,7 +611,7 @@ try{
   assert.equal(dataStatus.source,'user-file-import','The dashboard must identify imports as user-supplied files, not automatic Leghe sync');
   assert.equal(Number(dataStatus.totalRows),12,'The provenance endpoint must count all saved import rows');
   assert.equal(Number(dataStatus.totalImports),5,'The provenance endpoint must record each imported data category');
-  assert.deepEqual(new Set(dataStatus.byKind.map(item=>item.kind)),new Set(['rosters','standings','calendar','results','listone']),'The provenance endpoint must identify each imported category');
+  assert.deepEqual(dataStatus.byKind.map(item=>item.kind).sort(),['calendar','listone','results','rosters','standings'],'The provenance endpoint must identify each imported category');
   assert.ok(dataStatus.latestImportAt,'The provenance endpoint must expose the latest successful import time');
   assert.ok(pageHtml.includes("knownRoleOverrides={skorupski:'P',terracciano:'P',fazzini:'C',alajbegovic:'C'"),'Fantafulcho Classic known roles must override missing or wrong source role labels');
   assert.ok(pageHtml.includes('function organizePageSections(){')&&!pageHtml.includes('fh-page-tabs'),'Page content must remain in a natural flow without invented section tabs');
