@@ -21,7 +21,7 @@ console.log("FantaHub frontend syntax and wiring checks passed.");
 // Exercise the real workbook parser in isolation with a deterministic XLSX adapter.
 // Fantafulcho-only corrections must never leak into another league's import.
 const parserStart = html.indexOf("function importNorm(");
-const parserEnd = html.indexOf("\\nconst $=", parserStart);
+const parserEnd = html.indexOf("\nconst $=", parserStart);
 if (parserStart < 0 || parserEnd < 0) throw new Error("Import parser boundaries not found");
 const parserSource = html.slice(parserStart, parserEnd);
 const parserContext = {
