@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import assert from "node:assert/strict";
 import vm from "node:vm";
 
 const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
@@ -16,3 +17,49 @@ if (!(html.indexOf('href="/fantahub-2.css"') > html.lastIndexOf("</style>"))) th
 if (!html.includes('id="theme-toggle"') || !html.includes('src="/fantahub-theme.js"')) throw new Error("Theme switch is not wired into the page");
 if (!html.includes("async function loadLegendsPage()") || !html.includes("/api/legends/world")) throw new Error("Independent Legends Manager UI is missing");
 console.log("FantaHub frontend syntax and wiring checks passed.");
+
+// Exercise the real workbook parser in isolation with a deterministic XLSX adapter.
+// Fantafulcho-only corrections must never leak into another league's import.
+const parserStart = html.indexOf("function importNorm(");
+const parserEnd = html.indexOf("\\nconst $=", parserStart);
+if (parserStart < 0 || parserEnd < 0) throw new Error("Import parser boundaries not found");
+const parserSource = html.slice(parserStart, parserEnd);
+const parserContext = {
+  XLSX: {
+    utils: {
+      sheet_to_json(sheet, options = {}) {
+        return options.header === 1 ? (sheet.matrix || []) : (sheet.rows || []);
+      }
+    }
+  }
+};
+vm.createContext(parserContext);
+const parserChecks = `
+const workbook = {
+  SheetNames: ["ROSE"],
+  Sheets: {
+    ROSE: {
+      rows: [
+        { Squadra: "Team A", Giocatore: "Fazzini", Ruolo: "P", Prezzo: 5 },
+        { Squadra: "Super Barciolona", Giocatore: "Theate", Ruolo: "A", Prezzo: "" },
+        { Squadra: "Team Z", Giocatore: "Theate", Ruolo: "D", Prezzo: "" }
+      ]
+    }
+  }
+};
+const ordinary = parseImportWorkbook(workbook, "rosters", "Lega di prova");
+const fantafulcho = parseImportWorkbook(workbook, "rosters", "Fantafulcho");
+globalThis.__parserResult = {
+  ordinaryFazziniRole: ordinary.rows.find(row => row.player === "Fazzini")?.role,
+  ordinaryTheateTeams: ordinary.rows.filter(row => row.player === "Theate").map(row => row.team).sort(),
+  fantafulchoFazziniRole: fantafulcho.rows.find(row => row.player === "Fazzini")?.role,
+  fantafulchoTheate: fantafulcho.rows.filter(row => row.player === "Theate").map(row => ({ team: row.team, role: row.role }))
+};
+`;
+new vm.Script(parserSource + parserChecks, { filename: "web/import-parser-tests.js" }).runInContext(parserContext);
+assert.equal(parserContext.__parserResult.ordinaryFazziniRole, "P", "Other leagues must keep the imported official role");
+assert.deepEqual(parserContext.__parserResult.ordinaryTheateTeams, ["Super Barciolona", "Team Z"], "Other leagues must not receive Fantafulcho-specific roster ownership corrections");
+assert.equal(parserContext.__parserResult.fantafulchoFazziniRole, "C", "Fantafulcho's confirmed role correction must still apply in that league");
+assert.deepEqual(parserContext.__parserResult.fantafulchoTheate, [{ team: "Super Barciolona", role: "D" }], "Fantafulcho's confirmed roster correction must remain scoped to that league");
+console.log("Import parser league-isolation checks passed.");
+
