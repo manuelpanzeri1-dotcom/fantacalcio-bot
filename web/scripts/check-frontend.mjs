@@ -20,6 +20,7 @@ if (!html.includes("async function loadLegendsPage()") || !html.includes("/api/l
 if (!html.includes("d.hallOfFame") || !html.includes("Campioni di Legends") || !html.includes("LA TUA CARRIERA")) throw new Error("The global Hall of Fame and personal career archive must both be visible");
 if (!html.includes("proEnabled=!!d.proEnabled") || !html.includes("!proEnabled?'Pro in arrivo'")) throw new Error("The later Pro tier must remain visibly gated by its rollout flag");
 if (!renderConfig.includes('key: FANTAHUB_FREE_LAUNCH\n        value: "true"') || !renderConfig.includes('key: FANTAHUB_PRO_ENABLED\n        value: "false"')) throw new Error("Render must launch with the free promotion open and Pro disabled");
+if (!renderConfig.includes("healthCheckPath: /api/health/ready")) throw new Error("Render must use the database-aware readiness endpoint");
 console.log("FantaHub frontend syntax and wiring checks passed.");
 
 // Exercise the real workbook parser in isolation with a deterministic XLSX adapter.
