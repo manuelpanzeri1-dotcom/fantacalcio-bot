@@ -491,7 +491,7 @@ try{
       const returnOpponent=opponent.schedule.find(item=>Number(item.matchday)===day+3);
       assert.equal(returnFixture.opponent_name,fixture.opponent_name,'The return leg must repeat the same opponent');
       assert.equal(Boolean(returnFixture.is_home),!Boolean(fixture.is_home),'The return leg must reverse the home-and-away designation');
-      assert.equal(returnOpponent.opponent_name,opponent.manager.name,'The opponent must see the same return-leg fixture');
+      assert.equal(returnOpponent.opponent_name,entry.manager.name,'The opponent must see the same return-leg fixture');
     }
   }
 
