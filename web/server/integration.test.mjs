@@ -784,6 +784,11 @@ try{
   assert.equal(legacyBilling.proEnabled,false,'The Pro tier must remain disabled during the initial Premium rollout');
   const blockedPro=await request('/api/billing/checkout',{method:'POST',body:{plan:'complete_premium',leagueId:league.id}});
   assert.equal(blockedPro.status,403,'The API must reject Pro checkout until the explicit later-rollout flag is enabled');
+  const previousProFlag=process.env.FANTAHUB_PRO_ENABLED;
+  process.env.FANTAHUB_PRO_ENABLED='true';
+  const enabledProStatus=await ok('/api/billing/status?leagueId='+league.id);
+  assert.equal(enabledProStatus.proEnabled,true,'The Pro tier must become visible only when the explicit rollout flag is enabled');
+  if(previousProFlag===undefined)delete process.env.FANTAHUB_PRO_ENABLED;else process.env.FANTAHUB_PRO_ENABLED=previousProFlag;
   const giftAccess=await ok('/api/premium-codes/redeem',{method:'POST',body:{code:giftCode.token}});
   assert.equal(giftAccess.premium,true,'Redeeming a gift code must grant Premium');
   assert.ok(new Date(giftAccess.endsAt)>new Date(),'Gift code must set a Premium expiry');
