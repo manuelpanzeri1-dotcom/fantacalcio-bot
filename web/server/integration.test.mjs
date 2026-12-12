@@ -786,7 +786,8 @@ try{
   assert.ok(new Date(giftAccess.endsAt)>new Date(),'Gift code must set a Premium expiry');
   const redeemedBilling=await ok('/api/billing/status?leagueId='+league.id);
   assert.equal(redeemedBilling.individual,true,'Gift code must grant Individual Premium');
-  assert.equal(redeemedBilling.league,true,'Gift code must grant shared Premium features');
+  assert.equal(redeemedBilling.league,false,'An Individual Premium gift code must not silently grant a league subscription');
+  assert.equal(redeemedBilling.complete,false,'An Individual Premium gift code must not unlock the later Pro tier');
   const duplicateRedeem=await request('/api/premium-codes/redeem',{method:'POST',body:{code:giftCode.token}});
   assert.equal(duplicateRedeem.status,409,'A user cannot redeem the same code twice');
   cookie=ownerCookie;
