@@ -309,6 +309,30 @@ async function ensureLegendsTables(){
     ended_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE(user_id,season)
   )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_division_champions(
+    season integer NOT NULL,
+    division text NOT NULL,
+    champion_user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    points integer NOT NULL DEFAULT 0,
+    played integer NOT NULL DEFAULT 0,
+    updated_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY(season,division)
+  )`);
+  await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_supercups(
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    season integer NOT NULL,
+    division text NOT NULL,
+    league_champion_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    cup_champion_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    home_name text NOT NULL,
+    away_name text NOT NULL,
+    home_score integer NOT NULL,
+    away_score integer NOT NULL,
+    winner_user_id uuid NOT NULL REFERENCES fantahub.users(id) ON DELETE CASCADE,
+    double_champion boolean NOT NULL DEFAULT false,
+    played_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE(season,division)
+  )`);
   await pool.query(`CREATE TABLE IF NOT EXISTS fantahub.legends_world_cups(
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     season integer NOT NULL,
@@ -2709,6 +2733,13 @@ async function resolveLegendsDivisionPlacement(client,userId,division,season,fal
   const total=table.rowCount;
   const rankIndex=table.rows.findIndex(row=>String(row.user_id)===String(userId));
   const rank=rankIndex<0?total:rankIndex+1;
+  if(table.rowCount){
+    const champion=table.rows[0];
+    await client.query(`INSERT INTO fantahub.legends_world_division_champions(season,division,champion_user_id,points,played)
+      VALUES($1,$2,$3,$4,$5)
+      ON CONFLICT(season,division) DO UPDATE SET champion_user_id=EXCLUDED.champion_user_id,points=EXCLUDED.points,played=EXCLUDED.played,updated_at=now()`,
+      [season,division,champion.user_id,Number(champion.points),Number(champion.played)]);
+  }
   let nextDivision=division,decision='Conferma';
   if(total>=3){
     const promotionPlaces=Math.max(1,Math.ceil(total*0.2));
