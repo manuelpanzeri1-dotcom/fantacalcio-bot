@@ -1,22 +1,19 @@
 {
-  "name": "fantacalcio-bot",
-  "version": "1.0.0",
-  "description": "Bot WhatsApp intelligente per il fantacalcio",
+  "name": "fantahub",
+  "version": "2.0.0",
+  "private": true,
+  "description": "FantaHub: piattaforma di supporto e analisi per leghe di fantacalcio",
   "type": "module",
-  "main": "index.js",
+  "main": "web/server/index.js",
   "scripts": {
-    "start": "node index.js",
-    "check": "for f in index.js src/fantafulcho-v2.js src/formation.js src/transfers.js src/xlsx-reader.js src/league-import.js; do echo CHECK:$f; node --check \"$f\" || exit 1; done",
-    "check:web": "node --check web/server/index.js && node web/scripts/check-frontend.mjs"
+    "start": "node web/server/index.js",
+    "check:web": "node --check web/server/index.js && node web/scripts/check-frontend.mjs",
+    "test": "npm run check:web"
+  },
+  "engines": {
+    "node": ">=22"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "^6.7.18",
-    "pg": "^8.23.1",
-    "pino": "^9.6.0",
-    "qrcode-terminal": "^0.12.0"
-  },
-  "allowScripts": {
-    "@whiskeysockets/baileys@6.7.24": true,
-    "protobufjs@7.6.6": true
+    "pg": "^8.23.1"
   }
 }

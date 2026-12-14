@@ -3,8 +3,7 @@ name: FantaHub Web Check
 on:
   push:
     branches:
-      - feature/fantafulcho-web-v1
-      - prototype/fantahub-premium
+      - release/fantahub-site-only
       - rebuild/fantahub-2-real-product
     paths:
       - "web/**"
