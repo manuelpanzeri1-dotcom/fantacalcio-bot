@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { chromium } from 'playwright';
 
 const port=4173,origin='http://127.0.0.1:'+port;
+mkdirSync('artifacts',{recursive:true});
 const staticServer=spawn('python3',['-m','http.server',String(port),'--directory','web'],{stdio:'ignore'});
 let browser;
 try{
@@ -19,6 +21,8 @@ try{
   await page.route('**/api/me',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({error:'Sessione non attiva'})}));
   await page.route('**/api/register',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Le registrazioni pubbliche saranno aperte dopo la pubblicazione dei termini e dell’informativa privacy.'})}));
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await page.waitForTimeout(500);
+  await page.screenshot({path:'artifacts/fantahub-guest-desktop.png',fullPage:true});
   assert.equal(await page.title(),'FantaHub | Fantasy Intelligence');
   assert.equal(await page.locator('.brand').innerText().then(x=>x.includes('FantaHub')),true,'The FantaHub brand must render');
   await page.locator('#theme-toggle').click();
@@ -36,6 +40,8 @@ try{
   await page.waitForFunction(()=>document.querySelector('#auth-message')?.textContent.includes('registrazioni pubbliche'));
   assert.ok((await page.locator('#auth-message').innerText()).includes('registrazioni pubbliche'),'The UI must show the legal registration gate returned by the API');
   await page.setViewportSize({width:390,height:844});
+  await page.waitForTimeout(250);
+  await page.screenshot({path:'artifacts/fantahub-guest-mobile.png',fullPage:true});
   const layout=await page.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
   assert.ok(layout.scrollWidth<=layout.width+2,'The mobile page must not introduce horizontal page overflow: '+JSON.stringify(layout));
   assert.deepEqual(pageErrors,[],'The browser must not raise uncaught JavaScript errors');
@@ -51,6 +57,8 @@ try{
     power:0,trainedToday:false,academyDoneToday:false,academyAvailable:false,youthDoneToday:false,youthAvailable:false,injuredCount:0,playedToday:false
   })}));
   await signedInPage.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await signedInPage.waitForTimeout(500);
+  await signedInPage.screenshot({path:'artifacts/fantahub-authenticated-desktop-empty-league.png',fullPage:true});
   await signedInPage.locator('#first-league-create').waitFor({state:'visible'});
   await signedInPage.locator('.nav [data-page="legends"]').click();
   await signedInPage.getByRole('heading',{name:'Campioni di Legends'}).waitFor({state:'visible'});
@@ -64,6 +72,8 @@ try{
     assert.equal(await signedInPage.locator('.nav [data-page="'+section+'"]').getAttribute('class').then(value=>value.includes('active')),true,'The '+section+' navigation item must switch the active view');
   }
   await signedInPage.setViewportSize({width:390,height:844});
+  await signedInPage.waitForTimeout(250);
+  await signedInPage.screenshot({path:'artifacts/fantahub-authenticated-mobile.png',fullPage:true});
   assert.equal(await signedInPage.locator('#mobile-more-menu').isVisible(),false,'The mobile overflow menu must stay hidden until requested');
   await signedInPage.locator('#mobile-more-toggle').click();
   assert.equal(await signedInPage.locator('#mobile-more-menu').isVisible(),true,'The mobile overflow menu must open from its toggle');
