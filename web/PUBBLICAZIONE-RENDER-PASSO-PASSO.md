@@ -117,3 +117,21 @@ Solo dopo aver completato i controlli:
 2. In Render usa il rollback al deploy precedente.
 3. Conserva i log dell'errore e il commit SHA del deploy.
 4. Se il database segnala schema o migrazioni mancanti, fermati: prima va analizzato il log e verificata la compatibilità dello schema, senza reset.
+
+
+## 9. Ottenere le schermate aggiornate del frontend
+
+Il workflow GitHub Actions include ora la cattura di quattro schermate del frontend reale usando il browser Chromium e API simulate, senza dati personali o dati della produzione:
+- desktop ospite;
+- mobile ospite;
+- desktop autenticato senza lega collegata;
+- mobile autenticato.
+
+Per generare l'anteprima:
+1. Apri [GitHub Actions](https://github.com/manuelpanzeri1-dotcom/fantacalcio-bot/actions/workflows/fintahub-web-check.yml).
+2. Seleziona **FantaHub Web Check**.
+3. Premi **Run workflow** e scegli il branch `release/fantahub-site-only`.
+4. Attendi che il job termini con successo.
+5. Scarica l'artefatto **fantahub-current-ui-renders** dalla sezione Artifacts della run.
+
+Queste immagini rappresentano il codice del branch con risposte API simulate: mostrano la UI e i suoi stati, non i dati reali di Neon né il sito già pubblicato su Render. Il collaudo visivo live va eseguito separatamente dopo il deploy di preview.
