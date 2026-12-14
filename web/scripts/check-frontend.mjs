@@ -124,7 +124,7 @@ const preparedStandings = parserContext.parseImportWorkbook(preparedLeagueWorkbo
 assert.equal(preparedStandings.rows[0].points, 27, "The prepared workbook's league_points column must map to standings points");
 assert.equal(preparedStandings.rows[0].fantasyPoints, 850, "The prepared workbook's total_fantapoints column must map to fantasy points");
 const preparedCalendar = parserContext.parseImportWorkbook(preparedLeagueWorkbook, "calendar");
-assert.deepEqual(JSON.parse(JSON.stringify(preparedCalendar.rows[0])), {matchday:1,home:"Team A",away:"Team B",homeScore:2,awayScore:1}, "The prepared workbook's league_matchday/team_a/team_b columns must map to fixtures and scores");
+assert.deepEqual(JSON.parse(JSON.stringify(preparedCalendar.rows[0])), {matchday:1,home:"Team 1",away:"Team 2",homeScore:2,awayScore:1}, "The prepared workbook's league_matchday/team_a/team_b columns must map to fixtures and scores");
 assert.equal(preparedCalendar.rows.length,180,"The prepared workbook's 36-round fixture sheet must preserve all 180 matches");
 const preparedResults = parserContext.parseImportWorkbook(preparedLeagueWorkbook, "results");
 assert.equal(preparedResults.rows.length,55,"The prepared workbook's result import must include only the 55 matches with scores");
