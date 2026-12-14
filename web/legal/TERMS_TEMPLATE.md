@@ -19,6 +19,9 @@ L'utente deve fornire informazioni corrette, mantenere riservate le credenziali 
 ## 4. Funzioni gratuite
 Le funzioni base indicate nell'interfaccia, tra cui rose, classifica, calendario, risultati, mercato, import/export e statistiche di base, restano disponibili senza abbonamento, salvo modifiche future comunicate in modo trasparente.
 
+## 4-bis. Promozione di lancio
+Durante la promozione, gli account creati mentre l'offerta è attiva ricevono l'accesso gratuito previsto dalla promozione per 12 mesi dalla registrazione. La scadenza è personale e viene registrata nell'account. La promozione non crea un abbonamento a pagamento, non attiva rinnovi automatici e non genera addebiti alla scadenza. La chiusura dell'offerta riguarda le nuove registrazioni e non anticipa la scadenza degli account già ammessi. Specificare in modo visibile quali funzioni sono incluse e verificare che la descrizione corrisponda ai flag effettivi del servizio.
+
 ## 5. Piani Premium e Pro
 Prezzi da definire e approvare prima della pubblicazione:
 - Premium Individuale: [PREZZO E CICLO DI FATTURAZIONE DA DEFINIRE].
