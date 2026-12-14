@@ -74,7 +74,7 @@ Una funzione è completa solo quando esiste UI, API autorizzata, persistenza cor
 - Test d'integrazione aggiunti per persistenza, stima, limite giornaliero e avanzamento da livello 1 a livello 2.
 
 ### Ancora da completare prima della pubblicazione
-- Legends: calendario round-robin condiviso con finestre/recuperi, coppe e supercoppe, scouting progressivo e sviluppo avanzato dei giovani. L'accoppiamento automatico attuale copre i manager della stessa divisione che arrivano alla stessa giornata, non ancora un tabellone completo di stagione.
+- Legends: restano da completare finestre flessibili e recuperi del calendario, competizioni nazionali/interdivisione e scheduler esterno per simulare le giornate quando tutti i manager sono offline. Sono già presenti la stagione round-robin di 36 giornate, le coppe divisionali, Supercoppa, Torneo Estivo, Coppa Primavera, scouting progressivo e progressione giovanile. Il bilanciamento economico nel lungo periodo e la tenuta con divisioni molto popolose restano da collaudare.
 - Legends: contratti e costi ricorrenti dello staff, livelli/effetti completi di tutte le strutture, bilanciamento economico e test multiplayer su più account nel tempo.
 - FantaHub: revisione visuale e funzionale di tutte le schermate su Android e desktop; verifica di ogni pulsante e di tutti gli stati vuoti/errore/caricamento.
 - FantaHub: collaudo con esportazioni reali di più leghe Leghe.it e verifica delle fonti/aggiornamenti mostrati nelle singole schermate.
