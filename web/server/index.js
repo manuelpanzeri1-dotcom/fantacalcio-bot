@@ -1128,8 +1128,9 @@ async function route(req, res) {
     const prices=stripePrices();
     const participantResult=scope==='league'?await pool.query('SELECT count(*)::int AS count FROM fantahub.league_members WHERE league_id=$1',[leagueId]):null;
     const participantCount=scope==='league'?Math.max(1,Number(participantResult.rows[0]?.count||1)):1;
-    const amount=plan==='individual_premium'?prices.individual:plan==='league_premium'?prices.league:prices.completePerParticipant;
-    if(!Number.isInteger(amount)||amount<50||amount>50000||participantCount>500)return send(res,503,{error:'Prezzo o numero di partecipanti non valido.'});
+    const amount=plan==='individual_premium'?prices.individual:plan==='league_premium'?prices.leaguePerParticipant:prices.completePerParticipant;
+    const quantity=scope==='league'?participantCount:1;
+    if(!Number.isInteger(amount)||amount<50||amount>50000||!Number.isInteger(quantity)||quantity<1||quantity>500||amount*quantity>5000000)return send(res,503,{error:'Prezzo del piano non configurato o numero di partecipanti non valido.'});
     const metadata={scope,plan_code:plan,user_id:scope==='user'?user.id:'',league_id:scope==='league'?leagueId:''};
     const existingCustomer=await pool.query(`SELECT s.provider_customer_id FROM fantahub.subscriptions s
       LEFT JOIN fantahub.leagues l ON l.id=s.league_id
@@ -1140,10 +1141,10 @@ async function route(req, res) {
       mode:'subscription',success_url:appOrigin()+'/?billing=success',cancel_url:appOrigin()+'/?billing=cancelled',
       ...(existingCustomer.rowCount?{customer:existingCustomer.rows[0].provider_customer_id}:{customer_email:user.email}),client_reference_id:user.id,
       'line_items[0][price_data][currency]':'eur','line_items[0][price_data][unit_amount]':String(amount),
-      'line_items[0][price_data][recurring][interval]':'month','line_items[0][quantity]':String(plan==='complete_premium'?participantCount:1),'line_items[0][price_data][product_data][name]':plan==='individual_premium'?'FantaHub Premium Individuale':plan==='league_premium'?'FantaHub Premium Lega':'FantaHub Pro',
+      'line_items[0][price_data][recurring][interval]':'month','line_items[0][quantity]':String(quantity),'line_items[0][price_data][product_data][name]':plan==='individual_premium'?'FantaHub Premium Individuale':plan==='league_premium'?'FantaHub Premium Lega':'FantaHub Pro',
       'subscription_data[metadata][scope]':metadata.scope,'subscription_data[metadata][plan_code]':metadata.plan_code,
-      'subscription_data[metadata][user_id]':metadata.user_id,'subscription_data[metadata][league_id]':metadata.league_id,'subscription_data[metadata][participant_count]':String(plan==='complete_premium'?participantCount:1),
-      'metadata[scope]':metadata.scope,'metadata[plan_code]':metadata.plan_code,'metadata[user_id]':metadata.user_id,'metadata[league_id]':metadata.league_id,'metadata[participant_count]':String(plan==='complete_premium'?participantCount:1)
+      'subscription_data[metadata][user_id]':metadata.user_id,'subscription_data[metadata][league_id]':metadata.league_id,'subscription_data[metadata][participant_count]':String(quantity),
+      'metadata[scope]':metadata.scope,'metadata[plan_code]':metadata.plan_code,'metadata[user_id]':metadata.user_id,'metadata[league_id]':metadata.league_id,'metadata[participant_count]':String(quantity)
     };
     const session=await stripeApi('/checkout/sessions',params,hash('fantahub-checkout:'+user.id+':'+plan+':'+(leagueId||'')+':'+new Date().toISOString().slice(0,10)+':'+participantCount));
     return send(res,200,{url:session.url});
