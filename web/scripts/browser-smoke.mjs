@@ -69,6 +69,11 @@ try{
   assert.equal(await signedInPage.locator('#mobile-more-menu').isVisible(),true,'The mobile overflow menu must open from its toggle');
   await signedInPage.locator('#mobile-more-menu [data-page="standings"]').click();
   assert.equal(await signedInPage.locator('#mobile-more-menu').isVisible(),false,'Choosing a mobile menu section must close the overflow menu');
+  await signedInPage.locator('#mobile-more-toggle').click();
+  await signedInPage.locator('#mobile-more-menu [data-page="legends"]').click();
+  await signedInPage.locator('.lm-hero').waitFor({state:'visible'});
+  const legendsMobileLayout=await signedInPage.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
+  assert.ok(legendsMobileLayout.scrollWidth<=legendsMobileLayout.width+2,'The independent Legends Manager must fit a mobile viewport without horizontal overflow: '+JSON.stringify(legendsMobileLayout));
   const signedInLayout=await signedInPage.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
   assert.ok(signedInLayout.scrollWidth<=signedInLayout.width+2,'The signed-in mobile shell must not introduce horizontal page overflow: '+JSON.stringify(signedInLayout));
   assert.deepEqual(signedInErrors,[],'The signed-in navigation must not raise uncaught JavaScript errors');
