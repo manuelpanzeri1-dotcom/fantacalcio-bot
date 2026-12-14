@@ -1154,7 +1154,7 @@ try{
   const mailReadiness=await (await fetch(mailOrigin+'/api/health/ready')).json();
   assert.equal(mailReadiness.emailConfigured,true,'A configured Mailjet sender address must enable email readiness even when FANTAHUB_EMAIL_FROM is empty');
   assert.ok(!JSON.stringify(mailReadiness).includes('test-mailjet-key'),'Readiness must never expose email provider credentials');
-  const unsetPriceBilling=await (await fetch(mailOrigin+'/api/billing/status')).json();
+  const unsetPriceBilling=await (await fetch(mailOrigin+'/api/billing/status',{headers:{cookie:ownerCookie}})).json();
   assert.equal(unsetPriceBilling.prices.individual,0,'Unset individual price must not fall back to a sample amount');
   assert.equal(unsetPriceBilling.prices.leaguePerParticipant,0,'Unset league price must not fall back to a sample amount');
   assert.equal(unsetPriceBilling.prices.completePerParticipant,0,'Unset Pro price must not fall back to a sample amount');
