@@ -8,6 +8,7 @@ const theme = await readFile(new URL("../fantahub-theme.js", import.meta.url), "
 const redesignCss = await readFile(new URL("../fantahub-2.css", import.meta.url), "utf8");
 const server = await readFile(new URL("../server/index.js", import.meta.url), "utf8");
 const renderConfig = await readFile(new URL("../../render.yaml", import.meta.url), "utf8");
+const envExample = await readFile(new URL("../../.env.example", import.meta.url), "utf8");
 const scripts = [...html.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
 if (!scripts.length) throw new Error("No inline application script found in web/index.html");
 for (let i = 0; i < scripts.length; i++) {
@@ -33,6 +34,10 @@ if (!renderConfig.includes('key: PGSSL\n        value: "require"')) throw new Er
 for (const key of ["FANTAHUB_DATABASE_URL","FANTAHUB_APP_ORIGIN","FANTAHUB_ADMIN_EMAILS","FANTAHUB_AI_GLOBAL_DAILY_LIMIT","FANTAHUB_EMAIL_FROM","MAILJET_API_KEY","MAILJET_SECRET_KEY","MAILJET_FROM_EMAIL","RESEND_API_KEY","OPENAI_API_KEY","OPENAI_MODEL","FANTAHUB_LEGAL_NAME","FANTAHUB_LEGAL_ADDRESS","FANTAHUB_PRIVACY_EMAIL","FANTAHUB_TERMS_URL","FANTAHUB_PRIVACY_URL"]) {
   if (!renderConfig.includes("key: "+key)) throw new Error("Render blueprint is missing required environment variable "+key);
 }
+for (const key of ["FANTAHUB_INDIVIDUAL_PRICE_CENTS","FANTAHUB_LEAGUE_PRICE_PER_PARTICIPANT_CENTS","FANTAHUB_COMPLETE_PRICE_PER_PARTICIPANT_CENTS"]) {
+  if (!envExample.split("\\n").some(line => line.startsWith(key + "="))) throw new Error(".env.example is missing the backend-supported price variable " + key);
+}
+if (envExample.includes("FANTAHUB_LEAGUE_PRICE_CENTS=")) throw new Error(".env.example must not use the obsolete league price variable");
 console.log("FantaHub frontend syntax and wiring checks passed.");
 
 // Exercise the real workbook parser in isolation with a deterministic XLSX adapter.
