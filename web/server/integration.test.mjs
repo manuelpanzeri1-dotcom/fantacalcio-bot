@@ -1129,7 +1129,26 @@ try{
   assert.equal(adminRegistration.status,201,'The configured admin must still be able to create the setup account while public registration is closed');
   await db.query('DELETE FROM fantahub.users WHERE email=$1',[legalAdminEmail]);
 
-  console.log('FantaHub integration tests passed: authentication, email recovery safeguards, password rotation, account deletion and ownership transfer, billing safeguards, atomic imports, market, Premium tools, audit history, Legends and legal publication gate.');
+  if(server&&server.exitCode===null){server.kill('SIGTERM');await Promise.race([new Promise(resolve=>server.once('exit',resolve)),sleep(3000)]);server=null;}
+  const mailPort=port+2,mailOrigin='http://127.0.0.1:'+mailPort;
+  server=spawn(process.execPath,['web/server/index.js'],{
+    cwd:process.cwd(),
+    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(mailPort),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:mailOrigin+'/',FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_LEGAL_PUBLISHED:'false',FANTAHUB_LEGAL_NAME:'Test Titolare',FANTAHUB_LEGAL_ADDRESS:'Test Address',FANTAHUB_PRIVACY_EMAIL:'privacy@example.test',FANTAHUB_TERMS_URL:'https://example.test/terms',FANTAHUB_PRIVACY_URL:'https://example.test/privacy',FANTAHUB_ADMIN_EMAILS:'',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'',OPENAI_API_KEY:'',MAILJET_API_KEY:'test-mailjet-key',MAILJET_SECRET_KEY:'test-mailjet-secret',MAILJET_FROM_EMAIL:'FantaHub Test <noreply@example.test>',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:'',API_FOOTBALL_KEY:''},
+    stdio:['ignore','pipe','pipe']
+  });
+  let mailReady=false;
+  server.stderr.on('data',chunk=>{serverError+=chunk.toString();});
+  server.stdout.on('data',chunk=>{serverError+=chunk.toString();});
+  for(let i=0;i<80;i++){
+    try{const response=await fetch(mailOrigin+'/api/health/ready');if(response.status===200){mailReady=true;break;}}catch{}
+    await sleep(100);
+  }
+  assert.ok(mailReady,'The Mailjet sender configuration test server must start');
+  const mailReadiness=await (await fetch(mailOrigin+'/api/health/ready')).json();
+  assert.equal(mailReadiness.emailConfigured,true,'A configured Mailjet sender address must enable email readiness even when FANTAHUB_EMAIL_FROM is empty');
+  assert.ok(!JSON.stringify(mailReadiness).includes('test-mailjet-key'),'Readiness must never expose email provider credentials');
+
+  console.log('FantaHub integration tests passed: authentication, email recovery safeguards, password rotation, account deletion and ownership transfer, billing safeguards, atomic imports, market, Premium tools, audit history, Legends, legal publication gate and Mailjet sender readiness.');
 }catch(error){
   console.error(error);
   process.exitCode=1;
