@@ -1195,9 +1195,14 @@ async function loadAnalysis(){
 async function loadPremiumPage(){
  try{
   const d=await api('/api/billing/status?leagueId='+encodeURIComponent(selectedLeague));
-  const priceIndividual=(Number(d.prices?.individual??299)/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
-  const priceLeague=(Number(d.prices?.league??599)/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
-  const participantCount=Number(d.participantCount||0),completePerParticipant=(Number(d.prices?.completePerParticipant??149)/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'}),completeTotal=(Number(d.prices?.completeTotalCents||0)/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'});
+  const participantCount=Number(d.participantCount||0);
+  const individualPriceCents=Number(d.prices?.individual||0),leaguePerParticipantCents=Number(d.prices?.leaguePerParticipant||0),completePerParticipantCents=Number(d.prices?.completePerParticipant||0);
+  const priceIndividual=individualPriceCents>=50?(individualPriceCents/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'}):'Prezzo da definire';
+  const priceLeague=leaguePerParticipantCents>=50?(leaguePerParticipantCents/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'}):'Prezzo da definire';
+  const leagueTotal=leaguePerParticipantCents>=50?(Number(d.prices?.leagueTotalCents||0)/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'}):'Prezzo da definire';
+  const completePerParticipant=completePerParticipantCents>=50?(completePerParticipantCents/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'}):'Prezzo da definire';
+  const completeTotal=completePerParticipantCents>=50?(Number(d.prices?.completeTotalCents||0)/100).toLocaleString('it-IT',{style:'currency',currency:'EUR'}):'Prezzo da definire';
+  const individualPriceReady=individualPriceCents>=50,leaguePriceReady=leaguePerParticipantCents>=50,completePriceReady=completePerParticipantCents>=50;
   const individual=d.individual,league=d.league,complete=d.complete,configured=d.billingConfigured,aiReady=d.aiConfigured,proEnabled=!!d.proEnabled,launch=!!d.launchAccess,launchOpen=!!d.freeLaunchOpen;
   const giftSubscription=(d.subscriptions||[]).find(x=>x.provider==='promo_code'&&x.status==='active'&&(!x.ends_at||new Date(x.ends_at)>new Date()));
   const promoGift=!!giftSubscription;
