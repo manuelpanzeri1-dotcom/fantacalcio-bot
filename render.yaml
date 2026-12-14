@@ -1,0 +1,52 @@
+services:
+  - type: web
+    name: fantahub
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: node web/server/index.js
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FANTAHUB_FREE_LAUNCH
+        value: "true"
+      - key: FANTAHUB_PRO_ENABLED
+        value: "false"
+      - key: FANTAHUB_LEGAL_PUBLISHED
+        value: "false"
+      - key: FANTAHUB_LEGAL_NAME
+        sync: false
+      - key: FANTAHUB_LEGAL_ADDRESS
+        sync: false
+      - key: FANTAHUB_PRIVACY_EMAIL
+        sync: false
+      - key: FANTAHUB_TERMS_URL
+        sync: false
+      - key: FANTAHUB_PRIVACY_URL
+        sync: false
+      - key: PGSSL
+        value: "require"
+      # Use a persistent external PostgreSQL provider (e.g. Neon); never Render Free Postgres.
+      - key: FANTAHUB_DATABASE_URL
+        sync: false
+      - key: FANTAHUB_APP_ORIGIN
+        sync: false
+      - key: FANTAHUB_ADMIN_EMAILS
+        sync: false
+      - key: FANTAHUB_AI_GLOBAL_DAILY_LIMIT
+        sync: false
+      - key: FANTAHUB_EMAIL_FROM
+        sync: false
+      - key: MAILJET_API_KEY
+        sync: false
+      - key: MAILJET_SECRET_KEY
+        sync: false
+      - key: MAILJET_FROM_EMAIL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false
