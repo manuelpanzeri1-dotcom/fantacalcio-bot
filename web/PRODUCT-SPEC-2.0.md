@@ -127,6 +127,9 @@ Una funzione è completa solo quando esiste UI, API autorizzata, persistenza cor
 Questa sezione sostituisce le descrizioni del precedente stato del calendario e dello staff riportate sopra. I risultati si riferiscono al branch isolato `rebuild/fantahub-2-real-product`, non al sito di produzione.
 
 ### Verificato con test automatici PostgreSQL e frontend
+- L'import del Listone sostituisce il catalogo della stagione e sincronizza il ruolo dei calciatori già presenti nelle rose, senza cambiare squadra proprietaria o prezzo d'acquisto. UI e test di integrazione ora descrivono e verificano esattamente questo comportamento.
+- Il provider email preferisce `MAILJET_FROM_EMAIL` per il mittente Mailjet, con fallback su `FANTAHUB_EMAIL_FROM`; Resend usa `FANTAHUB_EMAIL_FROM`. La readiness viene testata anche con il solo mittente Mailjet configurato.
+
 - Il frontend reale è `web/index.html`; in produzione le route del vecchio prototipo `/prototype*` restituiscono 404.
 - La prevenzione infortuni mostra il costo effettivo calcolato dal livello del centro medico, non un prezzo fisso.
 - I contratti staff hanno livelli fino a 10, stipendi settimanali, upgrade, risoluzione e controllo esplicito contro una riassunzione duplicata nello stesso giorno.
