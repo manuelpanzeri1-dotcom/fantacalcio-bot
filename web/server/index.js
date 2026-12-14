@@ -765,6 +765,20 @@ async function hasPremium(userId,leagueId){
   const platformAdmin=promoAdmin(account.rows[0]);
   return {individual:platformAdmin||launchAccess||completeForMember||codes.includes('individual_premium'),league:!!leagueId&&(platformAdmin||launchAccess||completeForMember||r.rows.some(x=>x.league_id===leagueId&&['league_premium','complete_premium'].includes(x.plan_code))),complete:platformAdmin||completeForLeague||completeForMember,platformAdmin,launchAccess,launchAccessUntil:launchUntil,active:codes};
 }
+async function hasLegendsAccess(userId){
+  const [account,subscription]=await Promise.all([
+    pool.query('SELECT email,launch_access_until FROM fantahub.users WHERE id=$1',[userId]),
+    pool.query(`SELECT 1 FROM fantahub.subscriptions s
+      JOIN fantahub.league_members lm ON lm.league_id=s.league_id
+      WHERE lm.user_id=$1 AND s.scope='league'
+        AND s.plan_code IN ('league_premium','complete_premium')
+        AND s.status='active' AND (s.ends_at IS NULL OR s.ends_at>now())
+      LIMIT 1`,[userId])
+  ]);
+  const user=account.rows[0];
+  const launchAccess=!!user?.launch_access_until&&new Date(user.launch_access_until).getTime()>Date.now();
+  return !!user&&(promoAdmin(user)||launchAccess||subscription.rowCount>0);
+}
 async function syncCompleteSubscriptionQuantity(leagueId){
   if(!stripeSecret())return;
   const [members,subscriptions]=await Promise.all([
@@ -2042,6 +2056,7 @@ async function route(req, res) {
   }
   // Legends Manager is a separate game world: it never reads or writes real fantasy rosters.
   if(url.pathname==='/api/legends/world'){
+    if(!await hasLegendsAccess(user.id))return send(res,403,{error:'Legends Manager è incluso in Premium Lega e Pro. Durante il lancio è disponibile per gli account con accesso promozionale.'});
     const client=await pool.connect();
     try{
       if(req.method==='GET'){
