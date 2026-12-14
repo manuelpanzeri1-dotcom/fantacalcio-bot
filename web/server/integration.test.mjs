@@ -1154,12 +1154,18 @@ try{
   const mailReadiness=await (await fetch(mailOrigin+'/api/health/ready')).json();
   assert.equal(mailReadiness.emailConfigured,true,'A configured Mailjet sender address must enable email readiness even when FANTAHUB_EMAIL_FROM is empty');
   assert.ok(!JSON.stringify(mailReadiness).includes('test-mailjet-key'),'Readiness must never expose email provider credentials');
-  const unsetPriceBilling=await (await fetch(mailOrigin+'/api/billing/status',{headers:{cookie:outsiderCookie}})).json();
+  const mailLogin=await fetch(mailOrigin+'/api/login',{method:'POST',headers:{origin:mailOrigin,'content-type':'application/json'},body:JSON.stringify({email:outsider.email,password:'outside-password-123'})});
+  assert.equal(mailLogin.status,200,'An existing account must be able to log in on the isolated billing gate server');
+  const mailSessionCookie=String(mailLogin.headers.get('set-cookie')||'').split(';')[0];
+  assert.ok(mailSessionCookie,'The isolated billing gate server must issue a session cookie');
+  const unsetPriceResponse=await fetch(mailOrigin+'/api/billing/status',{headers:{cookie:mailSessionCookie}});
+  assert.equal(unsetPriceResponse.status,200,'The isolated billing gate server must return authenticated billing status');
+  const unsetPriceBilling=await unsetPriceResponse.json();
   assert.equal(unsetPriceBilling.prices.individual,0,'Unset individual price must not fall back to a sample amount');
   assert.equal(unsetPriceBilling.prices.leaguePerParticipant,0,'Unset league price must not fall back to a sample amount');
   assert.equal(unsetPriceBilling.prices.completePerParticipant,0,'Unset Pro price must not fall back to a sample amount');
   assert.equal(unsetPriceBilling.billingConfigured,false,'Stripe credentials alone must not enable billing before legal pages are explicitly published');
-  const unpublishedLegalCheckout=await fetch(mailOrigin+'/api/billing/checkout',{method:'POST',headers:{cookie:outsiderCookie,origin:mailOrigin,'content-type':'application/json'},body:JSON.stringify({plan:'individual_premium'})});
+  const unpublishedLegalCheckout=await fetch(mailOrigin+'/api/billing/checkout',{method:'POST',headers:{cookie:mailSessionCookie,origin:mailOrigin,'content-type':'application/json'},body:JSON.stringify({plan:'individual_premium'})});
   assert.equal(unpublishedLegalCheckout.status,503,'Checkout must remain blocked until legal terms and privacy are explicitly published');
 
   console.log('FantaHub integration tests passed: authentication, email recovery safeguards, password rotation, account deletion and ownership transfer, billing safeguards, atomic imports, market, Premium tools, audit history, Legends, legal publication gate and Mailjet sender readiness.');
