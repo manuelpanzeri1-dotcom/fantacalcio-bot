@@ -445,6 +445,14 @@ try{
   assert.equal(premiumLegends.universe,'fictional-independent','An active Premium Lega member must be allowed to enter the independent Legends world after launch access expires');
   await db.query('DELETE FROM fantahub.subscriptions WHERE id=$1',[premiumSubscription.rows[0].id]);
   await db.query('DELETE FROM fantahub.users WHERE id=$1',[premiumMember.user.id]);
+  const individualMember=await ok('/api/register',{method:'POST',body:{email:'individual-only@example.test',displayName:'Individual Only',password:'individual-only-password-123'}});
+  await db.query("UPDATE fantahub.users SET launch_access_until=now()-interval '1 day' WHERE id=$1",[individualMember.user.id]);
+  const individualSubscription=await db.query("INSERT INTO fantahub.subscriptions(scope,user_id,plan_code,status,starts_at) VALUES('user',$1,'individual_premium','active',now()) RETURNING id",[individualMember.user.id]);
+  await ok('/api/login',{method:'POST',body:{email:'individual-only@example.test',password:'individual-only-password-123'}});
+  const individualOnlyLegends=await request('/api/legends/world');
+  assert.equal(individualOnlyLegends.status,403,'Individual Premium alone must not unlock the Premium Lega Legends Manager');
+  await db.query('DELETE FROM fantahub.subscriptions WHERE id=$1',[individualSubscription.rows[0].id]);
+  await db.query('DELETE FROM fantahub.users WHERE id=$1',[individualMember.user.id]);
   await ok('/api/login',{method:'POST',body:{email:testEmail,password:'test-password-123'}});
   const unsafePhoto=await fetch(origin+'/api/player-photo?url='+encodeURIComponent('https://example.com/not-a-player-photo.jpg'),{headers:{cookie}});
   const noProviderKey=await request('/api/leagues/'+league.id+'/player-availability/sync',{method:'POST',body:{}});
