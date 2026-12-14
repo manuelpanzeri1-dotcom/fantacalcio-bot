@@ -33,7 +33,7 @@
 - Multiplayer con calendario condiviso e finestre flessibili, recuperi, scadenze, simulazione automatica per utenti offline e classifiche sincronizzate.
 - Prima rilasciare un ciclo di gioco piccolo ma completo e testato; estendere solo dopo aver verificato persistenza, bilanciamento e multiplayer.
 
-## Stato tecnico verificato al 2026-12-10
+## Stato tecnico verificato al 2026-12-14
 - Il servizio Render avvia `node web/server/index.js`; il backend contiene API e schema PostgreSQL multi-tenant.
 - Il server serve l'applicazione principale `web/index.html`, non il prototipo statico `web/prototype/index.html`.
 - `web/prototype/index.html` e `prototype.js` sono una demo separata: contengono nomi/valori fittizi e avvisi di anteprima; Legends è disabilitato e le pagine secondarie sono dimostrative.
@@ -53,7 +53,7 @@
 ## Definition of done
 Una funzione è completa solo quando esiste UI, API autorizzata, persistenza corretta, stati loading/empty/error, validazione, test e verifica su mobile. Screenshot o mockup non sono prova di implementazione.
 
-## Avanzamento reale del rebuild — 2026-12-10
+## Avanzamento reale del rebuild — 2026-12-14
 
 ### Implementato nel branch `rebuild/fantahub-2-real-product`
 - Nuovo sistema visivo arancione, navigazione laterale desktop, navigazione mobile e selettore tema chiaro/scuro persistente.
@@ -80,7 +80,7 @@ Una funzione è completa solo quando esiste UI, API autorizzata, persistenza cor
 - Revisione finale di privacy, termini, titolare e configurazione pagamenti. Il checkout non va attivato finché i requisiti legali e del titolare non sono pronti.
 
 ### Gate di rilascio
-**Non pubblicare ancora questo branch.** Il test automatico attuale è verde, ma il ciclo Legends è una prima versione giocabile e non comprende ancora tutte le competizioni e l'intero calendario multiplayer richiesti. Il deploy va fatto solo dopo il completamento dei punti rimanenti e una verifica end-to-end su preview.
+**Non pubblicare ancora questo branch.** Il ciclo Legends ora comprende calendario condiviso di 36 giornate, competizioni di divisione, Supercoppa, Torneo Estivo, Coppa Primavera, progressione stagionale e archivio. I test automatici coprono le regole principali, ma non sostituiscono il collaudo con utenti reali, il bilanciamento economico nel lungo periodo e uno scheduler esterno affidabile per l'avanzamento quando tutti sono offline. Restano inoltre obbligatori i controlli su export autentico, preview, email reale, database di produzione e documenti legali.
 
 
 ### Aggiornamento implementazione — Coppa Legends condivisa
