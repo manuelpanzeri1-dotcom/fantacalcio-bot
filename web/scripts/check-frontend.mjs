@@ -84,5 +84,22 @@ assert.equal(parserContext.__parserResult.ordinaryTheateTeams, "Super Barciolona
 assert.equal(parserContext.__parserResult.fantafulchoFazziniRole, "C", "Fantafulcho's confirmed role correction must still apply in that league");
 assert.equal(parserContext.__parserResult.fantafulchoTheate, "Super Barciolona:D", "Fantafulcho's confirmed roster correction must remain scoped to that league");
 assert.deepEqual(Array.from(parserContext.__parserResult.colorRoles), ["P","D","C","A"], "Leghe roster cell colors must map yellow=P, green=D, blue=C and red=A");
-console.log("Import parser league-isolation and role-color checks passed.");
+const cleanLegheShape = {
+  SheetNames: ["ROSE_IMPORT", "RIEPILOGO"],
+  Sheets: {
+    ROSE_IMPORT: {
+      rows: [
+        { Squadra: "Team A", Giocatore: "Keeper One", Ruolo: "Portiere", Costo: 21 },
+        { Squadra: "Team A", Giocatore: "Defender One", Ruolo: "Difensore", Costo: 42 },
+        { Squadra: "Team A", Giocatore: "Midfielder One", Ruolo: "Centrocampista", Costo: 18 },
+        { Squadra: "Team A", Giocatore: "Forward One", Ruolo: "Attaccante", Costo: 35 }
+      ]
+    },
+    RIEPILOGO: { rows: [{ Squadra: "Team A", Giocatori: 4 }] }
+  }
+};
+const cleanLegheImport = parseImportWorkbook(cleanLegheShape, "rosters", "Lega di prova");
+assert.deepEqual(cleanLegheImport.rows.map(row => row.role), ["P","D","C","A"], "The clean Leghe-derived workbook format must map full Italian role names correctly");
+assert.deepEqual(cleanLegheImport.rows.map(row => row.price), [21,42,18,35], "The clean Leghe-derived workbook format must preserve integer purchase prices");
+console.log("Import parser league-isolation, role-color and clean Leghe workbook checks passed.");
 
