@@ -42,4 +42,20 @@ assert.equal(parsedCommaRosters.rows.length,3,'A comma-delimited Italian Leghe r
 assert.ok(parsedCommaRosters.rows.some(row=>row.team==='Super Barciolona'&&row.player==='Theate'&&row.role==='D'&&row.price===1),'Italian comma CSV headers and integer prices must be recognized');
 assert.ok(parsedCommaRosters.rows.some(row=>row.team==='Cacca Italiana FC'&&row.player==='Marcandalli'&&row.role==='D'),'The confirmed Fantafulcho ownership correction must work with a comma CSV source');
 assert.ok(parsedCommaRosters.rows.some(row=>row.player==='Skorupski'&&row.role==='P'),'The confirmed Fantafulcho goalkeeper correction must work with a comma CSV source');
+const largeRows=Array.from({length:250},(_,i)=>{
+  const role=i<30?'P':i<110?'D':i<190?'C':'A';
+  return 'Team '+(Math.floor(i/25)+1)+',Player '+(i+1)+','+role+','+(1+(i%40));
+});
+const largeCsv='Nome squadra,Giocatore,Ruolo,Prezzo\\n'+largeRows.join('\\n')+'\\n';
+const largeBytes=new TextEncoder().encode(largeCsv);
+const largeFile={name:'rose-250-giocatori.csv',arrayBuffer:async()=>largeBytes.buffer.slice(largeBytes.byteOffset,largeBytes.byteOffset+largeBytes.byteLength)};
+const largeWorkbook=await context.__importApi.readImportWorkbook(largeFile);
+const largeRoster=context.__importApi.parseImportWorkbook(largeWorkbook,'rosters','Lega di prova');
+assert.equal(largeRoster.rows.length,250,'The comma CSV importer must preserve a complete 250-player league');
+assert.equal(new Set(largeRoster.rows.map(row=>row.team)).size,10,'The comma CSV importer must preserve all ten team names');
+assert.deepEqual(
+  Object.fromEntries(['P','D','C','A'].map(role=>[role,largeRoster.rows.filter(row=>row.role===role).length])),
+  {P:30,D:80,C:80,A:60},
+  'The comma CSV importer must preserve all four role groups at full league scale'
+);
 console.log('Real XLSX and CSV workbook smoke passed.');
