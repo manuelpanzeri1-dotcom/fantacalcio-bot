@@ -20,9 +20,9 @@ L'utente deve fornire informazioni corrette, mantenere riservate le credenziali 
 Le funzioni base indicate nell'interfaccia, tra cui rose, classifica, calendario, risultati, mercato, import/export e statistiche di base, restano disponibili senza abbonamento, salvo modifiche future comunicate in modo trasparente.
 
 ## 5. Piani Premium e Pro
-Prezzi proposti da confermare prima della pubblicazione:
-- Premium Individuale: €2,99 al mese.
-- Premium Lega: €5,99 al mese.
+Prezzi da definire e approvare prima della pubblicazione:
+- Premium Individuale: [PREZZO E CICLO DI FATTURAZIONE DA DEFINIRE].
+- Premium Lega: prezzo per partecipante da definire; il modello economico pianificato prevede una soglia minima di almeno €1 per partecipante, da confermare.
 - Pro: [PREZZO E FUNZIONI DA DEFINIRE]. Pro resta disattivato finché non viene annunciata la sua attivazione.
 
 Specificare inclusioni esatte, limiti AI, destinatari dell'abbonamento condiviso, eventuale periodo di prova, IVA/imposte, rinnovo automatico, data di addebito e condizioni di variazione del prezzo. Non pubblicare prezzi o funzioni non ancora configurati nel servizio.
