@@ -78,6 +78,8 @@ const fantafulcho = parseImportWorkbook(workbook, "rosters", "Fantafulcho");
 globalThis.__parserResult = {
   ordinaryFazziniRole: ordinary.rows.find(row => row.player === "Fazzini")?.role,
   ordinaryTheateTeams: ordinary.rows.filter(row => row.player === "Theate").map(row => row.team).sort().join("|"),
+  ordinaryMarcandalliTeams: ordinary.rows.filter(row => row.player === "Marcandalli").map(row => row.team).sort().join("|"),
+  ordinarySkorupskiRoles: ordinary.rows.filter(row => row.player === "Skorupski").map(row => row.role).sort().join("|"),
   fantafulchoFazziniRole: fantafulcho.rows.find(row => row.player === "Fazzini")?.role,
   fantafulchoTheate: fantafulcho.rows.filter(row => row.player === "Theate").map(row => row.team + ":" + row.role).join("|"),
   fantafulchoMarcandalli: fantafulcho.rows.filter(row => row.player === "Marcandalli").map(row => row.team + ":" + row.role).join("|"),
@@ -93,6 +95,8 @@ globalThis.__parserResult = {
 new vm.Script(parserSource + parserChecks, { filename: "web/import-parser-tests.js" }).runInContext(parserContext);
 assert.equal(parserContext.__parserResult.ordinaryFazziniRole, "P", "Other leagues must keep the imported official role");
 assert.equal(parserContext.__parserResult.ordinaryTheateTeams, "Super Barciolona|Team Z", "Other leagues must not receive Fantafulcho-specific roster ownership corrections");
+assert.equal(parserContext.__parserResult.ordinaryMarcandalliTeams, "Cacca Italiana FC|Super Barciolona", "Fantafulcho ownership corrections must not move players in another league");
+assert.equal(parserContext.__parserResult.ordinarySkorupskiRoles, "A|D", "Fantafulcho role overrides must not change imported roles in another league");
 assert.equal(parserContext.__parserResult.fantafulchoFazziniRole, "C", "Fantafulcho's confirmed role correction must still apply in that league");
 assert.equal(parserContext.__parserResult.fantafulchoTheate, "Super Barciolona:D", "Fantafulcho's confirmed roster correction must remain scoped to that league");
 assert.equal(parserContext.__parserResult.fantafulchoMarcandalli, "Cacca Italiana FC:D", "Marcandalli must remain with the confirmed Fantafulcho owner and defender role, not the zero-credit duplicate");
