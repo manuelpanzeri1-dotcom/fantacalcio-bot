@@ -98,7 +98,7 @@ const cleanLegheShape = {
     RIEPILOGO: { rows: [{ Squadra: "Team A", Giocatori: 4 }] }
   }
 };
-const cleanLegheImport = parseImportWorkbook(cleanLegheShape, "rosters", "Lega di prova");
+const cleanLegheImport = parserContext.parseImportWorkbook(cleanLegheShape, "rosters", "Lega di prova");
 assert.deepEqual(cleanLegheImport.rows.map(row => row.role), ["P","D","C","A"], "The clean Leghe-derived workbook format must map full Italian role names correctly");
 assert.deepEqual(cleanLegheImport.rows.map(row => row.price), [21,42,18,35], "The clean Leghe-derived workbook format must preserve integer purchase prices");
 const preparedLeagueWorkbook = {
@@ -115,12 +115,12 @@ const preparedLeagueWorkbook = {
     ]}
   }
 };
-const preparedStandings = parseImportWorkbook(preparedLeagueWorkbook, "standings");
+const preparedStandings = parserContext.parseImportWorkbook(preparedLeagueWorkbook, "standings");
 assert.equal(preparedStandings.rows[0].points, 27, "The prepared workbook's league_points column must map to standings points");
 assert.equal(preparedStandings.rows[0].fantasyPoints, 850, "The prepared workbook's total_fantapoints column must map to fantasy points");
-const preparedCalendar = parseImportWorkbook(preparedLeagueWorkbook, "calendar");
+const preparedCalendar = parserContext.parseImportWorkbook(preparedLeagueWorkbook, "calendar");
 assert.deepEqual(preparedCalendar.rows[0], {matchday:1,home:"Team A",away:"Team B",homeScore:2,awayScore:1}, "The prepared workbook's league_matchday/team_a/team_b columns must map to fixtures and scores");
-assert.equal(detectImportKind({name:"Fantafulcho_Mercato_Semplice_v5.xlsx"}, preparedLeagueWorkbook, "auto"), "standings", "The multi-sheet prepared workbook must be recognized as containing structured league data");
-assert.equal(detectImportKind({name:"fixture-data.xlsx"}, {SheetNames:["Partite"],Sheets:{Partite:preparedLeagueWorkbook.Sheets.Partite}}, "auto"), "calendar", "A standalone league_matchday/team_a/team_b sheet must be recognized as a fixture calendar");
+assert.equal(parserContext.detectImportKind({name:"Fantafulcho_Mercato_Semplice_v5.xlsx"}, preparedLeagueWorkbook, "auto"), "standings", "The multi-sheet prepared workbook must be recognized as containing structured league data");
+assert.equal(parserContext.detectImportKind({name:"fixture-data.xlsx"}, {SheetNames:["Partite"],Sheets:{Partite:preparedLeagueWorkbook.Sheets.Partite}}, "auto"), "calendar", "A standalone league_matchday/team_a/team_b sheet must be recognized as a fixture calendar");
 console.log("Import parser league-isolation, role-color and prepared Leghe workbook checks passed.");
 
