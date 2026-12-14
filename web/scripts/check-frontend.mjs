@@ -64,7 +64,11 @@ const workbook = {
       rows: [
         { Squadra: "Team A", Giocatore: "Fazzini", Ruolo: "P", Prezzo: 5 },
         { Squadra: "Super Barciolona", Giocatore: "Theate", Ruolo: "A", Prezzo: "" },
-        { Squadra: "Team Z", Giocatore: "Theate", Ruolo: "D", Prezzo: "" }
+        { Squadra: "Team Z", Giocatore: "Theate", Ruolo: "D", Prezzo: "" },
+        { Squadra: "Super Barciolona", Giocatore: "Marcandalli", Ruolo: "A", Prezzo: 0 },
+        { Squadra: "Cacca Italiana FC", Giocatore: "Marcandalli", Ruolo: "C", Prezzo: 1 },
+        { Squadra: "Pelati FC", Giocatore: "Skorupski", Ruolo: "A", Prezzo: 4 },
+        { Squadra: "AL KAGOT FC", Giocatore: "Skorupski", Ruolo: "D", Prezzo: 0 }
       ]
     }
   }
@@ -89,6 +93,9 @@ assert.equal(parserContext.__parserResult.ordinaryFazziniRole, "P", "Other leagu
 assert.equal(parserContext.__parserResult.ordinaryTheateTeams, "Super Barciolona|Team Z", "Other leagues must not receive Fantafulcho-specific roster ownership corrections");
 assert.equal(parserContext.__parserResult.fantafulchoFazziniRole, "C", "Fantafulcho's confirmed role correction must still apply in that league");
 assert.equal(parserContext.__parserResult.fantafulchoTheate, "Super Barciolona:D", "Fantafulcho's confirmed roster correction must remain scoped to that league");
+assert.equal(fantafulcho.rows.find(row => row.player === "Marcandalli")?.team, "Cacca Italiana FC", "Marcandalli must remain with the confirmed Fantafulcho owner, not the zero-credit duplicate");
+assert.equal(fantafulcho.rows.find(row => row.player === "Marcandalli")?.role, "D", "Marcandalli's confirmed role must remain a defender");
+assert.equal(fantafulcho.rows.find(row => row.player === "Skorupski")?.role, "P", "Skorupski's confirmed Fantafulcho role must remain goalkeeper");
 assert.deepEqual(Array.from(parserContext.__parserResult.colorRoles), ["P","D","C","A"], "Leghe roster cell colors must map yellow=P, green=D, blue=C and red=A");
 const cleanLegheShape = {
   SheetNames: ["ROSE_IMPORT", "RIEPILOGO"],
