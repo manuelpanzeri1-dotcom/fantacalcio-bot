@@ -272,7 +272,10 @@ try{
   const deniedLegends=await request('/api/legends/world');
   assert.equal(deniedLegends.status,403,'An account whose launch access has expired must not enter the Premium Legends Manager');
   assert.ok(deniedLegends.data.error.includes('Premium Lega'),'The Legends access denial must explain the required plan');
-  await db.query("UPDATE fantahub.users SET email=$2,launch_access_until=now()+interval '12 months' WHERE id=$1",[account.user.id,testEmail]);
+  await db.query("UPDATE fantahub.users SET email='launch-member@example.test',launch_access_until=now()+interval '12 months' WHERE id=$1",[account.user.id]);
+  const launchAccessLegends=await ok('/api/legends/world');
+  assert.equal(launchAccessLegends.universe,'fictional-independent','An active launch account must retain Legends access even without an admin email or fantasy league');
+  await db.query("UPDATE fantahub.users SET email=$2 WHERE id=$1",[account.user.id,testEmail]);
   cookie=accountCookie;
   // Launch access unlocks the independent Legends Manager without requiring a fantasy league.
   const virtualStart=await ok('/api/legends/world');
