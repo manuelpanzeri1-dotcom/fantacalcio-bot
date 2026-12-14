@@ -53,6 +53,14 @@ jobs:
         run: node web/scripts/workbook-smoke.mjs
       - name: FantaHub browser smoke
         run: node web/scripts/browser-smoke.mjs
+      - name: Upload current UI renders
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fantahub-current-ui-renders
+          path: artifacts/*.png
+          if-no-files-found: warn
+          retention-days: 14
       - name: Check schema and frontend files exist
         run: test -s web/server/schema.sql && test -s web/index.html
       - name: PostgreSQL integration tests
