@@ -35,7 +35,7 @@ for (const key of ["FANTAHUB_DATABASE_URL","FANTAHUB_APP_ORIGIN","FANTAHUB_ADMIN
   if (!renderConfig.includes("key: "+key)) throw new Error("Render blueprint is missing required environment variable "+key);
 }
 for (const key of ["FANTAHUB_INDIVIDUAL_PRICE_CENTS","FANTAHUB_LEAGUE_PRICE_PER_PARTICIPANT_CENTS","FANTAHUB_COMPLETE_PRICE_PER_PARTICIPANT_CENTS"]) {
-  if (!envExample.split("\\n").some(line => line.startsWith(key + "="))) throw new Error(".env.example is missing the backend-supported price variable " + key);
+  if (!envExample.split("\n").some(line => line.startsWith(key + "="))) throw new Error(".env.example is missing the backend-supported price variable " + key);
 }
 if (envExample.includes("FANTAHUB_LEAGUE_PRICE_CENTS=")) throw new Error(".env.example must not use the obsolete league price variable");
 console.log("FantaHub frontend syntax and wiring checks passed.");
