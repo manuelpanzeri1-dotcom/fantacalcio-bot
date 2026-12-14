@@ -648,6 +648,7 @@ function detectImportKind(file,workbook,override){
    const hasClub=header.some(x=>['squadra','club','team','squadraattuale'].includes(x));
    const hasQuote=header.some(x=>['qta','qti','fvm','fvmm','fvmp'].includes(x));
    if(hasRole&&hasPlayer&&hasClub&&hasQuote)return'listone';
+   if(header.includes('leaguematchday')&&header.includes('teama')&&header.includes('teamb'))return'calendar';
    if(header.some(x=>/^\d+giornatalega$/.test(x)))return'calendar';
    if(header.some(x=>['posizione','pos','rank'].includes(x))&&header.some(x=>['squadra','nomesquadra','team'].includes(x)))return'standings';
    if(header.some(x=>['ruolo','role'].includes(x))&&header.some(x=>['giocatore','calciatore','player'].includes(x)))return'rosters';
@@ -789,14 +790,14 @@ function parseImportWorkbook(workbook,kind,leagueName=''){
   const aliases={
    team:['squadra','nomesquadra','team','teams','fantasquadra','squadrafantacalcio','nomeclub','club'],
    position:['posizione','pos','rank','classifica','posto','position','posizionefinale'],
-   points:['punti','pt','punticlassifica','points','puntitotali','puntilega','punticampionato'],
-   fantasy:['fantapunti','fantascore','puntifatti','fp','fpt','pttotali','puntitotali','totaleff','fantasypoints'],
+   points:['punti','pt','punticlassifica','points','puntitotali','puntilega','punticampionato','leaguepoints'],
+   fantasy:['fantapunti','fantascore','puntifatti','fp','fpt','pttotali','puntitotali','totaleff','fantasypoints','totalfantapoints'],
    gamesPlayed:['g','partitegiocate','garegiocate','played'],wins:['v','vittorie','wins'],draws:['n','pareggi','draws'],losses:['p','sconfitte','losses'],goalsFor:['gf','golafavore','golfatti','goalsfor'],goalsAgainst:['gs','golsubiti','golcontrari','goalsagainst'],goalDifference:['dr','differenzareti','goaldifference'],
-   matchday:['giornata','giorn','matchday','turno','numgiornata','ngiornata'],
-   home:['squadracasa','squadradicasa','squadraincasa','casa','incasa','hometeam','home','squadra1','teamcasa','squadrahome','squadraospitante'],
-   away:['squadraospite','squadrafuori','squadratrasferta','squadraditrasferta','trasferta','fuoricasa','awayteam','away','squadra2','teamtrasferta'],
-   homeScore:['golcasa','risultatocasa','homescore','golhome'],
-   awayScore:['goltrasferta','risultatoospite','awayscore','golaway'],
+   matchday:['giornata','giorn','matchday','turno','numgiornata','ngiornata','leaguematchday'],
+   home:['squadracasa','squadradicasa','squadraincasa','casa','incasa','hometeam','home','squadra1','teamcasa','squadrahome','squadraospitante','teama'],
+   away:['squadraospite','squadrafuori','squadratrasferta','squadraditrasferta','trasferta','fuoricasa','awayteam','away','squadra2','teamtrasferta','teamb'],
+   homeScore:['golcasa','risultatocasa','homescore','golhome','goalsa'],
+   awayScore:['goltrasferta','risultatoospite','awayscore','golaway','goalsb'],
    result:['risultato','risultatofinale','score','risultatopartita']
   };
   const sheets=workbook.SheetNames.map(name=>({name,matrix:XLSX.utils.sheet_to_json(workbook.Sheets[name],{header:1,defval:'',blankrows:false})}));
