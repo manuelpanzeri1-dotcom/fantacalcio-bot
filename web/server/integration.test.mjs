@@ -260,7 +260,11 @@ try{
   const blockedCheckout=await request('/api/billing/checkout',{method:'POST',body:{plan:'individual_premium'}});
   assert.equal(blockedCheckout.status,403,'Checkout must be blocked throughout the free launch');
   assert.equal(billing.aiConfigured,false,'AI must report unavailable without a provider key');
-  assert.equal(billing.prices.completePerParticipant,149,'Complete default price must be 149 cents per participant');
+  assert.equal(billing.prices.individual,0,'Individual Premium must not invent a default price');
+  assert.equal(billing.prices.leaguePerParticipant,0,'Premium Lega must not invent a default per-participant price');
+  assert.equal(billing.prices.leagueTotalCents,0,'Premium Lega total must remain zero until its price is approved');
+  assert.equal(billing.prices.completePerParticipant,0,'FantaHub Pro must not invent a default per-participant price');
+  assert.equal(billing.prices.completeTotalCents,0,'FantaHub Pro total must remain zero until its price is approved');
   // Legends Manager must work before a user creates or joins any real fantasy league.
   const virtualStart=await ok('/api/legends/world');
   assert.equal(virtualStart.universe,'fictional-independent','Legends must identify its independent fictional world');
