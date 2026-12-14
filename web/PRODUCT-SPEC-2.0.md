@@ -123,7 +123,7 @@ Una funzione è completa solo quando esiste UI, API autorizzata, persistenza cor
 
 ---
 
-## Stato aggiornato del rebuild — 2026-12-12
+## Stato aggiornato del rebuild — 2026-12-14
 
 Questa sezione sostituisce le descrizioni del precedente stato del calendario e dello staff riportate sopra. I risultati si riferiscono al branch isolato `rebuild/fantahub-2-real-product`, non al sito di produzione.
 
