@@ -48,9 +48,9 @@ try{
   await signedInPage.goto(origin+'/',{waitUntil:'domcontentloaded'});
   await signedInPage.locator('#first-league-create').waitFor({state:'visible'});
   for(const section of ['dashboard','rose','listone','standings','calendar','market','radar','formation','opponent','premium','league']){
-    await signedInPage.locator('[data-page="'+section+'"]').click();
+    await signedInPage.locator('.nav [data-page="'+section+'"]').click();
     await signedInPage.locator('#first-league-create').waitFor({state:'visible'});
-    assert.equal(await signedInPage.locator('[data-page="'+section+'"]').getAttribute('class').then(value=>value.includes('active')),true,'The '+section+' navigation item must switch the active view');
+    assert.equal(await signedInPage.locator('.nav [data-page="'+section+'"]').getAttribute('class').then(value=>value.includes('active')),true,'The '+section+' navigation item must switch the active view');
   }
   await signedInPage.setViewportSize({width:390,height:844});
   const signedInLayout=await signedInPage.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
