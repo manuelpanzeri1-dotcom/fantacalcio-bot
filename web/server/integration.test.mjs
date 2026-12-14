@@ -68,7 +68,7 @@ try{
   )`);
   server=spawn(process.execPath,['web/server/index.js'],{
     cwd:process.cwd(),
-    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin+'/',FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_ADMIN_EMAILS:'promo-admin@example.test',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',MAILJET_API_KEY:'',MAILJET_SECRET_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:'',API_FOOTBALL_KEY:''},
+    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin+'/',FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_ADMIN_EMAILS:'promo-admin@example.test',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',MAILJET_API_KEY:'',MAILJET_SECRET_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:'',FANTAHUB_INDIVIDUAL_PRICE_CENTS:'299',FANTAHUB_LEAGUE_PRICE_PER_PARTICIPANT_CENTS:'100',FANTAHUB_COMPLETE_PRICE_PER_PARTICIPANT_CENTS:'149',API_FOOTBALL_KEY:''},
     stdio:['ignore','pipe','pipe']
   });
   let ready=false;
@@ -262,11 +262,11 @@ try{
   const blockedCheckout=await request('/api/billing/checkout',{method:'POST',body:{plan:'individual_premium'}});
   assert.equal(blockedCheckout.status,403,'Checkout must be blocked throughout the free launch');
   assert.equal(billing.aiConfigured,false,'AI must report unavailable without a provider key');
-  assert.equal(billing.prices.individual,0,'Individual Premium must not invent a default price');
-  assert.equal(billing.prices.leaguePerParticipant,0,'Premium Lega must not invent a default per-participant price');
-  assert.equal(billing.prices.leagueTotalCents,0,'Premium Lega total must remain zero until its price is approved');
-  assert.equal(billing.prices.completePerParticipant,0,'FantaHub Pro must not invent a default per-participant price');
-  assert.equal(billing.prices.completeTotalCents,0,'FantaHub Pro total must remain zero until its price is approved');
+  assert.equal(billing.prices.individual,299,'Individual Premium must use only the explicitly configured test price');
+  assert.equal(billing.prices.leaguePerParticipant,100,'Premium Lega must expose its explicitly configured per-participant price');
+  assert.equal(billing.prices.leagueTotalCents,0,'A league total without a selected league must remain zero');
+  assert.equal(billing.prices.completePerParticipant,149,'FantaHub Pro must use only the explicitly configured test price');
+  assert.equal(billing.prices.completeTotalCents,0,'A Pro total without a selected league must remain zero');
   // Legends Manager must work before a user creates or joins any real fantasy league.
   const virtualStart=await ok('/api/legends/world');
   assert.equal(virtualStart.universe,'fictional-independent','Legends must identify its independent fictional world');
@@ -875,6 +875,7 @@ try{
   cookie=ownerCookie;
   const participantBilling=await ok('/api/billing/status?leagueId='+league.id);
   assert.equal(participantBilling.participantCount,2,'Complete must count actual league members, including the owner');
+  assert.equal(participantBilling.prices.leagueTotalCents,200,'Premium Lega total must multiply its per-participant price by the current member count');
   assert.equal(participantBilling.prices.completeTotalCents,298,'Complete total must scale by the participant count');
   await db.query('UPDATE fantahub.users SET launch_access_until=NULL WHERE id=$1',[account.user.id]);
   const adminPremium=await ok('/api/billing/status?leagueId='+league.id);
@@ -1153,6 +1154,10 @@ try{
   const mailReadiness=await (await fetch(mailOrigin+'/api/health/ready')).json();
   assert.equal(mailReadiness.emailConfigured,true,'A configured Mailjet sender address must enable email readiness even when FANTAHUB_EMAIL_FROM is empty');
   assert.ok(!JSON.stringify(mailReadiness).includes('test-mailjet-key'),'Readiness must never expose email provider credentials');
+  const unsetPriceBilling=await (await fetch(mailOrigin+'/api/billing/status')).json();
+  assert.equal(unsetPriceBilling.prices.individual,0,'Unset individual price must not fall back to a sample amount');
+  assert.equal(unsetPriceBilling.prices.leaguePerParticipant,0,'Unset league price must not fall back to a sample amount');
+  assert.equal(unsetPriceBilling.prices.completePerParticipant,0,'Unset Pro price must not fall back to a sample amount');
 
   console.log('FantaHub integration tests passed: authentication, email recovery safeguards, password rotation, account deletion and ownership transfer, billing safeguards, atomic imports, market, Premium tools, audit history, Legends, legal publication gate and Mailjet sender readiness.');
 }catch(error){
