@@ -45,8 +45,18 @@ try{
   signedInPage.on('pageerror',error=>signedInErrors.push(error.message));
   await signedInPage.route('**/api/me',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({user:{id:'browser-user',email:'browser@example.test',display_name:'Browser Smoke'}})}));
   await signedInPage.route('**/api/leagues',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({leagues:[]})}));
+  await signedInPage.route('**/api/legends/world',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({
+    profile:{club_name:'Browser Legends FC',season:1,level:1,division:'Bronze',coins:2500,reputation:0,stadium_level:1,training_level:1,academy_level:1,medical_level:1},
+    players:[],market:[],matches:[],actions:[],leaderboard:[],scoutReports:[],fixtures:[],seasonHistory:[],hallOfFame:[],divisionTable:[],challenges:{incoming:[],sent:[]},staff:[],
+    power:0,trainedToday:false,academyDoneToday:false,academyAvailable:false,youthDoneToday:false,youthAvailable:false,injuredCount:0,playedToday:false
+  })}));
   await signedInPage.goto(origin+'/',{waitUntil:'domcontentloaded'});
   await signedInPage.locator('#first-league-create').waitFor({state:'visible'});
+  await signedInPage.locator('.nav [data-page="legends"]').click();
+  await signedInPage.getByRole('heading',{name:'Campioni di Legends'}).waitFor({state:'visible'});
+  assert.equal(await signedInPage.locator('.lm-hero h2').innerText(),'Browser Legends FC','The independent Legends Manager must render the club profile');
+  assert.ok((await signedInPage.locator('.lm-future-note').innerText()).includes('calendario condiviso di 36 giornate'),'The Legends UI must describe implemented competitions accurately');
+
   for(const section of ['dashboard','rose','listone','standings','calendar','market','radar','formation','opponent','premium','league']){
     await signedInPage.locator('.nav [data-page="'+section+'"]').click();
     await signedInPage.locator('#first-league-create').waitFor({state:'visible'});
