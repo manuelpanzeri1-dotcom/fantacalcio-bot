@@ -145,9 +145,11 @@ Questa sezione sostituisce le descrizioni del precedente stato del calendario e 
 - L'endpoint `GET /api/leagues/:id/data-status` e la relativa interfaccia mostrano ultimo import, categorie e righe caricate. La fonte viene indicata come file forniti dall'utente; l'interfaccia chiarisce che non esiste accesso automatico all'account Leghe.it.
 
 ### Ultima verifica automatica
-- Commit verificato: `88716d1b92d75d9c5acf5ec16841766c7babd190`.
-- GitHub Actions `49325318724`: successo su sintassi, frontend, Chromium browser smoke (incluso caricamento del Legends Manager indipendente), workbook XLSX/CSV, integrazione PostgreSQL, legal gate, email readiness e prova backup/restore PostgreSQL 16.
-- Il browser smoke verifica ora anche che il club Legends venga caricato senza una lega fantacalcio collegata e che l'interfaccia descriva correttamente il calendario e le competizioni integrate.
+- Commit verificato: `ae74626ca14db8d55a9151e177561ff01b183507`.
+- GitHub Actions `49327357613`: successo su sintassi, frontend, Chromium browser smoke (incluso Legends indipendente), workbook XLSX/CSV, integrazione PostgreSQL, legal gate, email readiness e backup/restore PostgreSQL 16.
+- Il browser smoke verifica che il club Legends si carichi senza una lega fantacalcio collegata e che l'interfaccia descriva correttamente calendario e competizioni.
+- I test import includono CSV italiano con intestazioni `Nome squadra,Giocatore,Ruolo,Prezzo`, 250 calciatori, 10 squadre e tutti i ruoli; verificano inoltre le correzioni Fantafulcho per Theate, Marcandalli e Skorupski e impediscono che si propaghino alle altre leghe.
+- `.env.example` è verificato in CI contro i nomi delle variabili prezzo effettivamente letti dal backend, evitando una configurazione Stripe incoerente.
 - La suite automatica comprende ora regressioni per classifica storica stabile durante le promozioni/retrocessioni, Supercoppa bloccata finché tutti i manager non hanno completato le 36 giornate, rifiuto lato API delle richieste premature e occultamento di un eventuale campione provvisorio obsoleto.
 - Le competizioni Legends sono serializzate per divisione/stagione. La Coppa, Coppa Primavera, Supercoppa e Torneo Estivo hanno persistenza condivisa e test; i risultati estivi distinguono correttamente vittorie, pareggi e sconfitte, con premi e audit coerenti.
 - Il calendario è testato con due, tre e quattro manager. Le divisioni dispari assegnano un avversario virtuale al club in pausa e ripetono lo stesso avversario nel ritorno, invertendo casa/trasferta. Anche Coppa Legends e Coppa Primavera sono collaudate con tre manager e passaggio del bye.
