@@ -436,6 +436,16 @@ try{
   assert.equal(forgedOrigin.status,403,'Authenticated write requests from a foreign Origin must be rejected');
 
   const league=(await ok('/api/leagues',{method:'POST',body:{name:'Integration League',season:'2026/27'}})).league;
+  const premiumMember=await ok('/api/register',{method:'POST',body:{email:'league-premium-legends@example.test',displayName:'League Premium Member',password:'league-premium-password-123'}});
+  await db.query("UPDATE fantahub.users SET launch_access_until=now()-interval '1 day' WHERE id=$1",[premiumMember.user.id]);
+  await db.query("INSERT INTO fantahub.league_members(league_id,user_id,role) VALUES($1,$2,'member')",[league.id,premiumMember.user.id]);
+  const premiumSubscription=await db.query("INSERT INTO fantahub.subscriptions(scope,league_id,plan_code,status,starts_at) VALUES('league',$1,'league_premium','active',now()) RETURNING id",[league.id]);
+  await ok('/api/login',{method:'POST',body:{email:'league-premium-legends@example.test',password:'league-premium-password-123'}});
+  const premiumLegends=await ok('/api/legends/world');
+  assert.equal(premiumLegends.universe,'fictional-independent','An active Premium Lega member must be allowed to enter the independent Legends world after launch access expires');
+  await db.query('DELETE FROM fantahub.subscriptions WHERE id=$1',[premiumSubscription.rows[0].id]);
+  await db.query('DELETE FROM fantahub.users WHERE id=$1',[premiumMember.user.id]);
+  await ok('/api/login',{method:'POST',body:{email:testEmail,password:'test-password-123'}});
   const unsafePhoto=await fetch(origin+'/api/player-photo?url='+encodeURIComponent('https://example.com/not-a-player-photo.jpg'),{headers:{cookie}});
   const noProviderKey=await request('/api/leagues/'+league.id+'/player-availability/sync',{method:'POST',body:{}});
   assert.equal(noProviderKey.status,503,'Automatic injury sync must fail closed when no licensed provider key is configured');
