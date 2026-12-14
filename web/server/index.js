@@ -1129,8 +1129,8 @@ async function route(req, res) {
     const participantResult=scope==='league'?await pool.query('SELECT count(*)::int AS count FROM fantahub.league_members WHERE league_id=$1',[leagueId]):null;
     const participantCount=scope==='league'?Math.max(1,Number(participantResult.rows[0]?.count||1)):1;
     const amount=plan==='individual_premium'?prices.individual:plan==='league_premium'?prices.leaguePerParticipant:prices.completePerParticipant;
-    const quantity=scope==='league'?participantCount:1;
-    if(!Number.isInteger(amount)||amount<50||amount>50000||!Number.isInteger(quantity)||quantity<1||quantity>500||amount*quantity>5000000)return send(res,503,{error:'Prezzo del piano non configurato o numero di partecipanti non valido.'});
+    const quantity=scope==='league'?participantCount:1,minimumUnitAmount=plan==='individual_premium'?50:100;
+    if(!Number.isInteger(amount)||amount<minimumUnitAmount||amount>50000||!Number.isInteger(quantity)||quantity<1||quantity>500||amount*quantity>5000000)return send(res,503,{error:'Prezzo del piano non configurato o inferiore al minimo previsto; controlla anche il numero di partecipanti.'});
     const metadata={scope,plan_code:plan,user_id:scope==='user'?user.id:'',league_id:scope==='league'?leagueId:''};
     const existingCustomer=await pool.query(`SELECT s.provider_customer_id FROM fantahub.subscriptions s
       LEFT JOIN fantahub.leagues l ON l.id=s.league_id
