@@ -1325,7 +1325,15 @@ async function loadLegendsPage(){
   host.querySelectorAll('[data-lm-challenge]').forEach(button=>button.onclick=()=>action({action:'challenge',opponentUserId:button.dataset.lmChallenge,tactic:$('#lm-tactic')?.value||'balanced'},button));
   host.querySelectorAll('[data-lm-accept]').forEach(button=>button.onclick=()=>action({action:'respond_challenge',challengeId:button.dataset.lmAccept,accept:true,tactic:$('#lm-tactic')?.value||'balanced'},button));
   host.querySelectorAll('[data-lm-decline]').forEach(button=>button.onclick=()=>action({action:'respond_challenge',challengeId:button.dataset.lmDecline,accept:false},button));
- }catch(error){pageError('Legends Manager',error);}
+ }catch(error){
+  if(error.status===403){
+   host.innerHTML=head('LEGENDS MANAGER','Il tuo club ti aspetta.','Il mondo manageriale è una funzione Premium separata dal fantacalcio della tua lega.')+
+    card('Sblocca il mondo Legends','<p>Legends Manager è incluso in Premium Lega e FantaHub Pro. Gli account ammessi alla promozione di lancio mantengono l’accesso gratuito fino alla propria scadenza.</p><button class="btn primary" id="legends-premium-cta">Scopri Premium Lega</button>');
+   $('#legends-premium-cta').onclick=()=>showPage('premium');
+   return;
+  }
+  pageError('Legends Manager',error);
+ }
 }
 
 async function loadLeaguePage(){
