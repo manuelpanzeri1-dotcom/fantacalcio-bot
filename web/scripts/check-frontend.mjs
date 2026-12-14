@@ -101,5 +101,25 @@ const cleanLegheShape = {
 const cleanLegheImport = parseImportWorkbook(cleanLegheShape, "rosters", "Lega di prova");
 assert.deepEqual(cleanLegheImport.rows.map(row => row.role), ["P","D","C","A"], "The clean Leghe-derived workbook format must map full Italian role names correctly");
 assert.deepEqual(cleanLegheImport.rows.map(row => row.price), [21,42,18,35], "The clean Leghe-derived workbook format must preserve integer purchase prices");
-console.log("Import parser league-isolation, role-color and clean Leghe workbook checks passed.");
+const preparedLeagueWorkbook = {
+  SheetNames: ["LEGGIMI", "Classifica", "Partite"],
+  Sheets: {
+    LEGGIMI: { matrix: [["Istruzioni"]] },
+    Classifica: { matrix: [
+      ["position","team_name","source_field_unlabelled_value","played","wins","draws","losses","goals_for","goals_against","goal_difference","league_points","total_fantapoints","source"],
+      [1,"Team A","4",11,8,3,0,29,19,10,27,850,"Classifica.xlsx"]
+    ]},
+    Partite: { matrix: [
+      ["league_matchday","serie_a_matchday","team_a","fantapoints_a","team_b","fantapoints_b","goals_a","goals_b","result_source","status","source"],
+      [1,3,"Team A",74.5,"Team B",68.5,2,1,"2-1","played","Calendario.xlsx"]
+    ]}
+  }
+};
+const preparedStandings = parseImportWorkbook(preparedLeagueWorkbook, "standings");
+assert.equal(preparedStandings.rows[0].points, 27, "The prepared workbook's league_points column must map to standings points");
+assert.equal(preparedStandings.rows[0].fantasyPoints, 850, "The prepared workbook's total_fantapoints column must map to fantasy points");
+const preparedCalendar = parseImportWorkbook(preparedLeagueWorkbook, "calendar");
+assert.deepEqual(preparedCalendar.rows[0], {matchday:1,home:"Team A",away:"Team B",homeScore:2,awayScore:1}, "The prepared workbook's league_matchday/team_a/team_b columns must map to fixtures and scores");
+assert.equal(detectImportKind({name:"Fantafulcho_Mercato_Semplice_v5.xlsx"}, preparedLeagueWorkbook, "auto"), "standings", "The multi-sheet prepared workbook must be recognized as containing structured league data");
+console.log("Import parser league-isolation, role-color and prepared Leghe workbook checks passed.");
 
