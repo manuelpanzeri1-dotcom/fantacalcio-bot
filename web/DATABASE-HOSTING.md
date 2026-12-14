@@ -35,6 +35,8 @@ Questi limiti sono adatti a una prima fase con traffico contenuto, non sono una 
 5. Avvia prima il servizio preview e controlla `/api/health/ready`. Solo dopo il collaudo si potrà collegare il database di produzione.
 6. Prima di ogni migrazione importante, esporta un backup PostgreSQL e verifica che sia possibile ripristinarlo in un database separato.
 
+Per l'applicazione Render si può usare la connection string pooled indicata da Neon. Per `pg_dump` e `pg_restore`, usare invece la connection string **direct** del database, perché gli strumenti di backup/ripristino richiedono una sessione PostgreSQL diretta. Non incollare mai le stringhe nei log o nel repository.
+
 ## Migrazione senza toccare il database sorgente
 
 Eseguire questa procedura solo se il database attuale è un Render Free Postgres o non offre persistenza/backup adeguati. Creare prima un database Neon vuoto e conservare il sorgente intatto.
