@@ -1,4 +1,7 @@
 /* FantaHub 2.0 — new visual foundation
+.mobile-more-menu{display:none!important;pointer-events:none}
+.mobile-more-menu.open{display:grid!important;pointer-events:auto}
+
    Replaces the inherited green/blue prototype styling with the approved orange identity.
    This stylesheet only changes presentation; data and actions remain owned by the real API. */
 :root{
