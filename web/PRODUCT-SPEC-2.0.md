@@ -75,7 +75,7 @@ Una funzione è completa solo quando esiste UI, API autorizzata, persistenza cor
 
 ### Ancora da completare prima della pubblicazione
 - Legends: restano da completare finestre flessibili e recuperi del calendario, competizioni nazionali/interdivisione e scheduler esterno per simulare le giornate quando tutti i manager sono offline. Sono già presenti la stagione round-robin di 36 giornate, le coppe divisionali, Supercoppa, Torneo Estivo, Coppa Primavera, scouting progressivo e progressione giovanile. Il bilanciamento economico nel lungo periodo e la tenuta con divisioni molto popolose restano da collaudare.
-- Legends: contratti e costi ricorrenti dello staff, livelli/effetti completi di tutte le strutture, bilanciamento economico e test multiplayer su più account nel tempo.
+- Legends: restano da collaudare bilanciamento economico su più stagioni e multiplayer su più account nel tempo. Contratti staff, stipendi settimanali, livelli fino a 10 e gli effetti principali di allenatore/osservatore/medico/preparatore sono già implementati; trattative contrattuali, rinnovi negoziati e protocolli medici specialistici restano fuori dalla versione attuale.
 - FantaHub: revisione visuale e funzionale di tutte le schermate su Android e desktop; verifica di ogni pulsante e di tutti gli stati vuoti/errore/caricamento.
 - FantaHub: collaudo con esportazioni reali di più leghe Leghe.it e verifica delle fonti/aggiornamenti mostrati nelle singole schermate.
 - Revisione finale di privacy, termini, titolare e configurazione pagamenti. Il checkout non va attivato finché i requisiti legali e del titolare non sono pronti.
