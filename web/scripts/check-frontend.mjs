@@ -80,6 +80,8 @@ globalThis.__parserResult = {
   ordinaryTheateTeams: ordinary.rows.filter(row => row.player === "Theate").map(row => row.team).sort().join("|"),
   fantafulchoFazziniRole: fantafulcho.rows.find(row => row.player === "Fazzini")?.role,
   fantafulchoTheate: fantafulcho.rows.filter(row => row.player === "Theate").map(row => row.team + ":" + row.role).join("|"),
+  fantafulchoMarcandalli: fantafulcho.rows.filter(row => row.player === "Marcandalli").map(row => row.team + ":" + row.role).join("|"),
+  fantafulchoSkorupskiRole: fantafulcho.rows.find(row => row.player === "Skorupski")?.role,
   colorRoles: [
     importRoleFromCell({s:{fill:{fgColor:{rgb:"FFF7DEAD"}}}}),
     importRoleFromCell({s:{fill:{fgColor:{rgb:"FFA5C48D"}}}}),
@@ -93,9 +95,8 @@ assert.equal(parserContext.__parserResult.ordinaryFazziniRole, "P", "Other leagu
 assert.equal(parserContext.__parserResult.ordinaryTheateTeams, "Super Barciolona|Team Z", "Other leagues must not receive Fantafulcho-specific roster ownership corrections");
 assert.equal(parserContext.__parserResult.fantafulchoFazziniRole, "C", "Fantafulcho's confirmed role correction must still apply in that league");
 assert.equal(parserContext.__parserResult.fantafulchoTheate, "Super Barciolona:D", "Fantafulcho's confirmed roster correction must remain scoped to that league");
-assert.equal(fantafulcho.rows.find(row => row.player === "Marcandalli")?.team, "Cacca Italiana FC", "Marcandalli must remain with the confirmed Fantafulcho owner, not the zero-credit duplicate");
-assert.equal(fantafulcho.rows.find(row => row.player === "Marcandalli")?.role, "D", "Marcandalli's confirmed role must remain a defender");
-assert.equal(fantafulcho.rows.find(row => row.player === "Skorupski")?.role, "P", "Skorupski's confirmed Fantafulcho role must remain goalkeeper");
+assert.equal(parserContext.__parserResult.fantafulchoMarcandalli, "Cacca Italiana FC:D", "Marcandalli must remain with the confirmed Fantafulcho owner and defender role, not the zero-credit duplicate");
+assert.equal(parserContext.__parserResult.fantafulchoSkorupskiRole, "P", "Skorupski's confirmed Fantafulcho role must remain goalkeeper");
 assert.deepEqual(Array.from(parserContext.__parserResult.colorRoles), ["P","D","C","A"], "Leghe roster cell colors must map yellow=P, green=D, blue=C and red=A");
 const cleanLegheShape = {
   SheetNames: ["ROSE_IMPORT", "RIEPILOGO"],
