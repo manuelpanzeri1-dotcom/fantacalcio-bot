@@ -146,9 +146,10 @@ Questa sezione sostituisce le descrizioni del precedente stato del calendario e 
 - L'endpoint `GET /api/leagues/:id/data-status` e la relativa interfaccia mostrano ultimo import, categorie e righe caricate. La fonte viene indicata come file forniti dall'utente; l'interfaccia chiarisce che non esiste accesso automatico all'account Leghe.it.
 
 ### Ultima verifica automatica
-- Commit verificato: `8fd3b97be65dab5c953f4e9f782fb87a2cbe3ac5`.
-- GitHub Actions `49328141219`: successo su sintassi, frontend, Chromium browser smoke desktop/mobile, workbook XLSX/CSV, integrazione PostgreSQL, legal gate, email readiness e backup/restore PostgreSQL 16.
-- Il browser smoke verifica il caricamento del Legends Manager indipendente, il disclaimer sullo scheduler offline non configurato e l'assenza di overflow orizzontale a viewport Android da 390 px.
+- Commit verificato: `3b1562c76c3c15d7d87075febcefe963b92612fe`.
+- GitHub Actions `49330670161`: successo su sintassi, frontend, Chromium browser smoke desktop/mobile, workbook XLSX/CSV, integrazione PostgreSQL, legal gate, email readiness e backup/restore PostgreSQL 16.
+- Il browser smoke verifica il caricamento del Legends Manager indipendente, il disclaimer sullo scheduler offline non configurato, il layout Android da 390 px e il percorso di upgrade per gli account senza accesso.
+- I test di autorizzazione verificano accesso con promozione di lancio attiva, blocco dopo la scadenza, accesso con Premium Lega attivo e blocco con il solo Premium Individuale.
 - I test import includono CSV italiano con intestazioni `Nome squadra,Giocatore,Ruolo,Prezzo`, 250 calciatori, 10 squadre e tutti i ruoli; verificano inoltre le correzioni Fantafulcho per Theate, Marcandalli e Skorupski e impediscono che si propaghino alle altre leghe.
 - `.env.example` è verificato in CI contro i nomi delle variabili prezzo effettivamente letti dal backend, evitando una configurazione Stripe incoerente.
 - La suite automatica comprende ora regressioni per classifica storica stabile durante le promozioni/retrocessioni, Supercoppa bloccata finché tutti i manager non hanno completato le 36 giornate, rifiuto lato API delle richieste premature e occultamento di un eventuale campione provvisorio obsoleto.
