@@ -16,6 +16,12 @@ Questa checklist è il passaggio finale di configurazione. Il codice non contien
 - Verificare il provider e il piano effettivi dietro `FANTAHUB_DATABASE_URL`. La stringa non va condivisa in chat o committata.
 - Preview e produzione devono usare database/branch separati; eseguire backup e prova di restore prima di migrazioni importanti.
 
+## Prezzi e checkout
+- Non esistono prezzi predefiniti: l'interfaccia deve mostrare `Prezzo da definire` finché gli importi non sono approvati.
+- Dopo l'approvazione, configurare `FANTAHUB_INDIVIDUAL_PRICE_CENTS`, `FANTAHUB_LEAGUE_PRICE_PER_PARTICIPANT_CENTS` e `FANTAHUB_COMPLETE_PRICE_PER_PARTICIPANT_CENTS` in centesimi di euro.
+- Premium Lega e Pro sono tariffati per partecipante e richiedono almeno €1 per partecipante. Il checkout usa la quantità dei partecipanti rilevata al momento dell'attivazione.
+- Non attivare checkout finché titolare, privacy, termini, webhook Stripe, prezzi e condizioni di rinnovo non sono stati completati e verificati.
+
 ## Promozione di lancio
 - Impostare `FANTAHUB_FREE_LAUNCH=true` su Render per aprire la promozione.
 - Impostare `FANTAHUB_ADMIN_EMAILS` con l'email esatta dell'account che gestirà i codici regalo Premium. Separare più indirizzi con virgole.
