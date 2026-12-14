@@ -46,7 +46,7 @@ const largeRows=Array.from({length:250},(_,i)=>{
   const role=i<30?'P':i<110?'D':i<190?'C':'A';
   return 'Team '+(Math.floor(i/25)+1)+',Player '+(i+1)+','+role+','+(1+(i%40));
 });
-const largeCsv='Nome squadra,Giocatore,Ruolo,Prezzo\\n'+largeRows.join('\\n')+'\\n';
+const largeCsv='Nome squadra,Giocatore,Ruolo,Prezzo\n'+largeRows.join('\n')+'\n';
 const largeBytes=new TextEncoder().encode(largeCsv);
 const largeFile={name:'rose-250-giocatori.csv',arrayBuffer:async()=>largeBytes.buffer.slice(largeBytes.byteOffset,largeBytes.byteOffset+largeBytes.byteLength)};
 const largeWorkbook=await context.__importApi.readImportWorkbook(largeFile);
