@@ -1140,7 +1140,7 @@ try{
   const mailPort=port+2,mailOrigin='http://127.0.0.1:'+mailPort;
   server=spawn(process.execPath,['web/server/index.js'],{
     cwd:process.cwd(),
-    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(mailPort),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:mailOrigin+'/',FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_LEGAL_PUBLISHED:'false',FANTAHUB_LEGAL_NAME:'Test Titolare',FANTAHUB_LEGAL_ADDRESS:'Test Address',FANTAHUB_PRIVACY_EMAIL:'privacy@example.test',FANTAHUB_TERMS_URL:'https://example.test/terms',FANTAHUB_PRIVACY_URL:'https://example.test/privacy',FANTAHUB_ADMIN_EMAILS:'',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'',OPENAI_API_KEY:'',MAILJET_API_KEY:'test-mailjet-key',MAILJET_SECRET_KEY:'test-mailjet-secret',MAILJET_FROM_EMAIL:'FantaHub Test <noreply@example.test>',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:'',API_FOOTBALL_KEY:''},
+    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(mailPort),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:mailOrigin+'/',FANTAHUB_FREE_LAUNCH:'false',FANTAHUB_LEGAL_PUBLISHED:'false',FANTAHUB_LEGAL_NAME:'Test Titolare',FANTAHUB_LEGAL_ADDRESS:'Test Address',FANTAHUB_PRIVACY_EMAIL:'privacy@example.test',FANTAHUB_TERMS_URL:'https://example.test/terms',FANTAHUB_PRIVACY_URL:'https://example.test/privacy',FANTAHUB_ADMIN_EMAILS:'',STRIPE_SECRET_KEY:'sk_test_placeholder',STRIPE_WEBHOOK_SECRET:'whsec_placeholder',OPENAI_API_KEY:'',MAILJET_API_KEY:'test-mailjet-key',MAILJET_SECRET_KEY:'test-mailjet-secret',MAILJET_FROM_EMAIL:'FantaHub Test <noreply@example.test>',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:'',API_FOOTBALL_KEY:''},
     stdio:['ignore','pipe','pipe']
   });
   let mailReady=false;
@@ -1158,6 +1158,9 @@ try{
   assert.equal(unsetPriceBilling.prices.individual,0,'Unset individual price must not fall back to a sample amount');
   assert.equal(unsetPriceBilling.prices.leaguePerParticipant,0,'Unset league price must not fall back to a sample amount');
   assert.equal(unsetPriceBilling.prices.completePerParticipant,0,'Unset Pro price must not fall back to a sample amount');
+  assert.equal(unsetPriceBilling.billingConfigured,false,'Stripe credentials alone must not enable billing before legal pages are explicitly published');
+  const unpublishedLegalCheckout=await fetch(mailOrigin+'/api/billing/checkout',{method:'POST',headers:{cookie:outsiderCookie,origin:mailOrigin,'content-type':'application/json'},body:JSON.stringify({plan:'individual_premium'})});
+  assert.equal(unpublishedLegalCheckout.status,503,'Checkout must remain blocked until legal terms and privacy are explicitly published');
 
   console.log('FantaHub integration tests passed: authentication, email recovery safeguards, password rotation, account deletion and ownership transfer, billing safeguards, atomic imports, market, Premium tools, audit history, Legends, legal publication gate and Mailjet sender readiness.');
 }catch(error){
