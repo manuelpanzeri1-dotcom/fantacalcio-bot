@@ -91,7 +91,7 @@ Una funzione è completa solo quando esiste UI, API autorizzata, persistenza cor
 - I turni vengono simulati una sola volta e i risultati restano visibili a tutti i manager della divisione; i club ricevono premi in monete e il vincitore viene archiviato come campione.
 - La schermata Legends include la sezione Coppa, i risultati e il comando per avviare/avanzare il turno.
 - Test di integrazione: avvio coppa con due account, salvataggio del risultato, proclamazione del campione e visibilità identica per entrambi i manager.
-- Limite attuale: è la prima coppa divisionale a eliminazione diretta. Non sono ancora implementate coppe nazionali tra divisioni, supercoppe, tornei estivi, coppe giovanili o finestre/recuperi del calendario.
+- Limite attuale: la Coppa Legends è divisionale, non una coppa nazionale tra divisioni. Sono presenti anche Supercoppa, Torneo Estivo e Coppa Primavera con i rispettivi flussi; le finestre flessibili e i recuperi del calendario restano da completare e collaudare. L'avanzamento automatico quando tutti i manager sono offline richiede ancora uno scheduler esterno.
 
 
 ### Aggiornamento implementazione — Contratti e progressione dello staff
