@@ -732,7 +732,7 @@ const stripeSecret = () => process.env.STRIPE_SECRET_KEY || '';
 const stripeWebhookSecret = () => process.env.STRIPE_WEBHOOK_SECRET || '';
 const legalConfigured = () => !!process.env.FANTAHUB_LEGAL_NAME && !!process.env.FANTAHUB_PRIVACY_EMAIL && !!process.env.FANTAHUB_LEGAL_ADDRESS && !!process.env.FANTAHUB_TERMS_URL && !!process.env.FANTAHUB_PRIVACY_URL;
 const legalPublished = () => process.env.FANTAHUB_LEGAL_PUBLISHED === 'true' && legalConfigured();
-const billingConfigured = () => !freeLaunchOpen() && !!stripeSecret() && !!stripeWebhookSecret() && legalConfigured();
+const billingConfigured = () => !freeLaunchOpen() && !!stripeSecret() && !!stripeWebhookSecret() && legalPublished();
 const stripePrices = () => ({
   individual: Number(process.env.FANTAHUB_INDIVIDUAL_PRICE_CENTS || 0),
   leaguePerParticipant: Number(process.env.FANTAHUB_LEAGUE_PRICE_PER_PARTICIPANT_CENTS || 0),
@@ -1111,7 +1111,7 @@ async function route(req, res) {
   }
   if(req.method==='POST'&&url.pathname==='/api/billing/checkout'){
     if(freeLaunchOpen())return send(res,403,{error:'Durante il lancio non ci sono pagamenti: tutte le funzioni sono gratuite per gli account registrati nel periodo promozionale.'});
-    if(!stripeSecret()||!stripeWebhookSecret()||!process.env.FANTAHUB_LEGAL_NAME||!process.env.FANTAHUB_PRIVACY_EMAIL||!process.env.FANTAHUB_LEGAL_ADDRESS||!process.env.FANTAHUB_TERMS_URL||!process.env.FANTAHUB_PRIVACY_URL)return send(res,503,{error:'Pagamenti bloccati: completa Stripe, webhook e dati legali (titolare, contatto privacy, indirizzo, termini e privacy policy).'});
+    if(!stripeSecret()||!stripeWebhookSecret()||!legalPublished())return send(res,503,{error:'Pagamenti bloccati: completa Stripe, webhook, dati legali e pubblicazione verificata di termini e privacy policy.'});
     if(!user.email_verified_at)return send(res,403,{error:'Verifica prima il tuo indirizzo email per attivare un abbonamento.'});
     const plan=String(body.plan||''),leagueId=String(body.leagueId||'');
     if(plan==='complete_premium'&&process.env.FANTAHUB_PRO_ENABLED!=='true')return send(res,403,{error:'FantaHub Pro sarà attivato in una fase successiva. Per ora sono disponibili le funzioni gratuite e i piani Premium.'});
