@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - release/fantahub-site-only
+      - release/fantahub-site-only-clean
       - rebuild/fantahub-2-real-product
     paths:
       - "web/**"
