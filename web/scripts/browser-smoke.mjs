@@ -53,6 +53,11 @@ try{
     assert.equal(await signedInPage.locator('.nav [data-page="'+section+'"]').getAttribute('class').then(value=>value.includes('active')),true,'The '+section+' navigation item must switch the active view');
   }
   await signedInPage.setViewportSize({width:390,height:844});
+  assert.equal(await signedInPage.locator('#mobile-more-menu').isVisible(),false,'The mobile overflow menu must stay hidden until requested');
+  await signedInPage.locator('#mobile-more-toggle').click();
+  assert.equal(await signedInPage.locator('#mobile-more-menu').isVisible(),true,'The mobile overflow menu must open from its toggle');
+  await signedInPage.locator('#mobile-more-menu [data-page="standings"]').click();
+  assert.equal(await signedInPage.locator('#mobile-more-menu').isVisible(),false,'Choosing a mobile menu section must close the overflow menu');
   const signedInLayout=await signedInPage.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
   assert.ok(signedInLayout.scrollWidth<=signedInLayout.width+2,'The signed-in mobile shell must not introduce horizontal page overflow: '+JSON.stringify(signedInLayout));
   assert.deepEqual(signedInErrors,[],'The signed-in navigation must not raise uncaught JavaScript errors');
