@@ -84,7 +84,8 @@ try{
   await lockedPage.route('**/api/leagues',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({leagues:[]})}));
   await lockedPage.route('**/api/legends/world',route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:'Legends Manager è incluso in Premium Lega e Pro.'})}));
   await lockedPage.goto(origin+'/',{waitUntil:'domcontentloaded'});
-  await lockedPage.locator('.nav [data-page="legends"]').click();
+  await lockedPage.locator('#mobile-more-toggle').click();
+  await lockedPage.locator('#mobile-more-menu [data-page="legends"]').click();
   await lockedPage.locator('#legends-premium-cta').waitFor({state:'visible'});
   assert.ok((await lockedPage.locator('#page-content').innerText()).includes('Premium Lega'),'An account without Legends entitlement must receive a clear Premium upgrade path');
   assert.deepEqual(lockedErrors,[],'The locked Legends upgrade screen must not raise uncaught JavaScript errors');
