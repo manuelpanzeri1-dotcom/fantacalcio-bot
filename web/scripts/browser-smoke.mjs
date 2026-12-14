@@ -56,6 +56,7 @@ try{
   await signedInPage.getByRole('heading',{name:'Campioni di Legends'}).waitFor({state:'visible'});
   assert.equal(await signedInPage.locator('.lm-hero h2').innerText(),'Browser Legends FC','The independent Legends Manager must render the club profile');
   assert.ok((await signedInPage.locator('.lm-future-note').innerText()).includes('calendario condiviso di 36 giornate'),'The Legends UI must describe implemented competitions accurately');
+  assert.ok((await signedInPage.locator('.lm-future-note').innerText()).includes('scheduler esterno non ancora collegato'),'The Legends UI must disclose that fully offline scheduled advancement is not configured');
 
   for(const section of ['dashboard','rose','listone','standings','calendar','market','radar','formation','opponent','premium','league']){
     await signedInPage.locator('.nav [data-page="'+section+'"]').click();
