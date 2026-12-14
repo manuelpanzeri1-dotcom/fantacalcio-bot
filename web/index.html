@@ -1327,9 +1327,10 @@ async function loadLegendsPage(){
   host.querySelectorAll('[data-lm-decline]').forEach(button=>button.onclick=()=>action({action:'respond_challenge',challengeId:button.dataset.lmDecline,accept:false},button));
  }catch(error){
   if(error.status===403){
+   const upgradeLabel=selectedLeague?'Scopri Premium Lega':'Crea o unisciti a una lega';
    host.innerHTML=head('LEGENDS MANAGER','Il tuo club ti aspetta.','Il mondo manageriale è una funzione Premium separata dal fantacalcio della tua lega.')+
-    card('Sblocca il mondo Legends','<p>Legends Manager è incluso in Premium Lega e FantaHub Pro. Gli account ammessi alla promozione di lancio mantengono l’accesso gratuito fino alla propria scadenza.</p><button class="btn primary" id="legends-premium-cta">Scopri Premium Lega</button>');
-   $('#legends-premium-cta').onclick=()=>showPage('premium');
+    card('Sblocca il mondo Legends','<p>Legends Manager è incluso in Premium Lega e FantaHub Pro. Gli account ammessi alla promozione di lancio mantengono l’accesso gratuito fino alla propria scadenza.</p><button class="btn primary" id="legends-premium-cta">'+upgradeLabel+'</button>');
+   $('#legends-premium-cta').onclick=()=>showPage(selectedLeague?'premium':'leagues');
    return;
   }
   pageError('Legends Manager',error);
