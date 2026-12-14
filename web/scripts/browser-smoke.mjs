@@ -77,6 +77,18 @@ try{
   const signedInLayout=await signedInPage.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
   assert.ok(signedInLayout.scrollWidth<=signedInLayout.width+2,'The signed-in mobile shell must not introduce horizontal page overflow: '+JSON.stringify(signedInLayout));
   assert.deepEqual(signedInErrors,[],'The signed-in navigation must not raise uncaught JavaScript errors');
+  const lockedPage=await browser.newPage({viewport:{width:390,height:844}});
+  const lockedErrors=[];
+  lockedPage.on('pageerror',error=>lockedErrors.push(error.message));
+  await lockedPage.route('**/api/me',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({user:{id:'locked-user',email:'locked@example.test',display_name:'Locked User'}})}));
+  await lockedPage.route('**/api/leagues',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({leagues:[]})}));
+  await lockedPage.route('**/api/legends/world',route=>route.fulfill({status:403,contentType:'application/json',body:JSON.stringify({error:'Legends Manager è incluso in Premium Lega e Pro.'})}));
+  await lockedPage.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await lockedPage.locator('.nav [data-page="legends"]').click();
+  await lockedPage.locator('#legends-premium-cta').waitFor({state:'visible'});
+  assert.ok((await lockedPage.locator('#page-content').innerText()).includes('Premium Lega'),'An account without Legends entitlement must receive a clear Premium upgrade path');
+  assert.deepEqual(lockedErrors,[],'The locked Legends upgrade screen must not raise uncaught JavaScript errors');
+  await lockedPage.close();
   await signedInPage.close();
   console.log('FantaHub browser smoke passed: desktop shell, theme toggle, auth/legal gate, authenticated empty-league navigation and mobile viewport.');
 }finally{
