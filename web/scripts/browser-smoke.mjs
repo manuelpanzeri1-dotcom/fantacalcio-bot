@@ -88,7 +88,10 @@ try{
   await lockedPage.locator('#mobile-more-menu [data-page="legends"]').click();
   await lockedPage.locator('#legends-premium-cta').waitFor({state:'visible'});
   assert.ok((await lockedPage.locator('#page-content').innerText()).includes('Premium Lega'),'An account without Legends entitlement must receive a clear Premium upgrade path');
-  assert.deepEqual(lockedErrors,[],'The locked Legends upgrade screen must not raise uncaught JavaScript errors');
+  assert.equal(await lockedPage.locator('#legends-premium-cta').innerText(),'Crea o unisciti a una lega','A user without a league must be guided to create or join one before buying Premium Lega');
+  await lockedPage.locator('#legends-premium-cta').click();
+  await lockedPage.locator('#first-league-create').waitFor({state:'visible'});
+  assert.deepEqual(lockedErrors,[],'The locked Legends upgrade screen and its next step must not raise uncaught JavaScript errors');
   await lockedPage.close();
   await signedInPage.close();
   console.log('FantaHub browser smoke passed: desktop shell, theme toggle, auth/legal gate, authenticated empty-league navigation and mobile viewport.');
