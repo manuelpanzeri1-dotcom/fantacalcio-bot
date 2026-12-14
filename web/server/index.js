@@ -734,9 +734,9 @@ const legalConfigured = () => !!process.env.FANTAHUB_LEGAL_NAME && !!process.env
 const legalPublished = () => process.env.FANTAHUB_LEGAL_PUBLISHED === 'true' && legalConfigured();
 const billingConfigured = () => !freeLaunchOpen() && !!stripeSecret() && !!stripeWebhookSecret() && legalConfigured();
 const stripePrices = () => ({
-  individual: Number(process.env.FANTAHUB_INDIVIDUAL_PRICE_CENTS || 299),
-  league: Number(process.env.FANTAHUB_LEAGUE_PRICE_CENTS || 599),
-  completePerParticipant: Number(process.env.FANTAHUB_COMPLETE_PRICE_PER_PARTICIPANT_CENTS || 149)
+  individual: Number(process.env.FANTAHUB_INDIVIDUAL_PRICE_CENTS || 0),
+  leaguePerParticipant: Number(process.env.FANTAHUB_LEAGUE_PRICE_PER_PARTICIPANT_CENTS || 0),
+  completePerParticipant: Number(process.env.FANTAHUB_COMPLETE_PRICE_PER_PARTICIPANT_CENTS || 0)
 });
 async function stripeApi(path,params,idempotencyKey){
   const headers={authorization:'Bearer '+stripeSecret(),'content-type':'application/x-www-form-urlencoded'};
