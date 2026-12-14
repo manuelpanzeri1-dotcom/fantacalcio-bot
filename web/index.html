@@ -650,7 +650,7 @@ function detectImportKind(file,workbook,override){
    if(hasRole&&hasPlayer&&hasClub&&hasQuote)return'listone';
    if(header.includes('leaguematchday')&&header.includes('teama')&&header.includes('teamb'))return'calendar';
    if(header.some(x=>/^\d+giornatalega$/.test(x)))return'calendar';
-   if(header.some(x=>['posizione','pos','rank'].includes(x))&&header.some(x=>['squadra','nomesquadra','team'].includes(x)))return'standings';
+   if(header.some(x=>['posizione','pos','rank','position'].includes(x))&&header.some(x=>['squadra','nomesquadra','team','teamname'].includes(x)))return'standings';
    if(header.some(x=>['ruolo','role'].includes(x))&&header.some(x=>['giocatore','calciatore','player'].includes(x)))return'rosters';
    if((matrix[r]||[]).some((v,i)=>String(v||'').trim()&&['costo','cost','prezzo','price','crediti'].includes(importNorm(matrix[r][i+1]))))return'rosters';
   }
