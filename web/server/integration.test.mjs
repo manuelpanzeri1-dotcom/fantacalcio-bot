@@ -922,6 +922,8 @@ try{
   await db.query("INSERT INTO fantahub.player_catalog(league_id,season,player_name,role,club,quotation,fvm) VALUES($1,'2025/26','Old Season Player','A','Juventus',20,18)",[league.id]);
   const currentSeasonCatalog=await ok('/api/leagues/'+league.id+'/player-catalog');
   assert.equal(currentSeasonCatalog.rows.length,2,'Player catalog must never mix previous-season players into the active season');
+  const rosterBeforeListone=await db.query("SELECT re.team_id,re.purchase_price FROM fantahub.roster_entries re JOIN fantahub.teams tm ON tm.id=re.team_id WHERE tm.league_id=$1 AND re.player_name='Player One'",[league.id]);
+  assert.equal(rosterBeforeListone.rowCount,1,'The listone role-sync fixture must have one existing roster entry');
   await ok('/api/leagues/'+league.id+'/import/batch',{method:'POST',body:{imports:[{kind:'listone',rows:[
     {player:'Catalog Test Forward',role:'A',club:'Inter',quotation:32,fvm:29},
     {player:'Player One',role:'P',club:'Juventus',quotation:10,fvm:9}
@@ -931,6 +933,8 @@ try{
   assert.ok(!refreshedCatalog.rows.some(x=>x.player_name==='Obsolete Player'));
   const refreshedRoster=await ok('/api/leagues/'+league.id+'/rosters');
   assert.equal(refreshedRoster.rows.find(x=>x.player_name==='Player One').role,'P','The current listone role must synchronize existing roster entries');
+  const rosterAfterListone=await db.query("SELECT re.team_id,re.purchase_price FROM fantahub.roster_entries re JOIN fantahub.teams tm ON tm.id=re.team_id WHERE tm.league_id=$1 AND re.player_name='Player One'",[league.id]);
+  assert.deepEqual(rosterAfterListone.rows[0],rosterBeforeListone.rows[0],'Listone role synchronization must preserve the roster team and purchase price');
   const suspended=await ok('/api/leagues/'+league.id+'/player-availability',{method:'PUT',body:{playerName:'Player One',status:'suspended',reason:'Squalifica disciplinare',source:'Verifica manuale ufficiale'}});
   assert.equal(suspended.availability.status,'suspended');
   const blockedLineup=await ok('/api/leagues/'+league.id+'/recommended-lineup?teamId='+teamA.id);
