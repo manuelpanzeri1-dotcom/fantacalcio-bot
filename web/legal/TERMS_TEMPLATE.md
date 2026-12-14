@@ -25,7 +25,7 @@ Durante la promozione, gli account creati mentre l'offerta è attiva ricevono l'
 ## 5. Piani Premium e Pro
 Prezzi da definire e approvare prima della pubblicazione:
 - Premium Individuale: [PREZZO E CICLO DI FATTURAZIONE DA DEFINIRE].
-- Premium Lega: prezzo per partecipante da definire; il modello economico pianificato prevede una soglia minima di almeno €1 per partecipante, da confermare.
+- Premium Lega: prezzo per partecipante da definire; il modello economico pianificato prevede una soglia minima di almeno €1 per partecipante, da confermare. Il totale viene calcolato sul numero di partecipanti al momento dell'attivazione; eventuali modifiche successive richiedono comunicazione e conferma prima del rinnovo.
 - Pro: [PREZZO E FUNZIONI DA DEFINIRE]. Pro resta disattivato finché non viene annunciata la sua attivazione.
 
 Specificare inclusioni esatte, limiti AI, destinatari dell'abbonamento condiviso, eventuale periodo di prova, IVA/imposte, rinnovo automatico, data di addebito e condizioni di variazione del prezzo. Non pubblicare prezzi o funzioni non ancora configurati nel servizio.
