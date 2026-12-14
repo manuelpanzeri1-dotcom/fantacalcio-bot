@@ -39,7 +39,25 @@ try{
   const layout=await page.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
   assert.ok(layout.scrollWidth<=layout.width+2,'The mobile page must not introduce horizontal page overflow: '+JSON.stringify(layout));
   assert.deepEqual(pageErrors,[],'The browser must not raise uncaught JavaScript errors');
-  console.log('FantaHub browser smoke passed: desktop shell, theme toggle, auth modal, legal gate and mobile viewport.');
+
+  const signedInPage=await browser.newPage({viewport:{width:1440,height:900}});
+  const signedInErrors=[];
+  signedInPage.on('pageerror',error=>signedInErrors.push(error.message));
+  await signedInPage.route('**/api/me',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({user:{id:'browser-user',email:'browser@example.test',display_name:'Browser Smoke'}})}));
+  await signedInPage.route('**/api/leagues',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({leagues:[]})}));
+  await signedInPage.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await signedInPage.locator('#first-league-create').waitFor({state:'visible'});
+  for(const section of ['dashboard','rose','listone','standings','calendar','market','radar','formation','opponent','premium','league']){
+    await signedInPage.locator('[data-page="'+section+'"]').click();
+    await signedInPage.locator('#first-league-create').waitFor({state:'visible'});
+    assert.equal(await signedInPage.locator('[data-page="'+section+'"]').getAttribute('class').then(value=>value.includes('active')),true,'The '+section+' navigation item must switch the active view');
+  }
+  await signedInPage.setViewportSize({width:390,height:844});
+  const signedInLayout=await signedInPage.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
+  assert.ok(signedInLayout.scrollWidth<=signedInLayout.width+2,'The signed-in mobile shell must not introduce horizontal page overflow: '+JSON.stringify(signedInLayout));
+  assert.deepEqual(signedInErrors,[],'The signed-in navigation must not raise uncaught JavaScript errors');
+  await signedInPage.close();
+  console.log('FantaHub browser smoke passed: desktop shell, theme toggle, auth/legal gate, authenticated empty-league navigation and mobile viewport.');
 }finally{
   if(browser)await browser.close();
   staticServer.kill('SIGTERM');
