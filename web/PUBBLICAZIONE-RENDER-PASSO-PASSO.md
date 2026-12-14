@@ -1,33 +1,34 @@
 # Pubblicazione FantaHub su Render: procedura guidata
 
-Questa guida riguarda il rilascio del branch `release/fantahub-site-only` dopo il merge della PR #3. Il merge aggiorna il codice su GitHub; **non eseguire un deploy automatico o manuale finché non hai completato i controlli qui sotto**.
+Questa guida riguarda la release verificata nel branch `release/fantahub-site-only-clean` e la PR [#4](https://github.com/manuelpanzeri1-dotcom/fantacalcio-bot/pull/4).
 
-## 0. Cosa è pronto e cosa no
+## Stato della release
 
-- Il branch release contiene il backend FantaHub, il frontend principale, il modulo Legends separato e la configurazione Render.
-- Il bot WhatsApp è escluso da questo branch. La cronologia e i branch storici restano su GitHub per un eventuale recupero.
-- La suite CI verifica sintassi, frontend, workbook XLSX/CSV, browser smoke, API PostgreSQL e backup/restore su un database temporaneo.
-- Il prototipo statico in `web/prototype/` contiene dati dimostrativi e **non è la pagina di produzione**.
-- Prima di aprire le registrazioni servono verifica del mittente email, backup reale Neon, collaudo con export autentico Leghe.it e documenti legali pubblicati.
-- I pagamenti restano disattivati. Non aggiungere chiavi Stripe live né abilitare Pro in questa prima pubblicazione.
+- Branch di rilascio: `release/fantahub-site-only-clean`.
+- Commit verificato: `e584663565a6eb64b73a039fe46f509bdcef612b`.
+- CI: superata, inclusi controlli JavaScript, frontend, XLSX/CSV, browser smoke, test PostgreSQL e backup/ripristino su database temporaneo.
+- Artifact schermate: `fantahub-current-ui-renders`, generato dalla run [49361852434](https://github.com/manuelpanzeri1-dotcom/fantacalcio-bot/actions/runs/49361852434).
+- La PR #4 verso `main` resta aperta. Per pubblicare questa release non serve fare merge su `main`: Render può essere collegato direttamente al branch di rilascio.
+- Il vecchio branch `feature/fantafulcho-web-v1` è molto divergente dalla release attuale (643 commit indietro e 40 avanti nel confronto effettuato). Non selezionarlo per questo rilascio.
+- Il bot WhatsApp è escluso dal branch di rilascio; i branch e la cronologia storici non vengono cancellati.
 
-## 1. Mettere in sicurezza il rilascio
+La CI usa API simulate e un database temporaneo: non certifica ancora l'istanza Render, le credenziali reali, il mittente email o l'importazione di un export reale della lega.
 
-1. Apri GitHub e vai alla PR [#3](https://github.com/manuelpanzeri1-dotcom/fantacalcio-bot/pull/3).
-2. Non premere Merge finché Render non è configurato per non pubblicare automaticamente.
-3. Apri [Render Dashboard](https://dashboard.render.com/), seleziona il Web Service FantaHub che vuoi usare per la produzione.
-4. In **Settings → Build & Deploy**, controlla il branch collegato e disattiva **Auto-Deploy** (impostazione **No**). Salva.
-5. Torna su GitHub e unisci la PR #3 con metodo **Squash and merge** o **Merge pull request**. Non eliminare i branch storici.
-6. Dopo il merge, verifica che il branch predefinito `main` contenga FantaHub e che il bot non sia nell'albero del branch principale.
-7. In Render lascia Auto-Deploy su **No** fino al termine dei controlli. Non usare ancora **Manual Deploy**.
+## 1. Mettere in sicurezza il servizio Render
 
-## 2. Controllare il servizio Render
+1. Apri [Render Dashboard](https://dashboard.render.com/) e seleziona il Web Service FantaHub già esistente.
+2. In **Settings → Build & Deploy**, controlla il branch attualmente collegato.
+3. Imposta **Auto-Deploy = No** e salva. Non avviare ancora il deploy.
+4. Non creare un nuovo servizio o un nuovo database e non cancellare il servizio esistente.
+5. Non fare merge della PR #4 durante questa procedura: il branch di rilascio verrà collegato direttamente a Render.
 
-Nel servizio Web FantaHub, in **Settings → Build & Deploy**, imposta:
+## 2. Collegare la release corretta
+
+Nel servizio FantaHub, in **Settings → Build & Deploy**, imposta:
 
 | Campo | Valore |
 |---|---|
-| Branch | `main` |
+| Branch | `release/fantahub-site-only-clean` |
 | Root Directory | vuoto |
 | Runtime | Node |
 | Build Command | `npm ci` |
@@ -36,102 +37,85 @@ Nel servizio Web FantaHub, in **Settings → Build & Deploy**, imposta:
 
 Il progetto richiede Node.js 22 o superiore. Se Render mostra un campo Node version, usa Node 22 LTS o una versione successiva supportata.
 
-**Non creare un nuovo database Render.** FantaHub deve continuare a usare il database PostgreSQL esterno Neon già esistente.
+Salva le modifiche, ma lascia **Auto-Deploy = No**. Non premere ancora Manual Deploy.
 
-## 3. Verificare le variabili d'ambiente
+## 3. Variabili d'ambiente
 
-In **Environment** controlla che siano presenti. Non inviare mai i valori segreti in chat e non inserirli in GitHub.
+In **Environment** verifica i nomi e i valori già configurati. Non inviare chiavi o valori segreti in chat e non inserirli in GitHub.
 
 | Variabile | Impostazione |
 |---|---|
 | `NODE_ENV` | `production` |
-| `FANTAHUB_DATABASE_URL` | URL PostgreSQL del progetto Neon di produzione già usato |
+| `FANTAHUB_DATABASE_URL` | URL PostgreSQL del progetto/branch Neon di produzione già usato |
 | `PGSSL` | `require` |
 | `FANTAHUB_APP_ORIGIN` | URL HTTPS esatto del servizio Render, senza slash finale |
-| `FANTAHUB_FREE_LAUNCH` | `true` per la promozione di lancio di 12 mesi |
+| `FANTAHUB_FREE_LAUNCH` | `true` per la promozione gratuita di lancio di 12 mesi |
 | `FANTAHUB_PRO_ENABLED` | `false` |
 | `FANTAHUB_LEGAL_PUBLISHED` | `false` finché termini, privacy e dati del titolare non sono pubblicati e verificati |
-| `FANTAHUB_LEGAL_NAME` | Nome del titolare effettivo, dopo verifica |
-| `FANTAHUB_LEGAL_ADDRESS` | Indirizzo del titolare, dopo verifica |
+| `FANTAHUB_LEGAL_NAME` | Nome effettivo del titolare, dopo verifica |
+| `FANTAHUB_LEGAL_ADDRESS` | Indirizzo effettivo del titolare, dopo verifica |
 | `FANTAHUB_PRIVACY_EMAIL` | Email di contatto privacy realmente presidiata |
 | `FANTAHUB_TERMS_URL` | URL pubblico dei termini |
 | `FANTAHUB_PRIVACY_URL` | URL pubblico dell'informativa privacy |
 | `FANTAHUB_ADMIN_EMAILS` | Email esatta dell'account amministratore |
 | `FANTAHUB_AI_GLOBAL_DAILY_LIMIT` | Limite globale giornaliero AI approvato |
-| `OPENAI_API_KEY` | Chiave API OpenAI, se vuoi attivare AI Coach |
-| `OPENAI_MODEL` | Modello API disponibile nel tuo account |
+| `OPENAI_API_KEY` | Chiave API, se AI Coach deve essere attivo |
+| `OPENAI_MODEL` | Modello API disponibile nell'account |
 | `MAILJET_API_KEY` | Chiave API Mailjet |
 | `MAILJET_SECRET_KEY` | Secret Mailjet |
-| `MAILJET_FROM_EMAIL` | Indirizzo mittente verificato in Mailjet |
-| `FANTAHUB_EMAIL_FROM` | Mittente di fallback, coerente con il mittente verificato |
+| `MAILJET_FROM_EMAIL` | Mittente verificato in Mailjet |
+| `FANTAHUB_EMAIL_FROM` | Mittente coerente con quello verificato |
 
-`RESEND_API_KEY` è facoltativa se Mailjet è configurato correttamente. Le chiavi Stripe non servono per il lancio gratuito e il checkout deve restare disabilitato.
+`RESEND_API_KEY` è facoltativa se Mailjet è configurato correttamente. Non servono chiavi Stripe: Pro e checkout devono restare disattivati.
 
-**Attenzione al database:** confronta il nome del progetto/branch Neon con quello già usato dal servizio funzionante. Non sostituire la stringa con un nuovo database, non cancellare il branch Neon e non lanciare reset o drop. Prima di procedere crea un backup manuale dal pannello Neon e conserva il backup fuori dal database di produzione.
+**Database:** prima del deploy crea un backup manuale dal pannello Neon e conserva il backup fuori dal database di produzione. Verifica che `FANTAHUB_DATABASE_URL` punti allo stesso progetto e branch Neon già usati dal servizio funzionante. Non sostituire l'URL con un database nuovo, non cancellare il branch Neon e non lanciare reset/drop.
 
-## 4. Controlli prima del primo deploy
+## 4. Controlli prima del deploy
 
-- [ ] Neon: backup completato e database/branch di produzione confermato.
-- [ ] Render: Auto-Deploy è No.
-- [ ] Render: Start Command è `node web/server/index.js`.
-- [ ] Render: `FANTAHUB_DATABASE_URL` punta al database corretto.
-- [ ] Render: `PGSSL=require`.
-- [ ] Render: `FANTAHUB_APP_ORIGIN` coincide esattamente con l'URL pubblico.
-- [ ] Mailjet: il mittente è verificato e le chiavi sono corrette.
-- [ ] Admin: email corretta in `FANTAHUB_ADMIN_EMAILS`.
-- [ ] Pagamenti: Pro disattivato, checkout non configurato per incassi live.
-- [ ] Legale: se privacy/termini non sono pronti, `FANTAHUB_LEGAL_PUBLISHED=false` resta così e le registrazioni pubbliche restano chiuse.
+- [ ] Backup Neon completato e database/branch di produzione confermato.
+- [ ] Render collegato a `release/fantahub-site-only-clean`.
+- [ ] Auto-Deploy impostato su No.
+- [ ] Start Command: `node web/server/index.js`.
+- [ ] Health Check Path: `/api/health/ready`.
+- [ ] `FANTAHUB_DATABASE_URL` punta al database corretto.
+- [ ] `PGSSL=require`.
+- [ ] `FANTAHUB_APP_ORIGIN` coincide con l'URL pubblico.
+- [ ] Mittente Mailjet verificato.
+- [ ] Email admin corretta.
+- [ ] Pro e checkout disattivati.
+- [ ] Documenti legali e dati del titolare verificati prima di aprire le registrazioni.
 
-## 5. Eseguire la pubblicazione
+## 5. Pubblicare la release
 
 Solo dopo aver completato i controlli:
 
 1. In Render apri **Manual Deploy**.
-2. Seleziona **Deploy latest commit** del branch `main`.
-3. Apri **Logs** e attendi che il deploy termini senza errori.
+2. Seleziona **Deploy latest commit**. Controlla che il commit sia `e584663565a6eb64b73a039fe46f509bdcef612b` o un commit successivo del medesimo branch.
+3. Apri **Logs** e attendi il completamento senza errori.
 4. Apri `https://TUO-SERVIZIO.onrender.com/api/health/ready`.
-5. Il risultato atteso è un JSON con `ok: true`, servizio `fantahub-api` e database `connected`. Se il controllo non passa, non aprire il servizio al pubblico: leggi i log e fai rollback al deploy precedente.
-6. Apri la home in una finestra anonima e verifica che la pagina si carichi senza errori JavaScript.
+5. Il risultato atteso è un JSON con `ok: true`, servizio `fantahub-api` e database `connected`.
+6. Se health check o log falliscono, non aprire il servizio al pubblico: usa **Events → deploy precedente → Rollback** e conserva i log.
 
 ## 6. Collaudo dopo il deploy
 
-1. Accedi con l'email amministratore configurata.
-2. Verifica che il profilo admin sia riconosciuto correttamente.
-3. Verifica invito/creazione lega e selezione squadra.
-4. Prima di importare dati veri, usa un export di prova e controlla anteprima, ruoli P/D/C/A, prezzi interi, prestiti e numero di righe.
-5. Confronta manualmente i risultati dell'import con Leghe.it. Non esiste una sincronizzazione automatica ufficiale.
-6. Verifica dashboard, rose, classifica, calendario, mercato e Legends con i dati realmente presenti.
+1. Apri la home in una finestra anonima e controlla che non ci siano errori JavaScript.
+2. Accedi con l'email amministratore e verifica il riconoscimento del profilo admin.
+3. Verifica creazione/invito alla lega e selezione della squadra.
+4. Prima di importare dati veri, usa un export di prova: controlla anteprima, ruoli P/D/C/A, prezzi interi, prestiti e numero di righe.
+5. Confronta manualmente l'import con Leghe.it. Non esiste una sincronizzazione automatica ufficiale.
+6. Verifica dashboard, rose, classifica, calendario, mercato e Legends con i dati reali.
 7. Testa email di verifica e recupero password su una casella reale.
-8. Se un controllo fallisce, ferma il rollout e torna al deploy precedente da **Events → deploy precedente → Rollback**. Non modificare o cancellare dati Neon per tentare di correggere un errore applicativo.
+8. Se un controllo fallisce, ferma il rollout e fai rollback. Non tentare di correggere errori applicativi cancellando o resettando dati Neon.
 
-## 7. Apertura pubblica e pagamenti: non confondere i due passaggi
+## 7. Apertura pubblica
 
-- Per la promozione gratuita di 12 mesi, `FANTAHUB_FREE_LAUNCH=true` deve essere attivo quando vengono creati i nuovi account.
-- Le registrazioni pubbliche restano bloccate finché `FANTAHUB_LEGAL_PUBLISHED=false`. Impostare `true` soltanto dopo aver pubblicato e verificato termini, privacy, titolare, indirizzo e contatto.
-- Non attivare Stripe o Pro in questo rilascio. La parte commerciale richiede una verifica separata di titolarità, requisiti fiscali, prezzi, webhook, rimborsi e condizioni.
-- Non dichiarare concluso il lancio finché non sono stati testati import reali, email reali, mobile e backup/restore del database effettivo.
+- `FANTAHUB_FREE_LAUNCH=true` abilita la promozione gratuita di lancio per i nuovi account.
+- Le registrazioni pubbliche restano bloccate finché `FANTAHUB_LEGAL_PUBLISHED=false`. Imposta `true` soltanto dopo aver pubblicato e verificato termini, privacy, titolare, indirizzo e contatto.
+- Non attivare Stripe, Pro o checkout in questa release.
+- Non considerare concluso il lancio finché non sono stati verificati import reali, email reali, mobile e backup/restore del database effettivo.
 
-## 8. Se qualcosa va storto
+## 8. Render delle schermate aggiornate
 
-1. Non cancellare il database e non cambiare le credenziali Neon alla cieca.
-2. In Render usa il rollback al deploy precedente.
-3. Conserva i log dell'errore e il commit SHA del deploy.
-4. Se il database segnala schema o migrazioni mancanti, fermati: prima va analizzato il log e verificata la compatibilità dello schema, senza reset.
+La run [FantaHub Web Check #49361852434](https://github.com/manuelpanzeri1-dotcom/fantacalcio-bot/actions/runs/49361852434) ha caricato l'artefatto `fantahub-current-ui-renders`. Apri la run e scarica l'artefatto dalla sezione **Artifacts**.
 
-
-## 9. Ottenere le schermate aggiornate del frontend
-
-Il workflow GitHub Actions include ora la cattura di quattro schermate del frontend reale usando il browser Chromium e API simulate, senza dati personali o dati della produzione:
-- desktop ospite;
-- mobile ospite;
-- desktop autenticato senza lega collegata;
-- mobile autenticato.
-
-Per generare l'anteprima:
-1. Apri [GitHub Actions](https://github.com/manuelpanzeri1-dotcom/fantacalcio-bot/actions/workflows/fintahub-web-check.yml).
-2. Seleziona **FantaHub Web Check**.
-3. Premi **Run workflow** e scegli il branch `release/fantahub-site-only`.
-4. Attendi che il job termini con successo.
-5. Scarica l'artefatto **fantahub-current-ui-renders** dalla sezione Artifacts della run.
-
-Queste immagini rappresentano il codice del branch con risposte API simulate: mostrano la UI e i suoi stati, non i dati reali di Neon né il sito già pubblicato su Render. Il collaudo visivo live va eseguito separatamente dopo il deploy di preview.
+Le schermate sono generate dal frontend di questo branch con API simulate: mostrano la UI e i relativi stati, non i dati reali di Neon e non il sito live su Render. L'artefatto è conservato fino al 28 dicembre 2026.
