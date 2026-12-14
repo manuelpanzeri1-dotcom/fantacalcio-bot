@@ -267,7 +267,13 @@ try{
   assert.equal(billing.prices.leagueTotalCents,0,'A league total without a selected league must remain zero');
   assert.equal(billing.prices.completePerParticipant,149,'FantaHub Pro must use only the explicitly configured test price');
   assert.equal(billing.prices.completeTotalCents,0,'A Pro total without a selected league must remain zero');
-  // Legends Manager must work before a user creates or joins any real fantasy league.
+  const expiredLaunch=await ok('/api/register',{method:'POST',body:{email:'expired-legends@example.test',displayName:'Expired Launch',password:'expired-launch-password-123'}});
+  await db.query("UPDATE fantahub.users SET launch_access_until=now()-interval '1 day' WHERE id=$1",[expiredLaunch.user.id]);
+  const deniedLegends=await request('/api/legends/world');
+  assert.equal(deniedLegends.status,403,'An account whose launch access has expired must not enter the Premium Legends Manager');
+  assert.ok(deniedLegends.data.error.includes('Premium Lega'),'The Legends access denial must explain the required plan');
+  await ok('/api/login',{method:'POST',body:{email:testEmail,password:'test-password-123'}});
+  // Launch access unlocks the independent Legends Manager without requiring a fantasy league.
   const virtualStart=await ok('/api/legends/world');
   assert.equal(virtualStart.universe,'fictional-independent','Legends must identify its independent fictional world');
   assert.equal(virtualStart.players.length,18,'A new manager must receive a complete virtual starting squad');
