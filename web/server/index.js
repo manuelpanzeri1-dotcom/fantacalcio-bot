@@ -693,14 +693,16 @@ const readBody = req => new Promise((resolve, reject) => {
   req.on('end', () => { try { resolve(raw ? JSON.parse(raw) : {}); } catch { reject(new Error('INVALID_JSON')); } });
   req.on('error', reject);
 });
-const emailReady=()=>!!process.env.FANTAHUB_EMAIL_FROM&&(
-  (!!process.env.MAILJET_API_KEY&&!!process.env.MAILJET_SECRET_KEY)||!!process.env.RESEND_API_KEY
+const mailjetFrom=()=>String(process.env.MAILJET_FROM_EMAIL||process.env.FANTAHUB_EMAIL_FROM||'').trim();
+const emailReady=()=>(
+  (!!process.env.MAILJET_API_KEY&&!!process.env.MAILJET_SECRET_KEY&&!!mailjetFrom())||
+  (!!process.env.RESEND_API_KEY&&!!process.env.FANTAHUB_EMAIL_FROM)
 );
 async function sendAccountEmail(to,subject,html){
   if(!emailReady())return false;
   // Mailjet è il provider preferito; Resend resta disponibile come fallback.
   if(process.env.MAILJET_API_KEY&&process.env.MAILJET_SECRET_KEY){
-    const rawFrom=String(process.env.FANTAHUB_EMAIL_FROM||'').trim();
+    const rawFrom=mailjetFrom();
     const match=rawFrom.match(/^\s*(.*?)\s*<([^<>]+)>\s*$/);
     const fromEmail=(match?match[2]:rawFrom).trim();
     const fromName=(match&&match[1].trim().replace(/^["']|["']$/g,''))||'FantaHub';
