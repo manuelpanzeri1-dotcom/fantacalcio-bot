@@ -6,6 +6,7 @@ on:
       - feature/fantafulcho-web-v1
       - prototype/fantahub-premium
       - rebuild/fantahub-2-real-product
+      - rebuild/fantahub-visual-finish
     paths:
       - "web/**"
       - ".github/workflows/fintahub-web-check.yml"
