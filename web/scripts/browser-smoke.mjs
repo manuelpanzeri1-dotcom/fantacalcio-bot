@@ -24,6 +24,8 @@ try{
   await page.route('**/api/register',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Le registrazioni pubbliche saranno aperte dopo la pubblicazione dei termini e dell’informativa privacy.'})}));
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
   assert.equal(await page.title(),'FantaHub | Fantasy Intelligence');
+  await page.locator('.fh-guest-hero').waitFor({state:'visible'});
+  assert.ok((await page.locator('.fh-guest-hero').innerText()).includes('Tutta sotto controllo'),'The guest homepage must explain the league-intelligence product');
   await page.screenshot({path:join(artifactDir,'fantahub-desktop-guest.png'),fullPage:true});
   assert.equal(await page.locator('.brand').innerText().then(x=>x.includes('FantaHub')),true,'The FantaHub brand must render');
   await page.locator('#theme-toggle').click();
@@ -77,6 +79,8 @@ try{
   await signedInPage.locator('#mobile-more-toggle').click();
   await signedInPage.locator('#mobile-more-menu [data-page="legends"]').click();
   await signedInPage.locator('.lm-hero').waitFor({state:'visible'});
+  assert.ok(await signedInPage.locator('details.lm-mobile-disclosure').count()>=4,'Secondary Legends sections must collapse into mobile disclosures');
+  assert.equal(await signedInPage.locator('details.lm-mobile-disclosure[open]').count(),0,'Secondary Legends sections must start collapsed on mobile');
   await signedInPage.screenshot({path:join(artifactDir,'fantahub-mobile-legends.png'),fullPage:true});
   const legendsMobileLayout=await signedInPage.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
   assert.ok(legendsMobileLayout.scrollWidth<=legendsMobileLayout.width+2,'The independent Legends Manager must fit a mobile viewport without horizontal overflow: '+JSON.stringify(legendsMobileLayout));
