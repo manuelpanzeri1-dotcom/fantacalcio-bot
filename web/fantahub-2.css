@@ -576,3 +576,18 @@ html[data-theme="light"] .fh-guest-bottom{background:linear-gradient(105deg,#fff
  .fh-guest-bottom h2{font-size:29px}
  .topbar{grid-template-columns:minmax(0,1fr) auto auto!important}
 }
+
+
+/* Mobile Legends: keep the manager deep without forcing a long scroll. */
+@media(max-width:700px){
+ .lm-mobile-disclosure{padding:0!important;overflow:hidden;border-radius:14px!important}
+ .lm-mobile-disclosure>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:15px 16px;cursor:pointer}
+ .lm-mobile-disclosure>summary::-webkit-details-marker{display:none}
+ .lm-mobile-disclosure>summary:after{content:"＋";display:grid;place-items:center;flex:0 0 27px;width:27px;height:27px;border:1px solid #ff8a3245;border-radius:9px;color:#ffad70;font-size:16px}
+ .lm-mobile-disclosure[open]>summary:after{content:"−"}
+ .lm-mobile-disclosure>summary .lm-section-head{margin:0!important}
+ .lm-mobile-disclosure>summary h2{font-size:15px!important}
+ .lm-mobile-disclosure>summary p{font-size:10px!important;line-height:1.45!important;margin-top:4px!important}
+ .lm-mobile-disclosure-body{padding:0 13px 14px}
+ .lm-mobile-disclosure-body .lm-cup-grid,.lm-mobile-disclosure-body .lm-summer-table{margin-top:10px}
+}
