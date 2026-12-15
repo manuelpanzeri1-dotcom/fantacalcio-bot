@@ -895,7 +895,40 @@ async function refreshData(){if(!selectedLeague)return;await loadTeams();renderP
 function setActiveNav(page){$$('[data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));}
 async function showPage(page){activePage=page;standingsEditing=false;setActiveNav(page);window.scrollTo({top:0,behavior:'smooth'});await renderPage(page);}
 async function renderPage(page){
- if(!currentUser){$('#page-content').innerHTML=head('BENVENUTO SU FANTAHUB','Il tuo fantacalcio, finalmente in ordine.','Accedi o registrati per creare una lega, invitare i partecipanti e gestire tutti i dati.')+card('Inizia da qui','<div class="empty"><strong>Una piattaforma, tutta la tua lega.</strong>Rose modificabili, calendario, classifica, mercato e statistiche. I dati sono condivisi solo con i membri della lega.<br><br><button class="btn primary" data-account-cta>Accedi o crea un account</button></div>');return;}
+ if(!currentUser){
+  $('#page-content').innerHTML=`
+   <section class="fh-guest-hero">
+    <div class="fh-guest-copy">
+     <span class="fh-guest-kicker"><i></i> FANTASY INTELLIGENCE · STAGIONE 2026/27</span>
+     <h1>La tua lega.<br><em>Tutta sotto controllo.</em></h1>
+     <p>Rose, classifica, calendario, mercato e analisi finalmente nello stesso posto. FantaHub lavora con i dati della tua lega, senza sostituire Leghe.it.</p>
+     <div class="fh-guest-actions"><button class="btn primary" data-account-cta>Entra in FantaHub <span>↗</span></button><span>Gratis al lancio · Importi i tuoi dati</span></div>
+     <div class="fh-guest-proof"><span>01 <b>La tua lega, non una lega nuova</b></span><span>02 <b>Dati sotto il tuo controllo</b></span></div>
+    </div>
+    <div class="fh-guest-preview" aria-label="Anteprima delle aree FantaHub">
+     <div class="fh-preview-top"><span><i></i> IL TUO SPAZIO DI LAVORO</span><b>FANTAHUB <em>01</em></b></div>
+     <div class="fh-preview-title"><div><small>AREA CAMPIONATO</small><strong>La stagione, vista da vicino.</strong></div><span class="fh-preview-live">DATI DELLA TUA LEGA</span></div>
+     <div class="fh-preview-grid">
+      <div class="fh-preview-tile fh-preview-wide"><span>ROSE</span><b>Ogni squadra, ogni giocatore.</b><i>Ruoli · crediti · movimenti</i><div class="fh-preview-bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+      <div class="fh-preview-tile"><span>CLASSIFICA</span><b>La corsa al titolo.</b><i>Posizioni e andamento</i></div>
+      <div class="fh-preview-tile"><span>CALENDARIO</span><b>La prossima sfida.</b><i>Giornate e risultati</i></div>
+      <div class="fh-preview-tile fh-preview-wide fh-preview-analysis"><span>FANTARADAR · ANALISI</span><b>Numeri che aiutano a decidere.</b><i>Confronti · scouting · report</i><div class="fh-preview-spark"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+     </div>
+     <div class="fh-preview-foot"><span>●</span> Un unico centro di controllo per la tua lega</div>
+    </div>
+   </section>
+   <section class="fh-guest-section">
+    <div class="fh-guest-section-head"><div><span>IL CAMPIONATO, CON PIÙ INTELLIGENZA</span><h2>Tutto quello che serve.<br><em>Niente doppioni.</em></h2></div><p>Continui a giocare sulla tua piattaforma di lega. FantaHub aggiunge ordine, strumenti e letture più profonde.</p></div>
+    <div class="fh-guest-features">
+     <article><span>01 / CAMPIONATO</span><b>La tua lega, organizzata</b><p>Rose modificabili, classifica, calendario, risultati e mercato in viste chiare e collegate.</p></article>
+     <article><span>02 / INTELLIGENCE</span><b>Analisi che parte dai dati</b><p>Formazione, studio avversario, confronti e FantaRadar basati sulle informazioni disponibili.</p></article>
+     <article><span>03 / CONTROLLO</span><b>Importi. Verifichi. Decidi.</b><p>Carichi i file della lega, controlli l'anteprima e mantieni il controllo sulle modifiche.</p></article>
+     <article><span>04 / UNIVERSO</span><b>Legends è un altro mondo</b><p>Un manageriale separato, con club, mercato virtuale, crescita e competizioni proprie.</p></article>
+    </div>
+   </section>
+   <section class="fh-guest-bottom"><div><span>PRONTO A RIMETTERE IN ORDINE LA STAGIONE?</span><h2>La tua lega merita<br>una visione completa.</h2></div><button class="btn primary" data-account-cta>Crea il tuo account <span>↗</span></button></section>`;
+  return;
+ }
  if(!selectedLeague && page!=='legends'){$('#page-content').innerHTML=head('LA TUA AREA','Crea la tua prima lega','Dopo aver creato la lega potrai aggiungere le squadre, invitare gli altri fantallenatori e caricare i dati.')+card('Nuova lega','<div class="form-grid three"><div class="field"><label>Nome lega</label><input id="first-league-name" placeholder="Es. Fantafulcho"></div><div class="field"><label>Stagione</label><input id="first-league-season" value="2026/27"></div><div class="form-actions"><button class="btn primary" id="first-league-create">Crea lega</button></div></div>');$('#first-league-create').onclick=()=>createLeague($('#first-league-name').value,$('#first-league-season').value);return;}
  async function loadDashboard(){
  try{
