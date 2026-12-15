@@ -467,3 +467,29 @@ html:not([data-theme="light"]) .legend-hero{
  border-color:#ff8a3255!important;
  background:radial-gradient(circle at 85% 20%,#ff8a3229,transparent 30%),linear-gradient(125deg,#38261e,#1b2635 65%,#182b29)!important;
 }
+
+
+/* Homepage and legacy Legends components use their own named accents. */
+.hero-tag{
+ border-color:#ff8a3255!important;background:#ff8a3218!important;color:#ffb477!important;
+}
+.hero-cta,.lm-action-card .primary,.lm-hero .primary,.lm-actions .primary,
+#page-content .legend-hero .primary,#page-content .legend-card .primary{
+ background:linear-gradient(135deg,#ffad61,#ff762b)!important;
+ border-color:#ff974b!important;color:#261309!important;
+}
+.hero-orbit{box-shadow:0 0 0 13px #ffffff05,0 0 50px #ff8a3220!important}
+html:not([data-theme="light"]) .legend-kicker,
+html:not([data-theme="light"]) .legend-season,
+html:not([data-theme="light"]) .legend-hero-copy>small,
+html:not([data-theme="light"]) .legend-progress-head,
+html:not([data-theme="light"]) .legend-section-heading>div>span{
+ color:#ffb477!important;
+}
+html:not([data-theme="light"]) .legend-season,
+html:not([data-theme="light"]) .legend-level-chip{
+ border-color:#ff8a3255!important;background:#ff8a3218!important;color:#ffc18d!important;
+}
+html:not([data-theme="light"]) .legend-avatar{
+ background:linear-gradient(145deg,#ffb477,#d95e24)!important;color:#241309!important;
+}
