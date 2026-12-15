@@ -185,3 +185,11 @@ Questa sezione sostituisce le descrizioni del precedente stato del calendario e 
 - Sistemato un separatore letterale errato nella shell HTML.
 - Il CSS nuovo è caricato dopo gli stili legacy e contiene override per entrambi i temi.
 - Stato: intervento visuale in corso. Non dichiarare completato finché non passano CI e controllo browser su desktop/mobile e non viene verificata una preview isolata con database separato.
+
+
+## Rifinitura visuale FantaHub — 2026-12-15
+- Homepage ospite ricostruita come presentazione del prodotto: hero, anteprima visuale delle aree e quattro pilastri funzionali. I contenuti dimostrativi sono esplicitamente illustrativi e non mostrano statistiche o dati di lega inventati.
+- Identità arancione applicata anche agli accenti precedentemente rimasti verde lime, alla navigazione e al marchio.
+- Navigazione desktop rifinita per evitare che il selettore del tema occupi lo spazio elastico centrale.
+- Legends su mobile: calendario, albo d'oro, stagioni concluse e registro attività diventano pannelli comprimibili; le funzioni restano disponibili senza imporre lo scorrimento integrale.
+- Modifiche verificate tramite la pipeline browser/XLSX/CSV/PostgreSQL in corso sul branch isolato. Nessun deploy o intervento sul database di produzione autorizzato.
