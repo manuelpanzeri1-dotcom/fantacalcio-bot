@@ -1336,6 +1336,21 @@ async function loadLegendsPage(){
    '<section class="lm-panel lm-season-history"><div class="lm-section-head"><div><span class="eyebrow">LA TUA CARRIERA</span><h2>Stagioni concluse</h2><p>Il tuo percorso, i punti conquistati e i passaggi di divisione.</p></div></div>'+(seasonRows||'<div class="lm-empty">Completa 36 partite per registrare la prima stagione e puntare alla promozione.</div>')+'</section>'+
    '<section class="lm-panel lm-activity"><div class="lm-section-head"><div><span class="eyebrow">CRONACA DEL CLUB</span><h2>Registro attività</h2></div></div>'+(feed||'<div class="lm-empty">Qui compariranno acquisti, allenamenti, partite e investimenti.</div>')+'</section>'+
    '<div class="lm-separation">Questo universo usa un database, calciatori e risultati virtuali indipendenti. Non legge né modifica rose, crediti, risultati o classifiche della tua lega Leghe.it.</div>';
+  if(window.matchMedia('(max-width:700px)').matches){
+   host.querySelectorAll('.lm-panel.lm-calendar,.lm-panel.lm-season-history,.lm-panel.lm-activity').forEach(panel=>{
+    const heading=panel.querySelector('.lm-section-head');
+    if(!heading)return;
+    const disclosure=document.createElement('details');
+    disclosure.className='lm-panel lm-mobile-disclosure';
+    const summary=document.createElement('summary');
+    summary.innerHTML=heading.innerHTML;
+    const body=document.createElement('div');
+    body.className='lm-mobile-disclosure-body';
+    [...panel.children].filter(child=>child!==heading).forEach(child=>body.append(child));
+    disclosure.append(summary,body);
+    panel.replaceWith(disclosure);
+   });
+  }
   $('#lm-rename-form').onsubmit=async e=>{e.preventDefault();await action({action:'rename',clubName:new FormData(e.currentTarget).get('clubName')},e.submitter);};
   $('#lm-train').onclick=e=>action({action:'train',playerId:$('#lm-training-player')?.value||''},e.currentTarget);
   $('#lm-recover').onclick=e=>action({action:'recover'},e.currentTarget);
