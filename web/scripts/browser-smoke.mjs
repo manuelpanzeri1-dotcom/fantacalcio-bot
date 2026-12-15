@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const port=4173,origin='http://127.0.0.1:'+port;
+const artifactDir=process.env.RUNNER_TEMP||join(process.cwd(),'artifacts');
+await mkdir(artifactDir,{recursive:true});
 const staticServer=spawn('python3',['-m','http.server',String(port),'--directory','web'],{stdio:'ignore'});
 let browser;
 try{
@@ -20,6 +24,7 @@ try{
   await page.route('**/api/register',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Le registrazioni pubbliche saranno aperte dopo la pubblicazione dei termini e dell’informativa privacy.'})}));
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
   assert.equal(await page.title(),'FantaHub | Fantasy Intelligence');
+  await page.screenshot({path:join(artifactDir,'fantahub-desktop-guest.png'),fullPage:true});
   assert.equal(await page.locator('.brand').innerText().then(x=>x.includes('FantaHub')),true,'The FantaHub brand must render');
   await page.locator('#theme-toggle').click();
   await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');
@@ -72,6 +77,7 @@ try{
   await signedInPage.locator('#mobile-more-toggle').click();
   await signedInPage.locator('#mobile-more-menu [data-page="legends"]').click();
   await signedInPage.locator('.lm-hero').waitFor({state:'visible'});
+  await signedInPage.screenshot({path:join(artifactDir,'fantahub-mobile-legends.png'),fullPage:true});
   const legendsMobileLayout=await signedInPage.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
   assert.ok(legendsMobileLayout.scrollWidth<=legendsMobileLayout.width+2,'The independent Legends Manager must fit a mobile viewport without horizontal overflow: '+JSON.stringify(legendsMobileLayout));
   const signedInLayout=await signedInPage.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
