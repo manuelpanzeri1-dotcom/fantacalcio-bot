@@ -591,3 +591,36 @@ html[data-theme="light"] .fh-guest-bottom{background:linear-gradient(105deg,#fff
  .lm-mobile-disclosure-body{padding:0 13px 14px}
  .lm-mobile-disclosure-body .lm-cup-grid,.lm-mobile-disclosure-body .lm-summer-table{margin-top:10px}
 }
+
+/* PRODUCT UI 2.1: premium data workspace */
+:root{--fh-accent:#ff8738;--fh-accent-2:#ffb36b}
+#page-content{max-width:1540px;margin-inline:auto}
+.page-head{position:relative;overflow:hidden;border:1px solid #ff8a3228!important;border-radius:20px!important;background:radial-gradient(ellipse at 92% 0%,#ff873821,transparent 36%),linear-gradient(115deg,#182131,#111a27 72%)!important;box-shadow:0 12px 35px #0002}
+.page-head h1,.page-head h2{letter-spacing:-.045em!important}.page-head .eyebrow,.page-head small{color:#ffad70!important}
+.card,.panel,.feature-panel,.stat-card,.kpi-card,.my-season-panel,.fh-feature-panel,.fh-quick-panel,.fh-stat-card,.fh-leader-panel{border:1px solid #ffffff13!important;border-radius:17px!important;background:linear-gradient(145deg,#192536,#121c2a)!important;box-shadow:0 12px 30px #0002!important}
+.card:hover,.fh-stat-card:hover,.fh-feature-panel:hover{border-color:#ff8a3240!important;transform:translateY(-2px);transition:transform .18s ease,border-color .18s ease}
+.fh-command-hero{position:relative;isolation:isolate;border:1px solid #ff8a3250!important;border-radius:24px!important;background:radial-gradient(ellipse at 80% 8%,#ff8a3230,transparent 35%),linear-gradient(125deg,#33231c,#1b2635 56%,#152a2c)!important;box-shadow:0 20px 55px #0004!important}
+.fh-command-hero h2{font-size:clamp(35px,4vw,58px)!important;letter-spacing:-.055em!important}.fh-command-hero h2 em,.fh-live-pill,.fh-mini-kicker,.fh-section-mark{color:#ffb477!important}
+.fh-stat-grid{gap:13px!important}.fh-stat-card{position:relative;overflow:hidden;min-height:145px!important;padding:19px!important}
+.fh-stat-card:after{content:"";position:absolute;right:-28px;top:-35px;width:110px;height:110px;border:1px solid #ff8a3224;border-radius:50%;box-shadow:0 0 0 13px #ff8a3208,0 0 0 27px #ff8a3205}
+.fh-stat-card small{color:#aeb9c8!important;letter-spacing:.11em!important}.fh-stat-card strong{font-size:clamp(30px,3vw,42px)!important;letter-spacing:-.06em!important;color:#fff!important}
+.fh-stat-card .fh-stat-icon{background:#ff8a321b!important;border:1px solid #ff8a3235!important;color:#ffb477!important}
+.fh-stat-card.stat-lime,.fh-stat-card.stat-blue,.fh-stat-card.stat-violet,.fh-stat-card.stat-orange{border-top:2px solid #ff8a3280!important}
+.fh-stat-foot{color:#9eabba!important}.fh-section-intro{margin:27px 0 13px!important}.fh-section-intro h2{font-size:clamp(21px,2.4vw,29px)!important;letter-spacing:-.04em!important}
+.my-season-panel{padding:22px!important}.my-season-heading h2{font-size:24px!important;letter-spacing:-.04em}
+.my-season-grid{gap:9px!important}.my-season-grid article{border:1px solid #ffffff12!important;border-radius:12px!important;background:#ffffff06!important;padding:13px!important}.my-season-grid article strong{font-size:25px!important;color:#fff!important}
+.my-win-rate{border:1px solid #ff8a3245!important;background:#ff8a3213!important;border-radius:14px!important;padding:12px 16px!important}.my-win-rate strong{color:#ffad70!important}
+.fh-main-grid{gap:14px!important}.fh-feature-panel,.fh-quick-panel,.fh-leader-panel{padding:19px!important}
+.fh-fixture-list>*{border-bottom:1px solid #ffffff12!important}.fh-quick-panel button{border:1px solid #ffffff10!important;border-radius:12px!important;background:#ffffff05!important;margin-top:7px!important;padding:12px!important}
+.fh-quick-panel button:hover{background:#ff8a3214!important;border-color:#ff8a3240!important}.fh-quick-panel button>span{background:#ff8a321a!important;color:#ffb477!important;border-radius:10px!important}
+.fh-bottom-ribbon{border:1px solid #ff8a3238!important;border-radius:16px!important;background:linear-gradient(100deg,#30231d,#192333)!important;padding:17px 20px!important}
+.player-row{padding:13px 15px!important;border:1px solid #ffffff12!important;border-radius:12px!important;background:linear-gradient(100deg,#1b2939,#151f2d)!important;margin:7px 0!important}.player-row .player-name{font-weight:750!important}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #ff9a50!important;outline-offset:3px}
+html[data-theme="light"] .page-head{background:radial-gradient(ellipse at 92% 0%,#ff873815,transparent 36%),linear-gradient(115deg,#fff,#f4f6f9 72%)!important;border-color:#f0c7a8!important}
+html[data-theme="light"] .card,html[data-theme="light"] .panel,html[data-theme="light"] .feature-panel,html[data-theme="light"] .stat-card,html[data-theme="light"] .kpi-card,html[data-theme="light"] .my-season-panel,html[data-theme="light"] .fh-feature-panel,html[data-theme="light"] .fh-quick-panel,html[data-theme="light"] .fh-stat-card,html[data-theme="light"] .fh-leader-panel{background:linear-gradient(145deg,#fff,#f7f8fa)!important;border-color:#e1e6ed!important;box-shadow:0 10px 28px #18283a0b!important}
+html[data-theme="light"] .fh-command-hero{background:radial-gradient(ellipse at 80% 8%,#ff8a321a,transparent 35%),linear-gradient(125deg,#fff5ed,#fff 60%,#f2f7f6)!important}
+html[data-theme="light"] .fh-command-hero h2,html[data-theme="light"] .fh-stat-card strong,html[data-theme="light"] .my-season-grid article strong{color:#17202c!important}
+html[data-theme="light"] .fh-stat-card small,html[data-theme="light"] .fh-stat-foot{color:#657184!important}
+html[data-theme="light"] .my-season-grid article{background:#f7f8fa!important;border-color:#e2e6ec!important}
+html[data-theme="light"] .player-row{background:linear-gradient(100deg,#fff,#f7f8fa)!important;border-color:#e1e6ed!important}
+@media(max-width:700px){#page-content{padding-bottom:18px}.page-head{padding:19px 17px!important}.fh-command-hero{border-radius:18px!important;padding:22px 18px!important}.fh-command-hero h2{font-size:38px!important}.fh-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important}.fh-stat-card{min-height:122px!important;padding:13px!important}.fh-stat-card strong{font-size:30px!important}.my-season-panel{padding:15px!important}.my-season-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}.my-season-grid article{padding:10px!important}.my-season-grid article strong{font-size:20px!important}.fh-main-grid{grid-template-columns:1fr!important}.fh-feature-panel,.fh-quick-panel,.fh-leader-panel{padding:15px!important}.fh-section-intro{margin-top:23px!important}}
