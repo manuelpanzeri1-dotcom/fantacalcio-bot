@@ -176,3 +176,12 @@ Questa sezione sostituisce le descrizioni del precedente stato del calendario e 
 7. **Rilascio operativo e database persistente**: verificare il provider dietro `FANTAHUB_DATABASE_URL`, backup e ripristino, migrazioni in ambiente preview, health-check, log, limiti e rollback. Render Free Postgres non è idoneo ai dati reali: scade dopo 30 giorni e non offre backup. La guida consiglia un PostgreSQL esterno persistente, per esempio Neon Free nella fase iniziale. Il deploy di produzione rimane manuale e non è stato eseguito.
 
 **Decisione attuale: NON PUBBLICARE ANCORA.** La suite automatica è verde, ma restano prove con dati reali, ambiente preview, verifica browser, automazione calendario e controlli operativi/legali. Non presentare questi blocchi come completati finché non esistono prove verificabili.
+
+
+### Aggiornamento visuale — 2026-12-15
+- Creato il branch isolato `rebuild/fantahub-visual-finish`, derivato dal rebuild completo; nessuna modifica a `main`, Render o Neon.
+- Rafforzata l'identità arancione FantaHub su navigazione, CTA, testate pagina, KPI, pannelli, controlli, menu mobile e stati attivi.
+- Uniformato il tema chiaro a superfici bianche e grigi leggibili, con accenti arancioni e controlli coerenti; mantenuto il tema scuro.
+- Sistemato un separatore letterale errato nella shell HTML.
+- Il CSS nuovo è caricato dopo gli stili legacy e contiene override per entrambi i temi.
+- Stato: intervento visuale in corso. Non dichiarare completato finché non passano CI e controllo browser su desktop/mobile e non viene verificata una preview isolata con database separato.
