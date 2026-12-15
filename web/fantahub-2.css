@@ -428,3 +428,42 @@ html[data-theme="light"] .fh-report-cover>p,html[data-theme="light"] .fh-report-
  .mobile-nav{padding-bottom:env(safe-area-inset-bottom)}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+
+
+/* Final cascade guard: the legacy app defines many inline-page rules before this file.
+   Keep the product accent consistently orange without changing football role colors. */
+:root{
+ --green:#ff8a32!important;--green2:#ff6b22!important;--accent:#ff7a28!important;
+ --accent-soft:#ff7a281a!important;
+}
+.brand em,.eyebrow,.accent,.rank,.kpi-value.accent{color:#ff9a50!important}
+.brand-mark{background:linear-gradient(145deg,#ffb15e,#ff6825)!important;color:#241309!important}
+.primary,.btn.primary,.head-actions .primary,.form-actions .primary{
+ background:linear-gradient(135deg,#ffad61,#ff762b)!important;
+ border-color:#ff974b!important;color:#261309!important;
+ box-shadow:0 7px 20px #ff7a2825!important;
+}
+.nav button.active,.nav button:hover,.tabs .tab.active,.tab.active,
+.mobile-nav button.active,.round-chip.active{
+ background:#ff8a321b!important;border-color:#ff8a3260!important;color:#ffb477!important;
+}
+.progress span,.calendar-round-progress .progress span{
+ background:linear-gradient(90deg,#ff6d28,#ffbd75)!important;
+}
+html:not([data-theme="light"]) .legend-level-chip,
+html:not([data-theme="light"]) .legend-progress-track i,
+html:not([data-theme="light"]) .legend-stat-card>span{
+ border-color:#ff8a3255!important;color:#ffc18d!important;
+}
+html:not([data-theme="light"]) .legend-progress-track i{
+ background:linear-gradient(90deg,#ff6d28,#ffbd75)!important;
+ box-shadow:0 0 16px #ff8a3266!important;
+}
+html:not([data-theme="light"]) .legend-avatar{
+ background:linear-gradient(145deg,#ffb477,#d95e24)!important;color:#241309!important;
+ box-shadow:0 8px 35px #ff8a3244!important;
+}
+html:not([data-theme="light"]) .legend-hero{
+ border-color:#ff8a3255!important;
+ background:radial-gradient(circle at 85% 20%,#ff8a3229,transparent 30%),linear-gradient(125deg,#38261e,#1b2635 65%,#182b29)!important;
+}
