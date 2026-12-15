@@ -55,6 +55,16 @@ jobs:
         run: node web/scripts/workbook-smoke.mjs
       - name: FantaHub browser smoke
         run: node web/scripts/browser-smoke.mjs
+      - name: Upload visual QA screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fantahub-visual-qa
+          path: |
+            ${{ runner.temp }}/fantahub-desktop-guest.png
+            ${{ runner.temp }}/fantahub-mobile-legends.png
+          if-no-files-found: warn
+          retention-days: 14
       - name: Check schema and frontend files exist
         run: test -s web/server/schema.sql && test -s web/index.html
       - name: PostgreSQL integration tests
