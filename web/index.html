@@ -943,7 +943,7 @@ async function renderPage(page){
   const personalWinRate=personalMatches.length?Math.round(personalRecord.w/personalMatches.length*100):0;
   const sortedStats=[...stats].sort((a,b)=>Number(a.position)-Number(b.position));
   const topRows=sortedStats.slice(0,5).map((team,index)=>'<div class="fh-rank-row '+(team.team_id===linkedTeamId?'is-mine':'')+'"><span class="fh-rank-number">'+(team.position||index+1)+'</span><span class="fh-rank-team"><b>'+safeText(team.team_name)+'</b><small>'+(team.team_id===linkedTeamId?'LA TUA SQUADRA':'CAMPIONATO')+'</small></span><strong>'+fmt(team.points)+' <small>pt</small></strong></div>').join('');
-  const myNext=next[0]||upcoming[0]||null;
+  const myNext=next[0]||(!linkedTeamId?upcoming[0]:null);
   const myNextIsHome=!!(myNext&&linkedTeamId&&myNext.home_team_id===linkedTeamId);
   const opponentName=myNext?(myNextIsHome?myNext.away_team:myNext.home_team):'Calendario da completare';
   const positionLabel=mine&&mine.position!==999?'#'+mine.position:'—';
