@@ -23,9 +23,13 @@ try{
   await page.route('**/api/me',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({error:'Sessione non attiva'})}));
   await page.route('**/api/register',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Le registrazioni pubbliche saranno aperte dopo la pubblicazione dei termini e dell’informativa privacy.'})}));
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>{const link=[...document.querySelectorAll('link[rel="stylesheet"]')].find(item=>item.href.endsWith('/fantahub-2.css'));return !!link?.sheet;});
   assert.equal(await page.title(),'FantaHub | Fantasy Intelligence');
   await page.locator('.fh-guest-hero').waitFor({state:'visible'});
   assert.ok((await page.locator('.fh-guest-hero').innerText()).includes('Tutta sotto controllo'),'The guest homepage must explain the league-intelligence product');
+  const desktopNav=await page.locator('header.topbar nav.nav').evaluate(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {position:s.position,left:r.left,right:r.right,width:r.width,top:r.top}});
+  assert.equal(desktopNav.position,'fixed','Desktop navigation must render as a persistent workspace rail');
+  assert.ok(desktopNav.left<30&&desktopNav.width>=200&&desktopNav.width<=250,'Desktop navigation rail must stay anchored to the left edge: '+JSON.stringify(desktopNav));
   await page.screenshot({path:join(artifactDir,'fantahub-desktop-guest.png'),fullPage:true});
   assert.equal(await page.locator('.brand').innerText().then(x=>x.includes('FantaHub')),true,'The FantaHub brand must render');
   await page.locator('#theme-toggle').click();
