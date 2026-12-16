@@ -958,7 +958,6 @@ async function route(req, res) {
         FROM fantahub.legends_world_clubs c
         ORDER BY c.division,c.season,c.created_at,c.user_id`);
       const origin=APP_ORIGIN||'http://127.0.0.1:'+PORT;
-      const items=[];
       for(const club of clubs.rows){
         const token=crypto.randomBytes(32).toString('base64url'),tokenHash=hash(token);
         try{
@@ -970,14 +969,13 @@ async function route(req, res) {
             signal:AbortSignal.timeout(30000)
           });
           const result=await response.json().catch(()=>({error:'Risposta del motore non valida.'}));
-          if(response.ok){played++;items.push({club:club.club_name,status:'played',detail:result.detail||''});}
-          else if(response.status===409){skipped++;items.push({club:club.club_name,status:'skipped',reason:result.error||'Giornata già gestita o non disponibile.'});}
-          else if(response.status===403){skipped++;items.push({club:club.club_name,status:'ineligible',reason:result.error||'Accesso Legends non attivo.'});}
-          else{failed++;items.push({club:club.club_name,status:'failed',reason:result.error||'Errore del motore.'});}
-        }catch(error){failed++;items.push({club:club.club_name,status:'failed',reason:String(error.message||'Errore interno').slice(0,180)});}
+          if(response.ok)played++;
+          else if(response.status===409||response.status===403)skipped++;
+          else failed++;
+        }catch{failed++;}
         finally{await lockClient.query('DELETE FROM fantahub.sessions WHERE token_hash=$1',[tokenHash]).catch(()=>{});}
       }
-      return send(res,failed?500:200,{ok:failed===0,processed:clubs.rowCount,played,skipped,failed,items});
+      return send(res,failed?500:200,{ok:failed===0,processed:clubs.rowCount,played,skipped,failed});
     }finally{
       if(locked)await lockClient.query('SELECT pg_advisory_unlock(hashtext($1))',[lockName]).catch(()=>{});
       lockClient.release();
