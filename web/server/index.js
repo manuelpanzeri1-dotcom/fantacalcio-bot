@@ -940,6 +940,49 @@ async function route(req, res) {
     if(!r.rowCount)return send(res,404,{error:'Questo invito non è valido, è scaduto o è stato revocato.'});
     const x=r.rows[0];return send(res,200,{league:{id:x.league_id,name:x.name,season:x.season,teams:x.teams}});
   }
+  // Scheduler autenticato: riutilizza il normale flusso partita per ogni manager, così
+  // restano identiche regole, premi, infortuni, promozioni e protezioni anti-duplicato.
+  if(req.method==='POST'&&url.pathname==='/api/internal/legends/scheduler'){
+    const configured=String(process.env.FANTAHUB_LEGENDS_SCHEDULER_TOKEN||'');
+    const supplied=String(req.headers.authorization||'').replace(/^Bearer\\s+/i,'');
+    const expectedBuffer=Buffer.from(configured),suppliedBuffer=Buffer.from(supplied);
+    if(!configured||expectedBuffer.length!==suppliedBuffer.length||!crypto.timingSafeEqual(expectedBuffer,suppliedBuffer))
+      return send(res,404,{error:'Endpoint non disponibile.'});
+    const lockClient=await pool.connect(),lockName='fantahub:legends:daily-scheduler';
+    let locked=false,played=0,skipped=0,failed=0;
+    try{
+      const lock=await lockClient.query('SELECT pg_try_advisory_lock(hashtext($1)) AS locked',[lockName]);
+      locked=lock.rows[0]?.locked===true;
+      if(!locked)return send(res,409,{error:'Un avanzamento automatico è già in corso. Riprova al prossimo ciclo.'});
+      const clubs=await lockClient.query(`SELECT c.user_id,c.club_name,c.division,c.season
+        FROM fantahub.legends_world_clubs c
+        ORDER BY c.division,c.season,c.created_at,c.user_id`);
+      const origin=APP_ORIGIN||'http://127.0.0.1:'+PORT;
+      const items=[];
+      for(const club of clubs.rows){
+        const token=crypto.randomBytes(32).toString('base64url'),tokenHash=hash(token);
+        try{
+          await lockClient.query("INSERT INTO fantahub.sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '2 minutes')",[club.user_id,tokenHash]);
+          const response=await fetch('http://127.0.0.1:'+PORT+'/api/legends/world',{
+            method:'POST',
+            headers:{'content-type':'application/json','cookie':'fh_session='+token,'origin':origin},
+            body:JSON.stringify({action:'match',tactic:'balanced'}),
+            signal:AbortSignal.timeout(30000)
+          });
+          const result=await response.json().catch(()=>({error:'Risposta del motore non valida.'}));
+          if(response.ok){played++;items.push({club:club.club_name,status:'played',detail:result.detail||''});}
+          else if(response.status===409){skipped++;items.push({club:club.club_name,status:'skipped',reason:result.error||'Giornata già gestita o non disponibile.'});}
+          else if(response.status===403){skipped++;items.push({club:club.club_name,status:'ineligible',reason:result.error||'Accesso Legends non attivo.'});}
+          else{failed++;items.push({club:club.club_name,status:'failed',reason:result.error||'Errore del motore.'});}
+        }catch(error){failed++;items.push({club:club.club_name,status:'failed',reason:String(error.message||'Errore interno').slice(0,180)});}
+        finally{await lockClient.query('DELETE FROM fantahub.sessions WHERE token_hash=$1',[tokenHash]).catch(()=>{});}
+      }
+      return send(res,200,{ok:failed===0,processed:clubs.rowCount,played,skipped,failed,items});
+    }finally{
+      if(locked)await lockClient.query('SELECT pg_advisory_unlock(hashtext($1))',[lockName]).catch(()=>{});
+      lockClient.release();
+    }
+  }
   if (['POST','PUT','PATCH','DELETE'].includes(req.method)) { const expected=APP_ORIGIN || ((req.headers['x-forwarded-proto'] || 'http') + '://' + req.headers.host); if(req.headers.origin && req.headers.origin !== expected)return send(res,403,{error:'Origine non autorizzata.'}); if(process.env.NODE_ENV==='production'&&getToken(req)&&!req.headers.origin)return send(res,403,{error:'Richiesta senza origine verificabile.'}); }
   const ip = req.socket.remoteAddress || 'unknown';
   // A shared office/school IP can legitimately serve several new managers in one session.
