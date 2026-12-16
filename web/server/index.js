@@ -968,6 +968,7 @@ async function route(req, res) {
             body:JSON.stringify({action:'match',tactic:'balanced'}),
             signal:AbortSignal.timeout(30000)
           });
+          await response.arrayBuffer();
           if(response.ok)played++;
           else if(response.status===409||response.status===403)skipped++;
           else failed++;
