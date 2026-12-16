@@ -726,7 +726,7 @@ html[data-theme="light"] .fh-overview-tools button>small{color:#657184}
  .fh-guest-hero{grid-template-columns:minmax(0,1fr) minmax(420px,1.08fr)}
  .fh-guest-copy h1{font-size:clamp(44px,4.2vw,62px)}
 }
-.fh-guest-hero .btn.primary,.fh-guest-bottom .btn.primary{
+#page-content .fh-guest-hero .btn.primary,#page-content .fh-guest-bottom .btn.primary{
  background:linear-gradient(135deg,#ffad69,#f4772c)!important;
  border:1px solid #ffb477!important;color:#241309!important;
  box-shadow:0 8px 22px #f4772c2b!important;
