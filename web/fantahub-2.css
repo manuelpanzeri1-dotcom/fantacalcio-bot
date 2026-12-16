@@ -710,3 +710,8 @@ html[data-theme="light"] .fh-overview-tools button>small{color:#657184}
 @media(max-width:1050px){.fh-overview-main-grid{grid-template-columns:1fr}.fh-overview-side{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){.fh-overview-hero{grid-template-columns:1fr;min-height:0;padding:23px 19px;border-radius:18px}.fh-overview-visual{min-height:170px;grid-row:1}.fh-overview-ring{width:210px;height:130px}.fh-overview-ring.ring-two{width:250px;height:160px}.fh-overview-ball{width:100px;height:100px;font-size:46px}.fh-overview-float{padding:8px 10px}.fh-overview-float b{font-size:18px}.fh-overview-hero h1{font-size:42px}.fh-overview-meta{gap:9px;font-size:8px}.fh-overview-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.fh-overview-kpis article{padding:13px;min-height:116px}.fh-overview-kpis strong{font-size:27px}.fh-overview-main-grid{grid-template-columns:1fr}.fh-overview-side{grid-template-columns:1fr}.fh-overview-section-head{margin:23px 0 12px}.fh-overview-tools{grid-template-columns:1fr 1fr;gap:8px}.fh-overview-tools button{grid-template-columns:32px minmax(0,1fr) auto;padding:11px 9px}.fh-overview-tools button>span{width:31px;height:31px;font-size:15px}.fh-overview-panel{padding:15px}.fh-overview-panel>header{align-items:flex-start}}
 @media(max-width:380px){.fh-overview-hero h1{font-size:36px}.fh-overview-tools{grid-template-columns:1fr}}
+
+
+/* A transformed/backdrop-filter ancestor becomes the containing block for fixed descendants.
+   The desktop navigation rail lives inside the header, so disable that effect on desktop. */
+@media(min-width:1101px){.topbar{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
