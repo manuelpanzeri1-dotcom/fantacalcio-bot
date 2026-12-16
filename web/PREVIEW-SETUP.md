@@ -29,7 +29,7 @@ Create a new Blueprint from this repository and select **`render.preview.yaml`**
 
 ## Boundaries
 
-The preview is not production. Do not publish legal placeholders, open registrations, enable Pro, activate payment checkout, or expose the preview to league members. Render Free can sleep and is not suitable for dependable scheduled game advancement.
+The preview is not production. Do not publish legal placeholders, open registrations, enable Pro, activate payment checkout, or expose the preview to league members. Render Free can sleep: GitHub Actions can wake the service with an HTTP request, but the first run may be delayed. Validate cold-start retries in preview; use an always-on service or a hosting plan with native scheduling before relying on strict matchday deadlines.
 
 ## Legends daily scheduler
 
