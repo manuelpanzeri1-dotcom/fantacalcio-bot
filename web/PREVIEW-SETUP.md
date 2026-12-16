@@ -12,9 +12,10 @@ Create a new Blueprint from this repository and select **`render.preview.yaml`**
 2. Set `FANTAHUB_DATABASE_URL` to that isolated database connection string.
 3. Set `FANTAHUB_APP_ORIGIN` to the exact `https://...` preview URL Render assigns.
 4. Set `FANTAHUB_ADMIN_EMAILS` to the administrator email used only for preview.
-5. For email delivery, use a test/sandbox sender or leave the provider keys unset until the mail test is intentionally run. Never send test messages to league members.
-6. Keep `FANTAHUB_LEGAL_PUBLISHED=false`. The preview intentionally blocks public registrations and payment checkout.
-7. Do not add production OpenAI, Mailjet, Resend, payment, or database secrets unless a test explicitly requires them and the scope is understood.
+5. Generate a long random `FANTAHUB_LEGENDS_SCHEDULER_TOKEN` (at least 32 random bytes) and set it only on the preview service. Add the same value as the GitHub Actions repository secret `FANTAHUB_SCHEDULER_TOKEN`, and add the preview origin as `FANTAHUB_SCHEDULER_URL` (for example `https://your-preview.onrender.com/api/internal/legends/scheduler`). The daily GitHub Actions workflow calls this endpoint; it creates short-lived internal sessions, reuses the normal match engine and deletes those sessions after each attempt.
+6. For email delivery, use a test/sandbox sender or leave the provider keys unset until the mail test is intentionally run. Never send test messages to league members.
+7. Keep `FANTAHUB_LEGAL_PUBLISHED=false`. The preview intentionally blocks public registrations and payment checkout.
+8. Do not add production OpenAI, Mailjet, Resend, payment, or database secrets unless a test explicitly requires them and the scope is understood.
 
 ## Preview acceptance run
 
@@ -29,3 +30,8 @@ Create a new Blueprint from this repository and select **`render.preview.yaml`**
 ## Boundaries
 
 The preview is not production. Do not publish legal placeholders, open registrations, enable Pro, activate payment checkout, or expose the preview to league members. Render Free can sleep and is not suitable for dependable scheduled game advancement.
+
+## Legends daily scheduler
+
+The scheduler workflow is `.github/workflows/legends-daily-scheduler.yml` and runs once per day. It calls the authenticated preview endpoint, which takes a PostgreSQL advisory lock to prevent overlapping runs and invokes the same authenticated Legends match action used by the app. Already-played or not-yet-eligible clubs are skipped; failures are reported in the workflow log. The scheduler does not change the production service. Until both GitHub secrets and the preview Render environment variable are configured, the workflow safely reports that it is disabled and performs no request.
+
