@@ -14,4 +14,5 @@ assert.match(route, /api\/legends\/world/, 'scheduler reuses the normal Legends 
 assert.match(route, /action:'match'/, 'scheduler invokes the existing match action');
 assert.match(route, /DELETE FROM fantahub\.sessions WHERE token_hash=\$1/, 'temporary sessions are cleaned up');
 assert.match(route, /finally\s*\{\s*if\(locked\).*pg_advisory_unlock/s, 'scheduler lock is released');
+assert.match(route, /send\(res,failed\?500:200/, 'scheduler reports partial failures to GitHub Actions');
 console.log('Legends scheduler contract smoke passed.');
