@@ -977,7 +977,7 @@ async function route(req, res) {
         }catch(error){failed++;items.push({club:club.club_name,status:'failed',reason:String(error.message||'Errore interno').slice(0,180)});}
         finally{await lockClient.query('DELETE FROM fantahub.sessions WHERE token_hash=$1',[tokenHash]).catch(()=>{});}
       }
-      return send(res,200,{ok:failed===0,processed:clubs.rowCount,played,skipped,failed,items});
+      return send(res,failed?500:200,{ok:failed===0,processed:clubs.rowCount,played,skipped,failed,items});
     }finally{
       if(locked)await lockClient.query('SELECT pg_advisory_unlock(hashtext($1))',[lockName]).catch(()=>{});
       lockClient.release();
