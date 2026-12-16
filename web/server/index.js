@@ -965,7 +965,7 @@ async function route(req, res) {
           await lockClient.query("INSERT INTO fantahub.sessions(user_id,token_hash,expires_at) VALUES($1,$2,now()+interval '2 minutes')",[club.user_id,tokenHash]);
           const response=await fetch('http://127.0.0.1:'+PORT+'/api/legends/world',{
             method:'POST',
-            headers:{'content-type':'application/json','cookie':'fh_session='+token,'origin':origin},
+            headers:{'content-type':'application/json','cookie':'fh_session='+token,'origin':origin,'x-fh-internal-scheduler':configured},
             body:JSON.stringify({action:'match',tactic:'balanced'}),
             signal:AbortSignal.timeout(30000)
           });
@@ -2340,6 +2340,7 @@ async function route(req, res) {
         return send(res,200,{profile:p,players:squad,market:market.rows,matches:matches.rows,actions:actions.rows,leaderboard:leaderboard.rows,divisionTable:divisionTable.rows,staff:staff.rows,seasonHistory:seasonHistory.rows,hallOfFame:hallOfFame.rows,fixtures:fixtures.rows,nextFixture:fixtures.rows.find(fixture=>!fixture.played)||null,counts,power,injuredCount,academyAvailable:Number(academyPotential.rows[0].n)>0,academyDoneToday:!!academyDoneToday.rowCount,youthDoneToday:!!youthDoneToday.rowCount,youthAvailable:Number(youthAvailable.rows[0].n)>0,playedToday:!!playedToday.rowCount,trainedToday:!!trainedToday.rowCount,challenges:{incoming:incomingChallenges.rows,sent:sentChallenges.rows},cup:cupResult.rows[0]||null,cupMatches:cupMatches.rows,superCup,youthCup:youthCupResult.rows[0]||null,youthCupMatches:youthCupMatches.rows,summerTournament,universe:'fictional-independent',scoutReports:scoutReports.rows});
       }
       if(req.method==='POST'){
+        const scheduledMatch=!!process.env.FANTAHUB_LEGENDS_SCHEDULER_TOKEN&&req.headers['x-fh-internal-scheduler']===process.env.FANTAHUB_LEGENDS_SCHEDULER_TOKEN;
         await client.query('BEGIN');
         await client.query("INSERT INTO fantahub.legends_world_clubs(user_id,club_name) VALUES($1,$2) ON CONFLICT(user_id) DO NOTHING",[user.id,'Nuovo Club']);
         const action=String(body.action||'');
@@ -2854,8 +2855,8 @@ async function route(req, res) {
           const tactic=String(body.tactic||'balanced'),tactics={balanced:{label:'Equilibrio',bonus:()=>0},attack:{label:'Attacco totale',bonus:x=>Number(x.a)*0.8+Number(x.c)*0.25},defence:{label:'Blocco difensivo',bonus:x=>Number(x.p)*0.6+Number(x.d)*0.55},possession:{label:'Possesso palla',bonus:x=>Number(x.c)*0.7+Number(x.d)*0.2},counter:{label:'Contropiede',bonus:x=>Number(x.a)*0.6+Number(x.d)*0.35}};
           if(!tactics[tactic]){await client.query('ROLLBACK');return send(res,400,{error:'Tattica non riconosciuta.'});}
           const squad=await client.query("SELECT count(*)::int AS n,COALESCE(avg(overall*fitness/100.0),0)::numeric AS avg_power,count(*) FILTER(WHERE role='P')::int AS p,count(*) FILTER(WHERE role='D')::int AS d,count(*) FILTER(WHERE role='C')::int AS c,count(*) FILTER(WHERE role='A')::int AS a FROM fantahub.legends_world_players WHERE owner_user_id=$1 AND injury_days=0",[user.id]);
-          if(Number(squad.rows[0].n)<11){await client.query('ROLLBACK');return send(res,409,{error:'Servono almeno 11 calciatori disponibili per giocare.'});}
-          const tacticalBonus=Math.round(tactics[tactic].bonus(squad.rows[0])),staff=await client.query('SELECT staff_role FROM fantahub.legends_world_staff WHERE user_id=$1',[user.id]),staffRoles=new Set(staff.rows.map(x=>x.staff_role)),coachBonus=Number((await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='coach'",[user.id])).rows[0]?.level||0)*2,ownPower=Math.round(Number(squad.rows[0].avg_power)+Number(p.stadium_level)*1.5+Number(p.training_level)+tacticalBonus+coachBonus);
+          if(Number(squad.rows[0].n)<11&&!scheduledMatch){await client.query('ROLLBACK');return send(res,409,{error:'Servono almeno 11 calciatori disponibili per giocare.'});}
+          const tacticalBonus=Math.round(tactics[tactic].bonus(squad.rows[0])),staff=await client.query('SELECT staff_role FROM fantahub.legends_world_staff WHERE user_id=$1',[user.id]),staffRoles=new Set(staff.rows.map(x=>x.staff_role)),coachBonus=Number((await client.query("SELECT level FROM fantahub.legends_world_staff WHERE user_id=$1 AND staff_role='coach'",[user.id])).rows[0]?.level||0)*2,ownPower=Math.round(Number(squad.rows[0].avg_power)+Number(p.stadium_level)*1.5+Number(p.training_level)+tacticalBonus+coachBonus-Math.max(0,11-Number(squad.rows[0].n))*2);
           const previous=await client.query("SELECT count(*)::int AS n FROM fantahub.legends_world_matches WHERE user_id=$1 AND season=$2 AND match_type='league'",[user.id,p.season]);
           const matchday=Number(previous.rows[0].n)+1,fixture=await client.query('SELECT opponent_name,opponent_power,is_home FROM fantahub.legends_world_fixtures WHERE user_id=$1 AND season=$2 AND matchday=$3',[user.id,p.season,matchday]);
           if(!fixture.rowCount){await client.query('ROLLBACK');return send(res,409,{error:'Calendario non disponibile per questa giornata.'});}
