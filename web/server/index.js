@@ -944,7 +944,7 @@ async function route(req, res) {
   // restano identiche regole, premi, infortuni, promozioni e protezioni anti-duplicato.
   if(req.method==='POST'&&url.pathname==='/api/internal/legends/scheduler'){
     const configured=String(process.env.FANTAHUB_LEGENDS_SCHEDULER_TOKEN||'');
-    const supplied=String(req.headers.authorization||'').replace(/^Bearer\\s+/i,'');
+    const supplied=String(req.headers.authorization||'').replace(/^Bearer\s+/i,'');
     const expectedBuffer=Buffer.from(configured),suppliedBuffer=Buffer.from(supplied);
     if(!configured||expectedBuffer.length!==suppliedBuffer.length||!crypto.timingSafeEqual(expectedBuffer,suppliedBuffer))
       return send(res,404,{error:'Endpoint non disponibile.'});
