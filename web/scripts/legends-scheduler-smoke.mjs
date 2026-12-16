@@ -15,4 +15,7 @@ assert.match(route, /action:'match'/, 'scheduler invokes the existing match acti
 assert.match(route, /DELETE FROM fantahub\.sessions WHERE token_hash=\$1/, 'temporary sessions are cleaned up');
 assert.match(route, /finally\s*\{\s*if\(locked\).*pg_advisory_unlock/s, 'scheduler lock is released');
 assert.match(route, /send\(res,failed\?500:200/, 'scheduler reports partial failures to GitHub Actions');
+assert.match(source, /x-fh-internal-scheduler/, 'scheduler uses a private internal header for automated fixtures');
+assert.match(source, /if\(Number\(squad\.rows\[0\]\.n\)<11&&!scheduledMatch\)/, 'only scheduled games may proceed with fewer than eleven fit players');
+assert.match(source, /11-Number\(squad\.rows\[0\]\.n\)\)\*2/, 'automated matches apply a reduced-squad power penalty');
 console.log('Legends scheduler contract smoke passed.');
