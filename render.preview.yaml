@@ -32,6 +32,9 @@ services:
       # MUST be a fresh, isolated preview database. Never reuse production Neon URL.
       - key: FANTAHUB_DATABASE_URL
         sync: false
+      # Dedicated bearer secret for the scheduled Legends matchday runner.
+      - key: FANTAHUB_LEGENDS_SCHEDULER_TOKEN
+        sync: false
       - key: FANTAHUB_APP_ORIGIN
         sync: false
       - key: FANTAHUB_ADMIN_EMAILS
