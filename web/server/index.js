@@ -946,7 +946,7 @@ async function route(req, res) {
     const configured=String(process.env.FANTAHUB_LEGENDS_SCHEDULER_TOKEN||'');
     const supplied=String(req.headers.authorization||'').replace(/^Bearer\s+/i,'');
     const expectedBuffer=Buffer.from(configured),suppliedBuffer=Buffer.from(supplied);
-    if(!configured||expectedBuffer.length!==suppliedBuffer.length||!crypto.timingSafeEqual(expectedBuffer,suppliedBuffer))
+    if(configured.length<32||expectedBuffer.length!==suppliedBuffer.length||!crypto.timingSafeEqual(expectedBuffer,suppliedBuffer))
       return send(res,404,{error:'Endpoint non disponibile.'});
     const lockClient=await pool.connect(),lockName='fantahub:legends:daily-scheduler';
     let locked=false,played=0,skipped=0,failed=0;
