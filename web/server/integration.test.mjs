@@ -68,7 +68,7 @@ try{
   )`);
   server=spawn(process.execPath,['web/server/index.js'],{
     cwd:process.cwd(),
-    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin+'/',FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_ADMIN_EMAILS:'promo-admin@example.test',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',MAILJET_API_KEY:'',MAILJET_SECRET_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:'',FANTAHUB_INDIVIDUAL_PRICE_CENTS:'299',FANTAHUB_LEAGUE_PRICE_PER_PARTICIPANT_CENTS:'100',FANTAHUB_COMPLETE_PRICE_PER_PARTICIPANT_CENTS:'149',API_FOOTBALL_KEY:''},
+    env:{...process.env,FANTAHUB_DATABASE_URL:databaseUrl,PORT:String(port),NODE_ENV:'production',FANTAHUB_APP_ORIGIN:origin+'/',FANTAHUB_LEGENDS_SCHEDULER_TOKEN:'scheduler-integration-secret-0123456789-abcdefghijk',FANTAHUB_FREE_LAUNCH:'true',FANTAHUB_ADMIN_EMAILS:'promo-admin@example.test',STRIPE_SECRET_KEY:'',STRIPE_WEBHOOK_SECRET:'whsec_integration',OPENAI_API_KEY:'',MAILJET_API_KEY:'',MAILJET_SECRET_KEY:'',RESEND_API_KEY:'',FANTAHUB_EMAIL_FROM:'',FANTAHUB_INDIVIDUAL_PRICE_CENTS:'299',FANTAHUB_LEAGUE_PRICE_PER_PARTICIPANT_CENTS:'100',FANTAHUB_COMPLETE_PRICE_PER_PARTICIPANT_CENTS:'149',API_FOOTBALL_KEY:''},
     stdio:['ignore','pipe','pipe']
   });
   let ready=false;
@@ -80,6 +80,15 @@ try{
     await sleep(250);
   }
   assert.ok(ready,'Server did not become healthy: '+serverError);
+  const schedulerDenied=await fetch(origin+'/api/internal/legends/scheduler',{method:'POST',headers:{authorization:'Bearer incorrect-scheduler-secret'}});
+  assert.equal(schedulerDenied.status,404,'The internal Legends scheduler must not disclose itself to callers without the exact secret');
+  const schedulerRun=await fetch(origin+'/api/internal/legends/scheduler',{method:'POST',headers:{authorization:'Bearer scheduler-integration-secret-0123456789-abcdefghijk'}});
+  assert.equal(schedulerRun.status,200,'A valid scheduler secret must authorize an empty safe run');
+  const schedulerResult=await schedulerRun.json();
+  assert.equal(schedulerResult.processed,0,'A scheduler run with no created manager clubs must be a successful no-op');
+  assert.equal(schedulerResult.failed,0,'An empty scheduler run must not report failures');
+  const schedulerRunAgain=await fetch(origin+'/api/internal/legends/scheduler',{method:'POST',headers:{authorization:'Bearer scheduler-integration-secret-0123456789-abcdefghijk'}});
+  assert.equal(schedulerRunAgain.status,200,'The PostgreSQL scheduler lock must be released after a successful run');
   const publicPage=await fetch(origin+'/');
   assert.equal(publicPage.status,200,'The real FantaHub application must be served from the root');
   assert.equal(publicPage.headers.get('x-frame-options'),'DENY','The application must refuse third-party iframe embedding');
