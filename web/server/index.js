@@ -954,7 +954,7 @@ async function route(req, res) {
       const lock=await lockClient.query('SELECT pg_try_advisory_lock(hashtext($1)) AS locked',[lockName]);
       locked=lock.rows[0]?.locked===true;
       if(!locked)return send(res,409,{error:'Un avanzamento automatico è già in corso. Riprova al prossimo ciclo.'});
-      const clubs=await lockClient.query(`SELECT c.user_id,c.club_name,c.division,c.season
+      const clubs=await lockClient.query(`SELECT c.user_id
         FROM fantahub.legends_world_clubs c
         ORDER BY c.division,c.season,c.created_at,c.user_id`);
       const origin=APP_ORIGIN||'http://127.0.0.1:'+PORT;
@@ -968,7 +968,6 @@ async function route(req, res) {
             body:JSON.stringify({action:'match',tactic:'balanced'}),
             signal:AbortSignal.timeout(30000)
           });
-          const result=await response.json().catch(()=>({error:'Risposta del motore non valida.'}));
           if(response.ok)played++;
           else if(response.status===409||response.status===403)skipped++;
           else failed++;
