@@ -731,3 +731,31 @@ html[data-theme="light"] .fh-overview-tools button>small{color:#657184}
  border:1px solid #ffb477!important;color:#241309!important;
  box-shadow:0 8px 22px #f4772c2b!important;
 }
+
+
+/* Remove every remaining lime-green accent from the legacy Legends shell. */
+:root{
+ --fh-lime:#ff8a32!important;--fh-lime-2:#ffad69!important;
+ --fh-orange:#ffad69!important;--fh-green:#ffad69!important;
+ --green:#ff8a32!important;--green2:#ff6b22!important;
+}
+.brand em{color:#ffad69!important}
+.brand-mark{background:linear-gradient(145deg,#ffb36b,#f4772c)!important;color:#241309!important;box-shadow:0 8px 24px #ff8a3235!important}
+.nav button.active{background:linear-gradient(100deg,#ff8a3220,#ff8a3208)!important;border-color:#ff8a3240!important;color:#ffc18d!important;box-shadow:inset 3px 0 #ff8a32!important}
+#page-content .btn.primary{background:linear-gradient(135deg,#ffb36b,#f4772c)!important;border:1px solid #ffc18d!important;color:#261309!important;box-shadow:0 8px 22px #ff7a2825!important}
+#page-content .badge.good{background:#ff8a3217!important;border-color:#ff8a3240!important;color:#ffc18d!important}
+#page-content .notice.success{background:#35271d!important;border-color:#75502d!important;color:#ffd6a8!important}
+#page-content .fh-live-pill{border-color:#ff8a3255!important;background:#ff8a3214!important;color:#ffc18d!important}
+#page-content .fh-live-pill i{background:#ff9b50!important;box-shadow:0 0 12px #ff8a32!important}
+#page-content .fh-art-chip b{color:#ffc18d!important}
+#page-content .fh-mini-kicker{color:#ffbd88!important}
+#page-content .fh-orbit{border-color:#ff8a3260!important}
+#page-content .fh-hero-ball{background:radial-gradient(circle at 32% 26%,#fff8,#fff0 38%),linear-gradient(145deg,#ffb36b,#f4772c)!important;box-shadow:0 0 65px #ff8a323b!important}
+#page-content .fh-command-hero{background:radial-gradient(circle at 82% 45%,#ff8a3224,transparent 30%),linear-gradient(120deg,#38291f,#101b2c 65%,#142b32)!important}
+#page-content .fh-stat-card.stat-lime{border-top-color:#ff8a32!important}
+#page-content .fh-stat-card.stat-orange{border-top-color:#ffad69!important}
+#page-content .tab.active{color:#ffc18d!important;border-color:#ff8a32!important;background:#ff8a3219!important}
+.mobile-nav>button.active{color:#ffc18d!important;background:#ff8a321b!important}
+.mobile-more-menu button.active{background:#ff8a3218!important;border-color:#ff8a3270!important;color:#ffc18d!important}
+html[data-theme="light"] .brand-mark{color:#241309!important}
+html[data-theme="light"] #page-content .btn.primary{color:#261309!important}
