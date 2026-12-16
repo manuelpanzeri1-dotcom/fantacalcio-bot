@@ -1,0 +1,31 @@
+# FantaHub isolated preview setup
+
+This preview is deliberately separate from the production service and database.
+
+## Render Blueprint
+
+Create a new Blueprint from this repository and select **`render.preview.yaml`**. Confirm that the resulting service is named `fantahub-preview` and deploys branch `rebuild/fantahub-visual-finish`. Automatic deploys are disabled so a commit cannot silently publish a preview.
+
+## Required isolated configuration
+
+1. Create a new Neon project or a separate Neon branch/database dedicated to preview. Do not copy production credentials into preview and do not point preview at production.
+2. Set `FANTAHUB_DATABASE_URL` to that isolated database connection string.
+3. Set `FANTAHUB_APP_ORIGIN` to the exact `https://...` preview URL Render assigns.
+4. Set `FANTAHUB_ADMIN_EMAILS` to the administrator email used only for preview.
+5. For email delivery, use a test/sandbox sender or leave the provider keys unset until the mail test is intentionally run. Never send test messages to league members.
+6. Keep `FANTAHUB_LEGAL_PUBLISHED=false`. The preview intentionally blocks public registrations and payment checkout.
+7. Do not add production OpenAI, Mailjet, Resend, payment, or database secrets unless a test explicitly requires them and the scope is understood.
+
+## Preview acceptance run
+
+- Wait for `/api/health/ready` to return ready and confirm the database identity is the preview database.
+- Create a dedicated preview administrator and a test league. Do not import real personal data until the owner has selected a sanitized export.
+- Test login, email verification/recovery using a controlled mailbox, league creation/invites, each navigation section, empty/error/loading states, and mobile/desktop layouts.
+- Import a sanitized XLSX/CSV export. Compare team count, player count, official P/D/C/A roles, purchase values, loan direction, matchdays, fixtures, and played results with the source workbook.
+- Exercise manual edits, market transactions, reports, AI quota behavior, and Legends separately from real league data.
+- Export/backup the preview database and restore it into another empty preview database. Verify counts and representative rows.
+- Record screenshots and issues. Do not merge or deploy production until every critical issue is resolved and a separate explicit approval is given.
+
+## Boundaries
+
+The preview is not production. Do not publish legal placeholders, open registrations, enable Pro, activate payment checkout, or expose the preview to league members. Render Free can sleep and is not suitable for dependable scheduled game advancement.
