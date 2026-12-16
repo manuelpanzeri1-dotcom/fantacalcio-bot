@@ -715,3 +715,19 @@ html[data-theme="light"] .fh-overview-tools button>small{color:#657184}
 /* A transformed/backdrop-filter ancestor becomes the containing block for fixed descendants.
    The desktop navigation rail lives inside the header, so disable that effect on desktop. */
 @media(min-width:1101px){.topbar{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}}
+
+
+/* Final desktop geometry: the workspace rail is accounted for once, not twice. */
+@media(min-width:1101px){
+ .shell{padding-left:clamp(14px,2.4vw,38px)!important;padding-right:clamp(14px,2.4vw,38px)!important}
+ .topbar{width:auto!important;margin-left:0!important;padding-left:0!important}
+ .layout{margin-left:246px!important}
+ .footer{margin-left:246px!important}
+ .fh-guest-hero{grid-template-columns:minmax(0,1fr) minmax(420px,1.08fr)}
+ .fh-guest-copy h1{font-size:clamp(44px,4.2vw,62px)}
+}
+.fh-guest-hero .btn.primary,.fh-guest-bottom .btn.primary{
+ background:linear-gradient(135deg,#ffad69,#f4772c)!important;
+ border:1px solid #ffb477!important;color:#241309!important;
+ box-shadow:0 8px 22px #f4772c2b!important;
+}
