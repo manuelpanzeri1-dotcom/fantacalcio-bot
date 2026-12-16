@@ -193,3 +193,14 @@ Questa sezione sostituisce le descrizioni del precedente stato del calendario e 
 - Navigazione desktop rifinita per evitare che il selettore del tema occupi lo spazio elastico centrale.
 - Legends su mobile: calendario, albo d'oro, stagioni concluse e registro attività diventano pannelli comprimibili; le funzioni restano disponibili senza imporre lo scorrimento integrale.
 - Modifiche verificate tramite la pipeline browser/XLSX/CSV/PostgreSQL in corso sul branch isolato. Nessun deploy o intervento sul database di produzione autorizzato.
+
+
+### Aggiornamento implementazione — Scheduler giornaliero Legends
+- Aggiunto `POST /api/internal/legends/scheduler`, protetto da `FANTAHUB_LEGENDS_SCHEDULER_TOKEN` con confronto costante del bearer token.
+- Il runner acquisisce un advisory lock PostgreSQL globale, quindi due esecuzioni concorrenti non possono simulare la stessa giornata.
+- Per ogni club crea una sessione casuale temporanea di due minuti, richiama il normale endpoint autenticato `/api/legends/world` con tattica equilibrata e cancella la sessione in un blocco `finally`. Se il processo si interrompe, la sessione scade automaticamente.
+- Il motore conserva le regole esistenti: abbinamenti speculari, risultati, ricompense, fitness, infortuni, promozioni/retrocessioni e chiusura stagione. Un club con meno di undici calciatori disponibili può essere simulato solo dalla richiesta interna autenticata, con penalità di forza per la rosa incompleta; l'azione manuale continua a richiedere undici disponibili.
+- Gli errori di simulazione fanno restituire HTTP 500 al runner, mentre le giornate già giocate o non eleggibili vengono conteggiate come skip. Il workflow riprova e la giornata resta recuperabile perché il motore determina la prossima giornata dal numero di partite di campionato già registrate.
+- Aggiunto `.github/workflows/legends-daily-scheduler.yml`: cron giornaliero alle 03:15 UTC e avvio manuale. Il cron GitHub diventa attivo solo quando il workflow è sul branch predefinito; prima del merge si può avviare manualmente selezionando il branch preview.
+- La preview richiede il token dedicato su Render e i secret GitHub `FANTAHUB_SCHEDULER_URL` e `FANTAHUB_SCHEDULER_TOKEN`. Senza questi valori il workflow si disattiva senza chiamare il server.
+- CI contiene un controllo del contratto di sicurezza dello scheduler. Non è ancora stato eseguito un test runtime contro il database preview né una prova di carico con una divisione popolosa. Lo scheduler non va dichiarato operativo finché la preview isolata non è configurata e collaudata.
