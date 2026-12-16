@@ -69,7 +69,7 @@ try{
   await signedInPage.getByRole('heading',{name:'Campioni di Legends'}).waitFor({state:'visible'});
   assert.equal(await signedInPage.locator('.lm-hero h2').innerText(),'Browser Legends FC','The independent Legends Manager must render the club profile');
   const legendsBrand=await signedInPage.locator('.brand-mark').evaluate(el=>getComputedStyle(el).backgroundImage);
-  assert.match(legendsBrand,/255,\\s*179,\\s*107/,'The brand mark must use the orange identity on the authenticated app: '+legendsBrand);
+  assert.match(legendsBrand,/255,\s*179,\s*107/,'The brand mark must use the orange identity on the authenticated app: '+legendsBrand);
   const legendsAccent=await signedInPage.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--fh-lime').trim());
   assert.equal(legendsAccent,'#ff8a32','Legacy Legends lime tokens must be remapped to orange: '+legendsAccent);
   assert.ok((await signedInPage.locator('.lm-future-note').innerText()).includes('calendario condiviso di 36 giornate'),'The Legends UI must describe implemented competitions accurately');
