@@ -41,6 +41,8 @@ jobs:
       - run: npm ci
       - name: Check API JavaScript syntax
         run: node --check web/server/index.js
+      - name: Legends scheduler security contract
+        run: node web/scripts/legends-scheduler-smoke.mjs
       - name: Check prototype JavaScript syntax
         run: node --check web/prototype/prototype.js
       - name: Check prototype HTML and assets
