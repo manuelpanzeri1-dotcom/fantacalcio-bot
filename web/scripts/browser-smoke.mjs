@@ -30,6 +30,8 @@ try{
   const desktopNav=await page.locator('header.topbar nav.nav').evaluate(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {position:s.position,left:r.left,right:r.right,width:r.width,top:r.top}});
   assert.equal(desktopNav.position,'fixed','Desktop navigation must render as a persistent workspace rail');
   assert.ok(desktopNav.left<30&&desktopNav.width>=200&&desktopNav.width<=250,'Desktop navigation rail must stay anchored to the left edge: '+JSON.stringify(desktopNav));
+  const guestCtaBackground=await page.locator('.fh-guest-hero [data-account-cta]').evaluate(el=>getComputedStyle(el).backgroundImage);
+  assert.match(guestCtaBackground,/255,\\s*173,\\s*105/,'Guest primary CTA must use the FantaHub orange identity: '+guestCtaBackground);
   await page.screenshot({path:join(artifactDir,'fantahub-desktop-guest.png'),fullPage:true});
   assert.equal(await page.locator('.brand').innerText().then(x=>x.includes('FantaHub')),true,'The FantaHub brand must render');
   await page.locator('#theme-toggle').click();
