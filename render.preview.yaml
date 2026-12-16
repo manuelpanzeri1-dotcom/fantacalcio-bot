@@ -1,0 +1,54 @@
+services:
+  - type: web
+    name: fantahub-preview
+    runtime: node
+    plan: free
+    branch: rebuild/fantahub-visual-finish
+    autoDeploy: false
+    buildCommand: npm ci
+    startCommand: node web/server/index.js
+    healthCheckPath: /api/health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: FANTAHUB_FREE_LAUNCH
+        value: "true"
+      - key: FANTAHUB_PRO_ENABLED
+        value: "false"
+      - key: FANTAHUB_LEGAL_PUBLISHED
+        value: "false"
+      - key: FANTAHUB_LEGAL_NAME
+        value: Preview Test Owner
+      - key: FANTAHUB_LEGAL_ADDRESS
+        value: Preview Environment
+      - key: FANTAHUB_PRIVACY_EMAIL
+        value: preview@example.invalid
+      - key: FANTAHUB_TERMS_URL
+        value: https://example.invalid/terms
+      - key: FANTAHUB_PRIVACY_URL
+        value: https://example.invalid/privacy
+      - key: PGSSL
+        value: "require"
+      # MUST be a fresh, isolated preview database. Never reuse production Neon URL.
+      - key: FANTAHUB_DATABASE_URL
+        sync: false
+      - key: FANTAHUB_APP_ORIGIN
+        sync: false
+      - key: FANTAHUB_ADMIN_EMAILS
+        sync: false
+      - key: FANTAHUB_AI_GLOBAL_DAILY_LIMIT
+        value: "100"
+      - key: FANTAHUB_EMAIL_FROM
+        sync: false
+      - key: MAILJET_API_KEY
+        sync: false
+      - key: MAILJET_SECRET_KEY
+        sync: false
+      - key: MAILJET_FROM_EMAIL
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: OPENAI_MODEL
+        value: gpt-4o-mini
