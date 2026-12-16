@@ -24,6 +24,7 @@ Create a new Blueprint from this repository and select **`render.preview.yaml`**
 - Test login, email verification/recovery using a controlled mailbox, league creation/invites, each navigation section, empty/error/loading states, and mobile/desktop layouts.
 - Import a sanitized XLSX/CSV export. Compare team count, player count, official P/D/C/A roles, purchase values, loan direction, matchdays, fixtures, and played results with the source workbook.
 - Exercise manual edits, market transactions, reports, AI quota behavior, and Legends separately from real league data.
+- Configure the preview scheduler secrets, launch the workflow manually against this branch, and verify one shared result per fixture, mirrored results for both managers, no duplicate rewards on a second same-day run, recovery after a failed run, and the reduced-squad automatic penalty. Continue through the final matchday in a disposable test division to verify season summaries and promotion/relegation.
 - Export/backup the preview database and restore it into another empty preview database. Verify counts and representative rows.
 - Record screenshots and issues. Do not merge or deploy production until every critical issue is resolved and a separate explicit approval is given.
 
