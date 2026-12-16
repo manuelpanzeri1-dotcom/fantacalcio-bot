@@ -15,4 +15,6 @@ Applicazione web multi-lega per analisi, gestione e strategia del fantacalcio, c
 - Backend: `web/server/index.js`
 - Frontend: `web/index.html`
 
-Lo sviluppo FantaHub 2.0 avviene sul branch `rebuild/fantahub-2-real-product`. Non modifica il bot WhatsApp, il sito esistente o il database in produzione. Il deploy definitivo non è stato eseguito: seguire i blocchi di rilascio prima di pubblicare.
+Lo sviluppo FantaHub 2.0 e la rifinitura visuale avvengono sul branch isolato `rebuild/fantahub-visual-finish` (base funzionale: `rebuild/fantahub-2-real-product`). Non modifica il bot WhatsApp, il sito esistente o il database in produzione. Il deploy definitivo non è stato eseguito: seguire i blocchi di rilascio prima di pubblicare.
+
+Per la preview isolata e lo scheduler Legends, consultare [web/PREVIEW-SETUP.md](./web/PREVIEW-SETUP.md). I segreti e il database di produzione non vanno riutilizzati nella preview.
