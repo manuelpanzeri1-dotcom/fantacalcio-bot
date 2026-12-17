@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const source = await readFile(new URL('../server/index.js', import.meta.url), 'utf8');
+const routeStart = source.indexOf("url.pathname==='/api/internal/legends/scheduler'");
+assert.notEqual(routeStart, -1, 'authenticated scheduler route exists');
+const route = source.slice(Math.max(0, routeStart - 1200), routeStart + 3600);
+assert.match(route, /req\.method==='POST'/, 'scheduler is POST-only');
+assert.match(route, /FANTAHUB_LEGENDS_SCHEDULER_TOKEN/, 'scheduler requires a dedicated secret');
+assert.match(route, /timingSafeEqual/, 'bearer token comparison is constant-time');
+assert.match(route, /configured\.length<32/, 'scheduler rejects weak secrets shorter than 32 characters');
+assert.ok(route.includes("replace(/^Bearer\\s+/i,'')"), 'Authorization header accepts the standard Bearer scheme');
+assert.match(route, /pg_try_advisory_lock/, 'overlapping scheduler runs are serialized');
+assert.match(route, /api\/legends\/world/, 'scheduler reuses the normal Legends match endpoint');
+assert.match(route, /action:'match'/, 'scheduler invokes the existing match action');
+assert.match(route, /DELETE FROM fantahub\.sessions WHERE token_hash=\$1/, 'temporary sessions are cleaned up');
+assert.match(route, /finally\s*\{\s*if\(locked\).*pg_advisory_unlock/s, 'scheduler lock is released');
+assert.match(route, /send\(res,failed\?500:200/, 'scheduler reports partial failures to GitHub Actions');
+assert.match(route, /processed:clubs\.rowCount,played,skipped,failed\}/, 'scheduler returns aggregate counters only');
+assert.doesNotMatch(route, /items\.push|club\.club_name/, 'scheduler must not leak manager names or match details into public workflow logs');
+assert.match(source, /x-fh-internal-scheduler/, 'scheduler uses a private internal header for automated fixtures');
+assert.match(source, /if\(Number\(squad\.rows\[0\]\.n\)<11&&!scheduledMatch\)/, 'only scheduled games may proceed with fewer than eleven fit players');
+assert.match(source, /11-Number\(squad\.rows\[0\]\.n\)\)\*2/, 'automated matches apply a reduced-squad power penalty');
+console.log('Legends scheduler contract smoke passed.');

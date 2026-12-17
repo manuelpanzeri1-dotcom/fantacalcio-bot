@@ -82,6 +82,10 @@ Il blueprint usa `sync:false` per i segreti: inserire i valori nella dashboard R
 
 Render Free Web può spegnersi dopo 15 minuti di inattività e richiedere circa un minuto per riattivarsi. Per il piano di hosting gratuito non è configurato un cron job affidabile: l'automazione temporizzata delle giornate Legends resta un punto da completare con uno scheduler esterno autenticato.
 
+## Ambiente preview isolato
+
+Il blueprint dedicato è `render.preview.yaml` e la procedura completa è in [PREVIEW-SETUP.md](./PREVIEW-SETUP.md). Crea il servizio `fantahub-preview` sul branch `rebuild/fantahub-visual-finish`, con deploy automatico disattivato. Richiede un database Neon separato e l'URL pubblico assegnato da Render. Non riutilizzare mai il database o i segreti di produzione. Registrazioni pubbliche e pagamenti restano disabilitati.
+
 ## Avvio locale
 
 1. Crea un database PostgreSQL dedicato.
