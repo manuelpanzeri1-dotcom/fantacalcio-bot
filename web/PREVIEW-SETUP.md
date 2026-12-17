@@ -9,13 +9,12 @@ Create a new Blueprint from this repository and select **`render.preview.yaml`**
 ## Required isolated configuration
 
 1. Create a new Neon project or a separate Neon branch/database dedicated to preview. Do not copy production credentials into preview and do not point preview at production.
-2. Set `FANTAHUB_DATABASE_URL` to that isolated database connection string.
-3. Set `FANTAHUB_APP_ORIGIN` to the exact `https://...` preview URL Render assigns.
-4. Set `FANTAHUB_ADMIN_EMAILS` to the administrator email used only for preview.
-5. Generate a long random `FANTAHUB_LEGENDS_SCHEDULER_TOKEN` (at least 32 random bytes) and set it only on the preview service. Add the same value as the GitHub Actions repository secret `FANTAHUB_SCHEDULER_TOKEN`, and add the preview origin as `FANTAHUB_SCHEDULER_URL` (for example `https://your-preview.onrender.com/api/internal/legends/scheduler`). The daily GitHub Actions workflow calls this endpoint; it creates short-lived internal sessions, reuses the normal match engine and deletes those sessions after each attempt.
-6. For email delivery, use a test/sandbox sender or leave the provider keys unset until the mail test is intentionally run. Never send test messages to league members.
-7. Keep `FANTAHUB_LEGAL_PUBLISHED=false`. The preview intentionally blocks public registrations and payment checkout.
-8. Do not add production OpenAI, Mailjet, Resend, payment, or database secrets unless a test explicitly requires them and the scope is understood.
+2. At the first Render sync, provide only `FANTAHUB_DATABASE_URL` and point it to that isolated database. The Blueprint deliberately leaves optional credentials out of the initial required-variable list.
+3. After Render creates the service, set `FANTAHUB_ADMIN_EMAILS` to the administrator email used only for preview. `FANTAHUB_APP_ORIGIN` can be left unset because the server uses Render's assigned public URL automatically; set it explicitly only if a later proxy/custom host requires it.
+4. Generate a long random `FANTAHUB_LEGENDS_SCHEDULER_TOKEN` (at least 32 random bytes) only when you are ready to test the scheduler. Set it on the preview service, add the same value as the GitHub Actions repository secret `FANTAHUB_SCHEDULER_TOKEN`, and add the preview origin as `FANTAHUB_SCHEDULER_URL` (for example `https://your-preview.onrender.com/api/internal/legends/scheduler`). The daily GitHub Actions workflow calls this endpoint; it creates short-lived internal sessions, reuses the normal match engine and deletes those sessions after each attempt.
+5. For email delivery, configure either sandbox/test Mailjet or Resend credentials only when testing email. Until then, email-dependent flows will not deliver messages. Never send test messages to league members.
+6. Keep `FANTAHUB_LEGAL_PUBLISHED=false`. The preview intentionally blocks public registrations and payment checkout.
+7. Do not add production OpenAI, Mailjet, Resend, payment, or database secrets unless a test explicitly requires them and the scope is understood.
 
 ## Preview acceptance run
 
