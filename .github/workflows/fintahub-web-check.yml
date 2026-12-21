@@ -9,6 +9,8 @@ on:
       - rebuild/fantahub-visual-finish
     paths:
       - "web/**"
+      - "package.json"
+      - "package-lock.json"
       - ".github/workflows/fintahub-web-check.yml"
   workflow_dispatch:
 
