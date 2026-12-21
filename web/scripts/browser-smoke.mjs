@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { mkdir } from 'node:fs/promises';
+import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const port=4173,origin='http://127.0.0.1:'+port;
+const artifactDir=process.env.RUNNER_TEMP||join(process.cwd(),'artifacts');
+await mkdir(artifactDir,{recursive:true});
 const staticServer=spawn('python3',['-m','http.server',String(port),'--directory','web'],{stdio:'ignore'});
 let browser;
 try{
@@ -19,7 +23,16 @@ try{
   await page.route('**/api/me',route=>route.fulfill({status:401,contentType:'application/json',body:JSON.stringify({error:'Sessione non attiva'})}));
   await page.route('**/api/register',route=>route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'Le registrazioni pubbliche saranno aperte dopo la pubblicazione dei termini e dell’informativa privacy.'})}));
   await page.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>{const link=[...document.querySelectorAll('link[rel="stylesheet"]')].find(item=>item.href.endsWith('/fantahub-2.css'));return !!link?.sheet;});
   assert.equal(await page.title(),'FantaHub | Fantasy Intelligence');
+  await page.locator('.fh-guest-hero').waitFor({state:'visible'});
+  assert.ok((await page.locator('.fh-guest-hero').innerText()).includes('Tutta sotto controllo'),'The guest homepage must explain the league-intelligence product');
+  const desktopNav=await page.locator('header.topbar nav.nav').evaluate(el=>{const r=el.getBoundingClientRect(),s=getComputedStyle(el);return {position:s.position,left:r.left,right:r.right,width:r.width,top:r.top}});
+  assert.equal(desktopNav.position,'fixed','Desktop navigation must render as a persistent workspace rail');
+  assert.ok(desktopNav.left<30&&desktopNav.width>=200&&desktopNav.width<=250,'Desktop navigation rail must stay anchored to the left edge: '+JSON.stringify(desktopNav));
+  const guestCtaBackground=await page.locator('.fh-guest-hero [data-account-cta]').evaluate(el=>getComputedStyle(el).backgroundImage);
+  assert.match(guestCtaBackground,/255,\s*173,\s*105/,'Guest primary CTA must use the FantaHub orange identity: '+guestCtaBackground);
+  await page.screenshot({path:join(artifactDir,'fantahub-desktop-guest.png'),fullPage:true});
   assert.equal(await page.locator('.brand').innerText().then(x=>x.includes('FantaHub')),true,'The FantaHub brand must render');
   await page.locator('#theme-toggle').click();
   await page.waitForFunction(()=>document.documentElement.dataset.theme==='light');
@@ -55,8 +68,12 @@ try{
   await signedInPage.locator('.nav [data-page="legends"]').click();
   await signedInPage.getByRole('heading',{name:'Campioni di Legends'}).waitFor({state:'visible'});
   assert.equal(await signedInPage.locator('.lm-hero h2').innerText(),'Browser Legends FC','The independent Legends Manager must render the club profile');
+  const legendsBrand=await signedInPage.locator('.brand-mark').evaluate(el=>getComputedStyle(el).backgroundImage);
+  assert.match(legendsBrand,/255,\s*179,\s*107/,'The brand mark must use the orange identity on the authenticated app: '+legendsBrand);
+  const legendsAccent=await signedInPage.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue('--fh-lime').trim());
+  assert.equal(legendsAccent,'#ff8a32','Legacy Legends lime tokens must be remapped to orange: '+legendsAccent);
   assert.ok((await signedInPage.locator('.lm-future-note').innerText()).includes('calendario condiviso di 36 giornate'),'The Legends UI must describe implemented competitions accurately');
-  assert.ok((await signedInPage.locator('.lm-future-note').innerText()).includes('scheduler esterno non ancora collegato'),'The Legends UI must disclose that fully offline scheduled advancement is not configured');
+  assert.ok((await signedInPage.locator('.lm-future-note').innerText()).includes('scheduler esterno autenticato'),'The Legends UI must explain the authenticated scheduler and its activation requirements');
 
   for(const section of ['dashboard','rose','listone','standings','calendar','market','radar','formation','opponent','premium','league']){
     await signedInPage.locator('.nav [data-page="'+section+'"]').click();
@@ -72,6 +89,9 @@ try{
   await signedInPage.locator('#mobile-more-toggle').click();
   await signedInPage.locator('#mobile-more-menu [data-page="legends"]').click();
   await signedInPage.locator('.lm-hero').waitFor({state:'visible'});
+  assert.ok(await signedInPage.locator('details.lm-mobile-disclosure').count()>=4,'Secondary Legends sections must collapse into mobile disclosures');
+  assert.equal(await signedInPage.locator('details.lm-mobile-disclosure[open]').count(),0,'Secondary Legends sections must start collapsed on mobile');
+  await signedInPage.screenshot({path:join(artifactDir,'fantahub-mobile-legends.png'),fullPage:true});
   const legendsMobileLayout=await signedInPage.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));
   assert.ok(legendsMobileLayout.scrollWidth<=legendsMobileLayout.width+2,'The independent Legends Manager must fit a mobile viewport without horizontal overflow: '+JSON.stringify(legendsMobileLayout));
   const signedInLayout=await signedInPage.evaluate(()=>({width:document.documentElement.clientWidth,scrollWidth:document.documentElement.scrollWidth}));

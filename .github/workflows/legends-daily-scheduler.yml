@@ -1,0 +1,49 @@
+name: FantaHub Legends Daily Scheduler
+
+on:
+  schedule:
+    - cron: "15 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  advance-matchdays:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check scheduler configuration
+        id: config
+        env:
+          SCHEDULER_URL: ${{ secrets.FANTAHUB_SCHEDULER_URL }}
+          SCHEDULER_TOKEN: ${{ secrets.FANTAHUB_SCHEDULER_TOKEN }}
+        run: |
+          if [ -z "$SCHEDULER_URL" ] || [ -z "$SCHEDULER_TOKEN" ]; then
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Legends scheduler disabled: configure FANTAHUB_SCHEDULER_URL and FANTAHUB_SCHEDULER_TOKEN."
+          else
+            case "$SCHEDULER_URL" in
+              https://*/api/internal/legends/scheduler) ;;
+              *) echo "Scheduler URL must be HTTPS and end with /api/internal/legends/scheduler"; exit 1 ;;
+            esac
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Advance shared Legends matchdays
+        if: steps.config.outputs.enabled == 'true'
+        env:
+          SCHEDULER_URL: ${{ secrets.FANTAHUB_SCHEDULER_URL }}
+          SCHEDULER_TOKEN: ${{ secrets.FANTAHUB_SCHEDULER_TOKEN }}
+        run: |
+          set -euo pipefail
+          code=$(curl --silent --show-error --output "$RUNNER_TEMP/legends-scheduler.json" --write-out "%{http_code}" \
+            --request POST --header "Authorization: Bearer $SCHEDULER_TOKEN" \
+            --header "Content-Type: application/json" --data '{}' \
+            --connect-timeout 20 --max-time 180 --retry 4 --retry-all-errors --retry-delay 15 \
+            "$SCHEDULER_URL")
+          cat "$RUNNER_TEMP/legends-scheduler.json"
+          if [ "$code" = "200" ] || [ "$code" = "409" ]; then
+            exit 0
+          fi
+          echo "Legends scheduler returned HTTP $code"
+          exit 1

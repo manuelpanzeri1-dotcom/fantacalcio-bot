@@ -176,3 +176,31 @@ Questa sezione sostituisce le descrizioni del precedente stato del calendario e 
 7. **Rilascio operativo e database persistente**: verificare il provider dietro `FANTAHUB_DATABASE_URL`, backup e ripristino, migrazioni in ambiente preview, health-check, log, limiti e rollback. Render Free Postgres non è idoneo ai dati reali: scade dopo 30 giorni e non offre backup. La guida consiglia un PostgreSQL esterno persistente, per esempio Neon Free nella fase iniziale. Il deploy di produzione rimane manuale e non è stato eseguito.
 
 **Decisione attuale: NON PUBBLICARE ANCORA.** La suite automatica è verde, ma restano prove con dati reali, ambiente preview, verifica browser, automazione calendario e controlli operativi/legali. Non presentare questi blocchi come completati finché non esistono prove verificabili.
+
+
+### Aggiornamento visuale — 2026-12-15
+- Creato il branch isolato `rebuild/fantahub-visual-finish`, derivato dal rebuild completo; nessuna modifica a `main`, Render o Neon.
+- Rafforzata l'identità arancione FantaHub su navigazione, CTA, testate pagina, KPI, pannelli, controlli, menu mobile e stati attivi.
+- Uniformato il tema chiaro a superfici bianche e grigi leggibili, con accenti arancioni e controlli coerenti; mantenuto il tema scuro.
+- Sistemato un separatore letterale errato nella shell HTML.
+- Il CSS nuovo è caricato dopo gli stili legacy e contiene override per entrambi i temi.
+- Stato: intervento visuale in corso. Non dichiarare completato finché non passano CI e controllo browser su desktop/mobile e non viene verificata una preview isolata con database separato.
+
+
+## Rifinitura visuale FantaHub — 2026-12-15
+- Homepage ospite ricostruita come presentazione del prodotto: hero, anteprima visuale delle aree e quattro pilastri funzionali. I contenuti dimostrativi sono esplicitamente illustrativi e non mostrano statistiche o dati di lega inventati.
+- Identità arancione applicata anche agli accenti precedentemente rimasti verde lime, alla navigazione e al marchio.
+- Navigazione desktop rifinita per evitare che il selettore del tema occupi lo spazio elastico centrale.
+- Legends su mobile: calendario, albo d'oro, stagioni concluse e registro attività diventano pannelli comprimibili; le funzioni restano disponibili senza imporre lo scorrimento integrale.
+- Modifiche verificate tramite la pipeline browser/XLSX/CSV/PostgreSQL in corso sul branch isolato. Nessun deploy o intervento sul database di produzione autorizzato.
+
+
+### Aggiornamento implementazione — Scheduler giornaliero Legends
+- Aggiunto `POST /api/internal/legends/scheduler`, protetto da `FANTAHUB_LEGENDS_SCHEDULER_TOKEN` con confronto costante del bearer token.
+- Il runner acquisisce un advisory lock PostgreSQL globale, quindi due esecuzioni concorrenti non possono simulare la stessa giornata.
+- Per ogni club crea una sessione casuale temporanea di due minuti, richiama il normale endpoint autenticato `/api/legends/world` con tattica equilibrata e cancella la sessione in un blocco `finally`. Se il processo si interrompe, la sessione scade automaticamente.
+- Il motore conserva le regole esistenti: abbinamenti speculari, risultati, ricompense, fitness, infortuni, promozioni/retrocessioni e chiusura stagione. Un club con meno di undici calciatori disponibili può essere simulato solo dalla richiesta interna autenticata, con penalità di forza per la rosa incompleta; l'azione manuale continua a richiedere undici disponibili.
+- Gli errori di simulazione fanno restituire HTTP 500 al runner, mentre le giornate già giocate o non eleggibili vengono conteggiate come skip. Il workflow riprova e la giornata resta recuperabile perché il motore determina la prossima giornata dal numero di partite di campionato già registrate. La risposta contiene solo contatori aggregati, senza nomi dei manager o dettagli delle singole partite, per non esporre attività privata nei log del repository.
+- Aggiunto `.github/workflows/legends-daily-scheduler.yml`: cron giornaliero alle 03:15 UTC e avvio manuale. Il cron GitHub diventa attivo solo quando il workflow è sul branch predefinito; prima del merge si può avviare manualmente selezionando il branch preview.
+- La preview richiede il token dedicato su Render e i secret GitHub `FANTAHUB_SCHEDULER_URL` e `FANTAHUB_SCHEDULER_TOKEN`. Senza questi valori il workflow si disattiva senza chiamare il server.
+- CI contiene un controllo del contratto di sicurezza dello scheduler. Non è ancora stato eseguito un test runtime contro il database preview né una prova di carico con una divisione popolosa. Lo scheduler non va dichiarato operativo finché la preview isolata non è configurata e collaudata.
